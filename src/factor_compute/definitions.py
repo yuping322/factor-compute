@@ -852,6 +852,10 @@ def _trix(close, *, span: int):
     return (tr3 - qi.ref(tr3, periods=1)) / previous * 100.0
 
 
+def _rank_1m(close):
+    return 1.0 - qf.cross_rank(qf.momentum(close, window=20))
+
+
 _MOMENTUM_EXTRA_FACTORS = (
     parameterized_spec(
         name="aroon_up_25",
@@ -953,6 +957,24 @@ _MOMENTUM_EXTRA_FACTORS = (
             aliases=(f"TRIX{span}",),
         )
         for span in (5, 10)
+    ),
+    parameterized_spec(
+        name="rank_1m",
+        function=_rank_1m,
+        inputs={"close": "daily.close"},
+        lookback=20,
+        category="cross_sectional",
+        aliases=("RANK_1M", "Rank1M"),
+        description="Cross-sectional reverse rank of 20-day return.",
+    ),
+    parameterized_spec(
+        name="reverse_1m",
+        function=qf.momentum,
+        inputs={"close": "daily.close"},
+        params={"window": 20},
+        lookback=20,
+        category="momentum",
+        aliases=("REVERSE_1M",),
     ),
 )
 
