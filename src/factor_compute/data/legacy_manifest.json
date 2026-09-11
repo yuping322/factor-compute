@@ -14343,7 +14343,7 @@
       "source_file": "analysis_v2/factors/volatility_extended.py",
       "source_line": 187,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "downside_risk",

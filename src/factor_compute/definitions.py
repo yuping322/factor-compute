@@ -405,6 +405,15 @@ def _yang_zhang_volatility(open_, high, low, close, *, window: int = 20):
     variance = var_overnight + k * var_open_close + (1.0 - k) * rs_mean
     return np.sqrt(variance.clip(lower=0)) * np.sqrt(252.0)
 
+
+def _jump_risk_overnight(open_, close, *, window: int = 20):
+    previous_close = qi.ref(close, periods=1)
+    gap = np.log((open_ / previous_close.mask(previous_close == 0)).clip(lower=1e-10))
+    daily_return = (close - previous_close) / previous_close.mask(previous_close == 0)
+    rolling_std = qi.ts_std(daily_return, window=window)
+    jumps = (gap.abs() > 3.0 * rolling_std).astype(float)
+    return qi.ts_sum(jumps, window=window) / window
+
 _ADVANCED_VOLATILITY_FACTORS = (
     parameterized_spec(
         name="atr_norm",
@@ -440,6 +449,15 @@ _ADVANCED_VOLATILITY_FACTORS = (
         lookback=20,
         category="volatility",
         aliases=("YANG_ZHANG_VOL_20", "YZ_VOL_20"),
+    ),
+    parameterized_spec(
+        name="jump_risk_overnight_20",
+        function=_jump_risk_overnight,
+        inputs={"open_": "daily.open", "close": "daily.close"},
+        params={"window": 20},
+        lookback=20,
+        category="volatility",
+        aliases=("JUMP_RISK_OVERNIGHT_20", "跳跃风险"),
     ),
 )
 
