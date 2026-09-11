@@ -2399,6 +2399,12 @@ def _talib_avgprice(open_, high, low, close):
     return (open_ + high + low + close) / 4.0
 
 
+def _aroon_down(low, *, window: int = 25):
+    result = (1.0 + qi.ts_argmin(low, window=window)) / window * 100.0
+    result.iloc[: window - 1] = np.nan
+    return result
+
+
 def _alpha101_002(open_, close, volume):
     log_volume = np.log(volume.mask(volume <= 0))
     x = _expanding_rank(qi.ts_diff(log_volume, periods=2))
@@ -3867,6 +3873,30 @@ _TALIB_FACTORS = (
 )
 
 
+_TECHNICAL_COMPAT_FACTORS = (
+    parameterized_spec(
+        name="a_ema_5", function=qi.ema,
+        inputs={"series": "daily.close"}, params={"span": 5}, lookback=5,
+        category="technical",
+    ),
+    parameterized_spec(
+        name="aroon_down", function=_aroon_down,
+        inputs={"low": "daily.low"}, params={"window": 25}, lookback=25,
+        category="technical", aliases=("AROON_DOWN",),
+    ),
+    parameterized_spec(
+        name="average_share_turnover_annual", function=qi.ma,
+        inputs={"series": "daily.turnover_rate"}, params={"window": 240}, lookback=240,
+        category="technical", aliases=("AVERAGE_SHARE_TURNOVER_ANNUAL",),
+    ),
+    parameterized_spec(
+        name="share_turnover_monthly", function=qi.ma,
+        inputs={"series": "daily.turnover_rate"}, params={"window": 21}, lookback=21,
+        category="technical", aliases=("SHARE_TURNOVER_MONTHLY",),
+    ),
+)
+
+
 def _specs() -> tuple[FactorSpec, ...]:
     return tuple(
         value.factor_spec
@@ -3875,4 +3905,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS + _TECHNICAL_COMPAT_FACTORS

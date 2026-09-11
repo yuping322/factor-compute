@@ -81,6 +81,10 @@ def main() -> None:
         "talib_WCLPRICE": {"daily.high": high, "daily.low": low, "daily.close": close},
         "talib_AVGPRICE": {"daily.open": open_, "daily.high": high, "daily.low": low, "daily.close": close},
         "talib_TRANGE": {"daily.high": high, "daily.low": low, "daily.close": close},
+        "a_ema_5": {"daily.close": close},
+        "aroon_down": {"daily.low": low},
+        "average_share_turnover_annual": {"daily.turnover_rate": close / 100.0},
+        "share_turnover_monthly": {"daily.turnover_rate": close / 100.0},
         "yang_zhang_vol_20": {
             "daily.open": open_,
             "daily.high": high,

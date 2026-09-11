@@ -13153,7 +13153,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 273,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "ema_12",
@@ -13271,7 +13271,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 711,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "MAC5",
@@ -13331,7 +13331,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 998,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "share_turnover_monthly",
@@ -13341,7 +13341,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 1029,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "boll_up",
