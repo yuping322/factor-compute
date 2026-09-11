@@ -15,6 +15,7 @@ from factor_compute import (
     migration_report,
     migration_status,
     parameterized_spec,
+    validate_point_in_time,
 )
 from factor_compute.family import family_specs
 
@@ -107,6 +108,11 @@ def test_manifest_and_alias_contract() -> None:
     report = migration_report()
     assert report["legacy_registration_records"] > 1300
     assert report["active_specs"] >= 45
+
+    panel = _panel()
+    validate_point_in_time(panel.loc[:"2024-01-10"], as_of="2024-01-10")
+    with pytest.raises(ValueError, match="after as_of"):
+        validate_point_in_time(panel, as_of="2024-01-10")
 
     with pytest.raises(NotImplementedError, match="not migrated"):
         get_factors(["pe_ratio"], panels={})
