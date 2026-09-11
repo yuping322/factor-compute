@@ -2543,6 +2543,31 @@ def _prod_pb_inv(pb_ratio):
     return _prod_rank(-pb_ratio)
 
 
+def _cr20(high, low):
+    mid = (high + low).shift(1) / 2.0
+    rise = (high - mid).clip(lower=0)
+    fall = (mid - low).clip(lower=0)
+    rise_sum = qi.ts_sum(rise, window=20)
+    fall_sum = qi.ts_sum(fall, window=20)
+    return rise_sum.div(fall_sum.where(fall_sum != 0)).mul(100).where(fall_sum != 0, 100.0)
+
+
+def _plrc(close, *, window: int):
+    normalized = close.div(qi.ma(close, window=window))
+    return qi.ts_slope(normalized, window=window)
+
+
+def _reversal_shift(close, *, periods: int, negate: bool = False):
+    result = close.div(qi.ref(close, periods=periods)) - 1.0
+    return -result if negate else result
+
+
+def _vroc12_price_rev(close):
+    roc12 = _reversal_shift(close, periods=12)
+    mom5 = _reversal_shift(close, periods=5)
+    return (-roc12).where(mom5 > -0.15)
+
+
 def _alpha101_002(open_, close, volume):
     log_volume = np.log(volume.mask(volume <= 0))
     x = _expanding_rank(qi.ts_diff(log_volume, periods=2))
@@ -4035,6 +4060,50 @@ _TECHNICAL_COMPAT_FACTORS = (
 )
 
 
+_MOMENTUM_COMPAT_FACTORS = (
+    parameterized_spec(
+        name="cr_20", function=_cr20,
+        inputs={"high": "daily.high", "low": "daily.low"}, lookback=20,
+        category="momentum", aliases=("CR20",),
+    ),
+    parameterized_spec(
+        name="plrc_6", function=_plrc,
+        inputs={"close": "daily.close"}, params={"window": 6}, lookback=6,
+        category="momentum", aliases=("PLRC6",),
+    ),
+    parameterized_spec(
+        name="plrc_12", function=_plrc,
+        inputs={"close": "daily.close"}, params={"window": 12}, lookback=12,
+        category="momentum", aliases=("PLRC12",),
+    ),
+    parameterized_spec(
+        name="plrc_24", function=_plrc,
+        inputs={"close": "daily.close"}, params={"window": 24}, lookback=24,
+        category="momentum", aliases=("PLRC24",),
+    ),
+    parameterized_spec(
+        name="reversal_1y", function=_reversal_shift,
+        inputs={"close": "daily.close"}, params={"periods": 250, "negate": False}, lookback=250,
+        category="momentum", aliases=("REVERSAL_1Y", "long_term_reversal_1y"),
+    ),
+    parameterized_spec(
+        name="reversal_2y", function=_reversal_shift,
+        inputs={"close": "daily.close"}, params={"periods": 400, "negate": False}, lookback=400,
+        category="momentum", aliases=("REVERSAL_2Y", "long_term_reversal_2y"),
+    ),
+    parameterized_spec(
+        name="reversal_5y", function=_reversal_shift,
+        inputs={"close": "daily.close"}, params={"periods": 504, "negate": True}, lookback=504,
+        category="momentum", aliases=("REVERSAL_5Y", "long_term_reversal_5y", "long_term_reversal"),
+    ),
+    parameterized_spec(
+        name="vroc12_price_rev", function=_vroc12_price_rev,
+        inputs={"close": "daily.close"}, lookback=12,
+        category="momentum", aliases=("VROC12_PRICE_REV", "vroc12_price_reversal"),
+    ),
+)
+
+
 _PRODUCTION_FACTORS = (
     parameterized_spec(
         name="prod_amt_std", function=_prod_amt_std,
@@ -4202,4 +4271,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS + _TECHNICAL_COMPAT_FACTORS + _PRODUCTION_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS + _TECHNICAL_COMPAT_FACTORS + _MOMENTUM_COMPAT_FACTORS + _PRODUCTION_FACTORS

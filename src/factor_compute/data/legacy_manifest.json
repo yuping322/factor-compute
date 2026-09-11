@@ -5960,7 +5960,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 530,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "bbic",
@@ -6040,7 +6040,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 1000,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "plrc_12",
@@ -6050,7 +6050,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 1062,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "plrc_24",
@@ -6060,7 +6060,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 1124,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "single_day_vpt",
@@ -6131,7 +6131,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 1537,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "reversal_2y",
@@ -6142,7 +6142,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 1592,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vroc12_price_rev",
@@ -6153,7 +6153,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 1659,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "reversal_5y",
@@ -6165,7 +6165,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 1717,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "momentum_decomposition",
