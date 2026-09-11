@@ -4035,6 +4035,35 @@ _PIT_FINANCIAL_FIELD_FACTORS = tuple(
     for name in _FINANCIAL_FIELD_NAMES
 )
 
+_FINANCIAL_DIRECT_FIELD_MAP = {
+    "OperateNetIncome": "operate_net_income",
+    "adjusted_profit": "adjusted_net_profit",
+    "administration_expense_ttm": "administration_expense_ttm",
+    "asset_impairment_loss_ttm": "asset_impairment_loss_ttm",
+    "financial_expense_ttm": "financial_expense_ttm",
+    "financing_cash_growth_rate": "financing_cash_growth_rate",
+    "goods_sale_and_service_render_cash_ttm": "goods_sale_and_service_render_cash_ttm",
+    "net_operate_cash_flow_ttm": "net_operate_cash_flow_ttm",
+    "net_profit_ttm": "net_profit_ttm",
+    "non_operating_net_profit_ttm": "non_operating_net_profit_ttm",
+    "np_parent_company_owners_ttm": "np_parent_company_owners_ttm",
+    "operating_profit_ttm": "operating_profit_ttm",
+    "operating_revenue_ttm": "operating_revenue_ttm",
+    "development_expenditure": "development_expenditure",
+}
+
+_FINANCIAL_DIRECT_FIELD_FACTORS = tuple(
+    parameterized_spec(
+        name=name,
+        function=_identity_panel,
+        inputs={"value": f"fundamental.{field}"},
+        category="financial",
+        aliases=legacy_aliases_for(name),
+        description="Provider-owned point-in-time financial field.",
+    )
+    for name, field in _FINANCIAL_DIRECT_FIELD_MAP.items()
+)
+
 
 # Additional one-class-per-window families represented as data. These names are
 # intentionally separate specs, so the business API still returns one column per
@@ -4583,4 +4612,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS + _TECHNICAL_COMPAT_FACTORS + _MOMENTUM_COMPAT_FACTORS + _RETURN_DERIVED_COMPAT_FACTORS + _TECHNICAL_SINGLE_OUTPUT_COMPAT_FACTORS + _VOLUME_COMPAT_FACTORS + _MISC_COMPAT_FACTORS + _FINANCIAL_LIQUIDITY_COMPAT_FACTORS + _PRODUCTION_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _FINANCIAL_DIRECT_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS + _TECHNICAL_COMPAT_FACTORS + _MOMENTUM_COMPAT_FACTORS + _RETURN_DERIVED_COMPAT_FACTORS + _TECHNICAL_SINGLE_OUTPUT_COMPAT_FACTORS + _VOLUME_COMPAT_FACTORS + _MISC_COMPAT_FACTORS + _FINANCIAL_LIQUIDITY_COMPAT_FACTORS + _PRODUCTION_FACTORS
