@@ -554,6 +554,20 @@ PROVIDER_BACKED_PREFIXES = (
     "analysis_v2/factors/gs_quant_factors.py",
     "analysis_v2/factors/barra.py",
     "analysis_v2/factors/macro.py",
+    "analysis_v2/factors/intraday_",
+    "analysis_v2/factors/cross_asset_",
+    "analysis_v2/factors/market_breadth.py",
+    "analysis_v2/factors/chip_distribution.py",
+    "analysis_v2/factors/events.py",
+    "analysis_v2/factors/northbound.py",
+    "analysis_v2/factors/analyst",
+    "analysis_v2/factors/consensus_revision.py",
+    "analysis_v2/factors/shareholder_structure.py",
+    "analysis_v2/factors/dragon_tiger.py",
+    "analysis_v2/factors/esg.py",
+    "analysis_v2/factors/capital_gain_overhang.py",
+    "analysis_v2/factors/cb_factors.py",
+    "analysis_v2/factors/macro_beta.py",
 )
 
 
