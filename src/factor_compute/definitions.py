@@ -1969,6 +1969,42 @@ def _alpha191_067(amount):
     return qi.ts_std(amount, window=6)
 
 
+def _alpha191_068(close):
+    mean = qi.ma(close, window=24)
+    return (close - mean) / mean.mask(mean == 0) * 100.0
+
+
+def _alpha191_076(close):
+    delta = qi.ts_diff(close, periods=1)
+    return _sma_wilder(delta.clip(lower=0.0), window=12) / _sma_wilder(delta.abs(), window=12) * 100.0
+
+
+def _alpha191_077(volume):
+    previous = qi.ref(volume, periods=5)
+    return (volume - previous) / previous.mask(previous == 0) * 100.0
+
+
+def _alpha191_084(volume):
+    return qi.ema(volume, span=20)
+
+
+def _alpha191_085(close):
+    previous = qi.ref(close, periods=20)
+    return (close - previous) / previous.mask(previous == 0) * 100.0
+
+
+def _alpha191_092(close, volume):
+    return qi.ts_std(close * volume, window=20)
+
+
+def _alpha191_094(volume):
+    return qi.ts_std(volume, window=10)
+
+
+def _alpha191_097(volume):
+    return qi.ts_std(volume, window=20)
+
+
 def _alpha101_002(open_, close, volume):
     log_volume = np.log(volume.mask(volume <= 0))
     x = _expanding_rank(qi.ts_diff(log_volume, periods=2))
@@ -2125,6 +2161,46 @@ _QLIB_ALPHA_FACTORS = (
         name="alpha191_067", function=_alpha191_067,
         inputs={"amount": "daily.amount"}, lookback=6, category="alpha191",
         aliases=("alpha191_067", "Alpha191_067"),
+    ),
+    parameterized_spec(
+        name="alpha191_068", function=_alpha191_068,
+        inputs={"close": "daily.close"}, lookback=24, category="alpha191",
+        aliases=("alpha191_068", "Alpha191_068"),
+    ),
+    parameterized_spec(
+        name="alpha191_076", function=_alpha191_076,
+        inputs={"close": "daily.close"}, lookback=12, category="alpha191",
+        aliases=("alpha191_076", "Alpha191_076"),
+    ),
+    parameterized_spec(
+        name="alpha191_077", function=_alpha191_077,
+        inputs={"volume": "daily.volume"}, lookback=5, category="alpha191",
+        aliases=("alpha191_077", "Alpha191_077"),
+    ),
+    parameterized_spec(
+        name="alpha191_084", function=_alpha191_084,
+        inputs={"volume": "daily.volume"}, lookback=21, category="alpha191",
+        aliases=("alpha191_084", "Alpha191_084"),
+    ),
+    parameterized_spec(
+        name="alpha191_085", function=_alpha191_085,
+        inputs={"close": "daily.close"}, lookback=20, category="alpha191",
+        aliases=("alpha191_085", "Alpha191_085"),
+    ),
+    parameterized_spec(
+        name="alpha191_092", function=_alpha191_092,
+        inputs={"close": "daily.close", "volume": "daily.volume"}, lookback=20,
+        category="alpha191", aliases=("alpha191_092", "Alpha191_092"),
+    ),
+    parameterized_spec(
+        name="alpha191_094", function=_alpha191_094,
+        inputs={"volume": "daily.volume"}, lookback=10, category="alpha191",
+        aliases=("alpha191_094", "Alpha191_094"),
+    ),
+    parameterized_spec(
+        name="alpha191_097", function=_alpha191_097,
+        inputs={"volume": "daily.volume"}, lookback=20, category="alpha191",
+        aliases=("alpha191_097", "Alpha191_097"),
     ),
     parameterized_spec(
         name="alpha191_002",

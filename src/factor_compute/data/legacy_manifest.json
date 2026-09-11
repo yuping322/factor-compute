@@ -9834,7 +9834,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 7243,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha191_069",
@@ -9914,7 +9914,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 7597,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha191_077",
@@ -9924,7 +9924,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 7634,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha191_078",
@@ -9994,7 +9994,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 7939,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha191_085",
@@ -10004,7 +10004,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 7972,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha191_086",
@@ -10074,7 +10074,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 8281,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha191_093",
@@ -10094,7 +10094,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 8358,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha191_095",
@@ -10124,7 +10124,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 8484,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha191_098",
