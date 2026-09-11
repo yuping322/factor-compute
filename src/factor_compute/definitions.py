@@ -2291,15 +2291,30 @@ def _alpha191_042(close, volume):
 
 def _alpha101_001(close):
     ret = _simple_returns(close)
-    x = ret.where(ret < 0, close)
-    x = qi.ts_std(x, window=20).where(ret < 0, close) ** 2
-    return _expanding_rank(qi.ts_argmax(x, window=5)) - 0.5
+    std_ret = qi.ts_std(ret, window=20).copy()
+    std_ret.iloc[:19] = np.nan
+    x = std_ret.where(ret < 0, close) ** 2
+    result = _expanding_rank(qi.ts_argmax(x, window=5)) - 0.5
+    result.iloc[:4] = np.nan
+    return result
 
 
 def _alpha101_021(close):
     ret = _simple_returns(close)
-    x = qi.ts_std(ret, window=20).where(ret < 0, close) ** 2
-    return -(1.0 - _expanding_rank(qi.ts_argmax(x, window=20)))
+    std_ret = qi.ts_std(ret, window=20).copy()
+    std_ret.iloc[:19] = np.nan
+    x = std_ret.where(ret < 0, close) ** 2
+    result = -(1.0 - _expanding_rank(qi.ts_argmax(x, window=20)))
+    result.iloc[:19] = np.nan
+    return result
+
+
+def _alpha101_044(close, volume):
+    corr = _strict_corr(qi.ts_rank(volume, window=10), qi.ts_rank(close, window=10), window=10)
+    decayed = qf.decay_linear(corr, window=10)
+    result = -_expanding_rank(qi.ts_rank(decayed, window=10))
+    result.iloc[:18] = np.nan
+    return result
 
 
 def _alpha101_030(close):
@@ -2872,6 +2887,11 @@ _QLIB_ALPHA_FACTORS = (
         name="alpha101_030", function=_alpha101_030,
         inputs={"close": "daily.close"}, lookback=10, category="alpha101",
         aliases=("alpha101_030", "Alpha101_030"),
+    ),
+    parameterized_spec(
+        name="alpha101_044", function=_alpha101_044,
+        inputs={"close": "daily.close", "volume": "daily.volume"}, lookback=28,
+        category="alpha101", aliases=("alpha101_044", "Alpha101_044"),
     ),
     parameterized_spec(
         name="alpha101_046", function=_alpha101_046,

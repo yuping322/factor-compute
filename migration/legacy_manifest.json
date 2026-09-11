@@ -8527,7 +8527,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 1894,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha101_045",
