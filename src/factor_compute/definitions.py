@@ -231,6 +231,29 @@ def close_location_value(high, low, close):
     return qi.close_location_value(high, low, close)
 
 
+def _ema_ratio(close, *, span: int):
+    return qi.ema(close, span=span) / close
+
+
+_EMAC_FACTORS = family_specs(
+    prefix="emac",
+    windows=(5, 10, 12, 20, 26, 60, 120),
+    function=_ema_ratio,
+    inputs={"close": "daily.close"},
+    category="trend",
+    aliases_by_window={
+        5: ("EMAC5",),
+        10: ("EMAC10",),
+        12: ("EMAC12",),
+        20: ("EMAC20",),
+        26: ("EMAC26",),
+        60: ("EMAC60",),
+        120: ("EMAC120",),
+    },
+    parameter="span",
+)
+
+
 @factor(name="realized_volatility_20", inputs={"returns": "daily.returns"}, lookback=20, category="volatility")
 def realized_volatility_20(returns):
     return qf.realized_volatility(returns, window=20, ddof=1, periods_per_year=252.0)
@@ -394,4 +417,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PARAMETERIZED_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS

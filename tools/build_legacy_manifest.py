@@ -76,6 +76,13 @@ MIGRATED_NAMES = {
     "high_low_ratio",
     "close_open_ratio",
     "close_location_value",
+    "emac_5",
+    "emac_10",
+    "emac_12",
+    "emac_20",
+    "emac_26",
+    "emac_60",
+    "emac_120",
 }
 
 
