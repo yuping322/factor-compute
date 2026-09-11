@@ -6,6 +6,7 @@ import quant_core.factors as qf
 import quant_core.indicators as qi
 
 from .expression import expression_spec
+from .family import family_specs
 from .spec import FactorSpec, factor
 
 
@@ -176,6 +177,37 @@ _EXPRESSION_FACTORS = (
 )
 
 
+# Additional one-class-per-window families represented as data. These names are
+# intentionally separate specs, so the business API still returns one column per
+# factor while the implementation remains one quant-core call.
+_PARAMETERIZED_FACTORS = (
+    *family_specs(
+        prefix="roc",
+        windows=(10, 60, 120),
+        function=qi.roc,
+        inputs={"close": "daily.close"},
+        category="momentum",
+        aliases_by_window={10: ("ROC_10",), 60: ("ROC60",), 120: ("ROC120",)},
+    ),
+    *family_specs(
+        prefix="bias",
+        windows=(6, 10, 12, 24, 60),
+        function=qi.bias,
+        inputs={"close": "daily.close"},
+        category="momentum",
+        aliases_by_window={6: ("BIAS6",), 10: ("BIAS10",), 12: ("BIAS12",), 24: ("BIAS24",), 60: ("BIAS60",)},
+    ),
+    *family_specs(
+        prefix="atr",
+        windows=(6,),
+        function=qi.atr,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        category="volatility",
+        alias_template="ATR{window}",
+    ),
+)
+
+
 def _specs() -> tuple[FactorSpec, ...]:
     return tuple(
         value.factor_spec
@@ -184,4 +216,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _PARAMETERIZED_FACTORS

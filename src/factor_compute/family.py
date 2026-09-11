@@ -17,6 +17,7 @@ def family_specs(
     inputs: Mapping[str, str],
     category: str = "technical",
     alias_template: str | None = None,
+    aliases_by_window: Mapping[int, tuple[str, ...]] | None = None,
     parameter: str = "window",
     extra_params: Mapping[str, Any] | None = None,
 ) -> tuple[FactorSpec, ...]:
@@ -26,7 +27,11 @@ def family_specs(
     result = []
     for window in windows:
         name = f"{prefix}_{window}"
-        aliases = (alias_template.format(window=window),) if alias_template else ()
+        aliases = (
+            tuple(aliases_by_window.get(window, ()))
+            if aliases_by_window is not None
+            else ((alias_template.format(window=window),) if alias_template else ())
+        )
         params = {parameter: window, **extra}
         result.append(
             parameterized_spec(

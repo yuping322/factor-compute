@@ -44,6 +44,15 @@ MIGRATED_NAMES = {
     "mfi_14",
     "vwma_20",
     "vol_ratio",
+    "roc_10",
+    "roc_60",
+    "roc_120",
+    "bias_6",
+    "bias_10",
+    "bias_12",
+    "bias_24",
+    "bias_60",
+    "atr_6",
 }
 
 

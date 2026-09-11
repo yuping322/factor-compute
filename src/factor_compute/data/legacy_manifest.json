@@ -13372,7 +13372,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 1113,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "boll_width",
@@ -13432,7 +13432,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 1302,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "roc_12",
@@ -13462,7 +13462,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 1383,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "roc_120",
@@ -13472,7 +13472,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 1410,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "bias_5",
@@ -13492,7 +13492,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 1469,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "bias_20",
@@ -13512,7 +13512,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 1523,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "bias_6",
@@ -13522,7 +13522,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 1550,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "bias_12",
@@ -13532,7 +13532,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 1577,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "bias_24",
@@ -13542,7 +13542,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 1604,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "momentum_10",

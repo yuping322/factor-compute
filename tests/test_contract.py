@@ -71,6 +71,7 @@ def test_manifest_and_alias_contract() -> None:
     assert len(entries) > 1300
     assert CATALOG.get("MA5").name == "ma_5"
     assert CATALOG.get("ma5").name == "ma_5"
+    assert CATALOG.get("ROC_10").name == "roc_10"
     assert migration_status("MA5") == "migrated"
     assert migration_status("pe_ratio") == "pending"
     assert migration_status("definitely_not_a_factor") == "pending"
