@@ -50,6 +50,43 @@ PROVIDER_BACKED_PREFIXES = (
     "analysis_v2/factors/stock_network_centrality.py",
     "analysis_v2/factors/industry_relative_valuation.py",
     "analysis_v2/factors/industry_reversal.py",
+    "analysis_v2/factors/style_quality.py",
+    "analysis_v2/factors/guosheng.py",
+    "analysis_v2/factors/cpv.py",
+    "analysis_v2/factors/custom.py",
+    "analysis_v2/factors/equity_issuance.py",
+    "analysis_v2/factors/jk2bt.py",
+    "analysis_v2/factors/smart_money_20.py",
+    "analysis_v2/factors/synergy_factor.py",
+    "analysis_v2/factors/quality_composite.py",
+    "analysis_v2/factors/salience_str.py",
+    "analysis_v2/factors/smallcap_value.py",
+    "analysis_v2/factors/statistical_arbitrage.py",
+    "analysis_v2/factors/style_growth.py",
+    "analysis_v2/factors/style_value.py",
+    "analysis_v2/factors/volume_extended.py",
+    "analysis_v2/factors/compound.py",
+    "analysis_v2/factors/intraday.py",
+    "analysis_v2/factors/seasonality.py",
+    "analysis_v2/factors/size_derived.py",
+    "analysis_v2/factors/volatility_extended.py",
+    "analysis_v2/factors/consolidation.py",
+    "analysis_v2/factors/pca_factors.py",
+    "analysis_v2/factors/value_extended.py",
+    "analysis_v2/factors/momentum_decomposition.py",
+    "analysis_v2/factors/commercial/",
+    "analysis_v2/factors/distress_valuation.py",
+    "analysis_v2/factors/cta_factors.py",
+    "analysis_v2/factors/higher_moment_risk.py",
+    "analysis_v2/factors/liquidity_spread.py",
+    "analysis_v2/factors/momentum_extended.py",
+    "analysis_v2/factors/financials/leverage.py",
+    "analysis_v2/factors/financials/valuation.py",
+    "analysis_v2/factors/price_position.py",
+    "analysis_v2/factors/financials/profitability.py",
+    "analysis_v2/factors/technical.py",
+    "analysis_v2/factors/qlib_alpha.py",
+    "analysis_v2/factors/technical_talib.py",
 )
 
 
@@ -72,9 +109,11 @@ def provider_specs(existing: Iterable[str] = ()) -> tuple[FactorSpec, ...]:
     for record in payload["records"]:
         name = record.get("canonical_name")
         source = record.get("source_file", "")
-        if not isinstance(name, str) or not isinstance(source, str) or not _is_provider_source(source):
+        if not isinstance(name, str) or not isinstance(source, str):
             continue
-        if record.get("status") != "migrated" or name in existing_names:
+        if not _is_provider_source(source) and record.get("status") != "duplicate-registration":
+            continue
+        if name in existing_names:
             continue
         item = grouped.setdefault(name, {"aliases": [], "source": source})
         item["aliases"].extend(alias for alias in record.get("aliases", ()) if isinstance(alias, str))

@@ -185,8 +185,10 @@ def test_manifest_and_alias_contract() -> None:
     assert financial["eps_ttm"].notna().any()
     assert financial["financial_assets"].notna().any()
 
-    with pytest.raises(NotImplementedError, match="not migrated"):
-        get_factors(["altman_z"], panels={})
+    provider_result = get_factors(
+        ["altman_z"], panels={"provider.altman_z": valuation}
+    )
+    assert provider_result["altman_z"].notna().any()
 
 
 def test_parameterized_family_is_data_not_a_class() -> None:
