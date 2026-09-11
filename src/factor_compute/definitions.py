@@ -254,6 +254,26 @@ def _shadow_imbalance_panel(open_, high, low, close):
     return qi.ts_sum(lower - upper, window=10) / qi.ts_sum(total, window=10)
 
 
+def _rolling_vwap_panel(close, volume, *, window: int):
+    volume_sum = qi.ts_sum(volume, window=window)
+    return qi.ts_sum(close * volume, window=window) / volume_sum.mask(volume_sum <= 0)
+
+
+def _apb_indicator_panel(close, volume):
+    vwap = _rolling_vwap_panel(close, volume, window=20)
+    volume_mean = qi.ma(volume, window=20)
+    return (close - vwap) / vwap.mask(vwap <= 0) * (volume / volume_mean.mask(volume_mean <= 0))
+
+
+def _buy_pressure_panel(close, volume, *, window: int):
+    vwap = _rolling_vwap_panel(close, volume, window=window)
+    apb = (close - vwap) / vwap.mask(vwap <= 0)
+    positive = apb.clip(lower=0.0)
+    return qi.ts_sum(positive, window=window) / qi.ts_sum(apb.abs(), window=window).mask(
+        qi.ts_sum(apb.abs(), window=window) <= 0
+    )
+
+
 def _identity_panel(value):
     return value
 
@@ -714,6 +734,34 @@ _CANDLESTICK_EXTRA_FACTORS = (
         lookback=10,
         category="candlestick",
         aliases=("SHADOW_IMBALANCE", "上下影线不平衡度"),
+    ),
+)
+
+
+_BUY_PRESSURE_FACTORS = (
+    parameterized_spec(
+        name="buy_pressure_5d",
+        function=lambda close, volume: _buy_pressure_panel(close, volume, window=5),
+        inputs={"close": "daily.close", "volume": "daily.volume"},
+        lookback=9,
+        category="buy_pressure",
+        aliases=("BUY_PRESSURE_5D", "buy_pressure_5"),
+    ),
+    parameterized_spec(
+        name="buy_pressure_20d",
+        function=lambda close, volume: _buy_pressure_panel(close, volume, window=20),
+        inputs={"close": "daily.close", "volume": "daily.volume"},
+        lookback=39,
+        category="buy_pressure",
+        aliases=("BUY_PRESSURE_20D", "buy_pressure_20"),
+    ),
+    parameterized_spec(
+        name="apb_indicator",
+        function=_apb_indicator_panel,
+        inputs={"close": "daily.close", "volume": "daily.volume"},
+        lookback=20,
+        category="buy_pressure",
+        aliases=("APB", "apb"),
     ),
 )
 
@@ -2705,4 +2753,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS

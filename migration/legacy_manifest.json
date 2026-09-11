@@ -284,7 +284,7 @@
       "source_file": "analysis_v2/factors/buy_sell_pressure.py",
       "source_line": 94,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "buy_pressure_20d",
@@ -295,7 +295,7 @@
       "source_file": "analysis_v2/factors/buy_sell_pressure.py",
       "source_line": 210,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "apb_indicator",
@@ -306,7 +306,7 @@
       "source_file": "analysis_v2/factors/buy_sell_pressure.py",
       "source_line": 324,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "body_ratio",
