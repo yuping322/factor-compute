@@ -1835,6 +1835,92 @@ def _alpha191_040(high, low, close):
     return -_expanding_rank(qi.highest(qi.ts_diff(vw, periods=3), window=5))
 
 
+def _alpha191_045(close):
+    return (
+        qi.ma(close, window=3)
+        + qi.ma(close, window=6)
+        + qi.ma(close, window=12)
+        + qi.ma(close, window=24)
+    ) / (4.0 * close.mask(close == 0))
+
+
+def _sma_wilder(panel, *, window: int):
+    return qi.ema(panel, span=2 * window - 1)
+
+
+def _alpha191_046(high, low, close):
+    highest = qi.highest(high, window=6)
+    lowest = qi.lowest(low, window=6)
+    stoch = (highest - close) / (highest - lowest).mask((highest - lowest) == 0) * 100.0
+    return _sma_wilder(stoch, window=9)
+
+
+def _alpha191_047(close, volume):
+    sign_sum = np.sign(qi.ts_diff(close, periods=1)) + np.sign(close - qi.ref(close, periods=2)) + np.sign(close - qi.ref(close, periods=3))
+    return -_expanding_rank(sign_sum) * qi.ts_sum(volume, window=5) / qi.ts_sum(volume, window=20).mask(qi.ts_sum(volume, window=20) == 0)
+
+
+def _alpha191_048(high, low):
+    high_delta = qi.ts_diff(high, periods=1)
+    low_delta = qi.ts_diff(low, periods=1)
+    total = high + low
+    previous = qi.ref(total, periods=1)
+    magnitude = np.maximum(high_delta.abs(), low_delta.abs())
+    up = magnitude.where(total < previous, 0.0)
+    down = magnitude.where(total > previous, 0.0)
+    valid = total.notna() & previous.notna()
+    up = up.where(valid)
+    down = down.where(valid)
+    return qi.ts_sum(up, window=12) / (qi.ts_sum(up, window=12) + qi.ts_sum(down, window=12)).mask(
+        (qi.ts_sum(up, window=12) + qi.ts_sum(down, window=12)) == 0
+    )
+
+
+def _alpha191_049(high, low):
+    high_delta = qi.ts_diff(high, periods=1)
+    low_delta = qi.ts_diff(low, periods=1)
+    total = high + low
+    previous = qi.ref(total, periods=1)
+    magnitude = np.maximum(high_delta.abs(), low_delta.abs())
+    up = magnitude.where(total < previous, 0.0)
+    down = magnitude.where(total > previous, 0.0)
+    valid = total.notna() & previous.notna()
+    up = up.where(valid)
+    down = down.where(valid)
+    return (qi.ts_sum(down, window=12) - qi.ts_sum(up, window=12)) / (
+        qi.ts_sum(up, window=12) + qi.ts_sum(down, window=12)
+    ).mask((qi.ts_sum(up, window=12) + qi.ts_sum(down, window=12)) == 0)
+
+
+def _alpha191_050(high, low, close):
+    typical = (high + low + close) / 3.0
+    previous = qi.ref(typical, periods=1)
+    upper = qi.ts_sum((high - previous).clip(lower=0.0), window=26)
+    lower = qi.ts_sum((previous - low).clip(lower=0.0), window=26)
+    return upper / lower.mask(lower == 0) * 100.0
+
+
+def _alpha191_051(close):
+    up = close > qi.ref(close, periods=1)
+    return qi.ts_count(up, window=12, min_periods=12) / 12.0 * 100.0
+
+
+def _alpha191_055(high, low, close):
+    lowest = qi.lowest(low, window=9)
+    highest = qi.highest(high, window=9)
+    stoch = (close - lowest) / (highest - lowest).mask((highest - lowest) == 0) * 100.0
+    return _sma_wilder(stoch, window=3)
+
+
+def _alpha191_056(close):
+    up = close > qi.ref(close, periods=1)
+    return qi.ts_count(up, window=20, min_periods=20) / 20.0 * 100.0
+
+
+def _alpha191_057(high, low, close, volume):
+    return qi.ts_sum(((close - low) - (high - close)) / (high - low).mask(high == low) * volume, window=20)
+
+
 def _alpha101_002(open_, close, volume):
     log_volume = np.log(volume.mask(volume <= 0))
     x = _expanding_rank(qi.ts_diff(log_volume, periods=2))
@@ -1901,6 +1987,56 @@ _QLIB_ALPHA_FACTORS = (
         lookback=8,
         category="alpha191",
         aliases=("alpha191_040", "Alpha191_040"),
+    ),
+    parameterized_spec(
+        name="alpha191_045", function=_alpha191_045,
+        inputs={"close": "daily.close"}, lookback=24, category="alpha191",
+        aliases=("alpha191_045", "Alpha191_045"),
+    ),
+    parameterized_spec(
+        name="alpha191_046", function=_alpha191_046,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        lookback=14, category="alpha191", aliases=("alpha191_046", "Alpha191_046"),
+    ),
+    parameterized_spec(
+        name="alpha191_047", function=_alpha191_047,
+        inputs={"close": "daily.close", "volume": "daily.volume"}, lookback=20,
+        category="alpha191", aliases=("alpha191_047", "Alpha191_047"),
+    ),
+    parameterized_spec(
+        name="alpha191_048", function=_alpha191_048,
+        inputs={"high": "daily.high", "low": "daily.low"}, lookback=12,
+        category="alpha191", aliases=("alpha191_048", "Alpha191_048"),
+    ),
+    parameterized_spec(
+        name="alpha191_049", function=_alpha191_049,
+        inputs={"high": "daily.high", "low": "daily.low"}, lookback=12,
+        category="alpha191", aliases=("alpha191_049", "Alpha191_049"),
+    ),
+    parameterized_spec(
+        name="alpha191_050", function=_alpha191_050,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        lookback=26, category="alpha191", aliases=("alpha191_050", "Alpha191_050"),
+    ),
+    parameterized_spec(
+        name="alpha191_051", function=_alpha191_051,
+        inputs={"close": "daily.close"}, lookback=12, category="alpha191",
+        aliases=("alpha191_051", "Alpha191_051"),
+    ),
+    parameterized_spec(
+        name="alpha191_055", function=_alpha191_055,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        lookback=11, category="alpha191", aliases=("alpha191_055", "Alpha191_055"),
+    ),
+    parameterized_spec(
+        name="alpha191_056", function=_alpha191_056,
+        inputs={"close": "daily.close"}, lookback=20, category="alpha191",
+        aliases=("alpha191_056", "Alpha191_056"),
+    ),
+    parameterized_spec(
+        name="alpha191_057", function=_alpha191_057,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=20, category="alpha191", aliases=("alpha191_057", "Alpha191_057"),
     ),
     parameterized_spec(
         name="alpha191_002",
