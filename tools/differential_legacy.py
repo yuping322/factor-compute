@@ -112,6 +112,7 @@ def main() -> None:
         "trix_5": {"daily.close": close},
         "trix_10": {"daily.close": close},
         "vol_expand_ratio": {"daily.close": close},
+        "reverse_1m": {"daily.close": close},
     }
     for name in ("volatility_20", "volatility_60", "volatility_120", "volatility_250"):
         cases[name] = {"daily.close": close}

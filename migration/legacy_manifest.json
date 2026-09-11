@@ -4985,7 +4985,7 @@
       "source_file": "analysis_v2/factors/guosheng.py",
       "source_line": 1816,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "gs_ivol_60",
@@ -5910,7 +5910,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 234,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "cci_10",

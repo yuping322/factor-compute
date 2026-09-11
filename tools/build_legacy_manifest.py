@@ -202,6 +202,8 @@ MIGRATED_NAMES = {
     "trix_5",
     "trix_10",
     "vol_expand_ratio",
+    "rank_1m",
+    "reverse_1m",
 }
 
 
