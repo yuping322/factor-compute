@@ -13412,7 +13412,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 1229,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "roc_6",

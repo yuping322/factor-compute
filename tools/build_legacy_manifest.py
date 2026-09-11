@@ -413,6 +413,7 @@ MIGRATED_NAMES = {
     "reversal_10",
     "momentum_acceleration",
     "price_momentum_strength",
+    "amount_ratio",
     "alpha101_046",
     "alpha101_083",
     "alpha101_008",
