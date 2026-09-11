@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 import quant_core.factors as qf
 import quant_core.indicators as qi
 
@@ -235,6 +236,24 @@ def _identity_panel(value):
     return value
 
 
+def _safe_ratio(numerator, denominator):
+    denominator = denominator.mask(denominator == 0)
+    return numerator / denominator
+
+
+def _market_capitalization(market_cap, close):
+    return _safe_ratio(market_cap, close)
+
+
+def _log_market_cap(market_cap):
+    return np.log(market_cap.where(market_cap > 0))
+
+
+def _cube_log_market_cap(market_cap):
+    logged = _log_market_cap(market_cap)
+    return logged**3
+
+
 _VALUATION_FIELDS = (
     ("market_cap", ("market_cap", "MCAP", "总市值")),
     ("circulating_market_cap", ("circulating_market_cap", "CMCAP", "流通市值")),
@@ -254,6 +273,44 @@ _VALUATION_FACTORS = tuple(
         aliases=aliases,
     )
     for name, aliases in _VALUATION_FIELDS
+)
+
+_DERIVED_VALUATION_FACTORS = (
+    parameterized_spec(
+        name="capitalization",
+        function=_market_capitalization,
+        inputs={"market_cap": "valuation.market_cap", "close": "daily.close"},
+        category="valuation",
+        aliases=("capitalization", "总股本"),
+    ),
+    parameterized_spec(
+        name="circulating_cap",
+        function=_market_capitalization,
+        inputs={"market_cap": "valuation.circulating_market_cap", "close": "daily.close"},
+        category="valuation",
+        aliases=("circulating_cap", "流通股本"),
+    ),
+    parameterized_spec(
+        name="turnover_ratio",
+        function=_identity_panel,
+        inputs={"value": "daily.turnover_rate"},
+        category="valuation",
+        aliases=("turnover", "换手率"),
+    ),
+    parameterized_spec(
+        name="natural_log_of_market_cap",
+        function=_log_market_cap,
+        inputs={"market_cap": "valuation.market_cap"},
+        category="valuation",
+        aliases=("ln_market_cap", "市值对数"),
+    ),
+    parameterized_spec(
+        name="cube_of_size",
+        function=_cube_log_market_cap,
+        inputs={"market_cap": "valuation.market_cap"},
+        category="valuation",
+        aliases=("cube_of_size", "规模立方"),
+    ),
 )
 
 
@@ -494,4 +551,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS

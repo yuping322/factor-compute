@@ -94,6 +94,11 @@ MIGRATED_NAMES = {
     "pb_ratio",
     "ps_ratio",
     "pcf_ratio",
+    "capitalization",
+    "circulating_cap",
+    "turnover_ratio",
+    "natural_log_of_market_cap",
+    "cube_of_size",
 }
 
 

@@ -12998,7 +12998,7 @@
       "source_file": "analysis_v2/factors/style_value.py",
       "source_line": 585,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "capitalization",
@@ -13009,7 +13009,7 @@
       "source_file": "analysis_v2/factors/style_value.py",
       "source_line": 651,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "circulating_cap",
@@ -13020,7 +13020,7 @@
       "source_file": "analysis_v2/factors/style_value.py",
       "source_line": 732,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "natural_log_of_market_cap",
@@ -13032,7 +13032,7 @@
       "source_file": "analysis_v2/factors/style_value.py",
       "source_line": 816,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "cube_of_size",
@@ -13043,7 +13043,7 @@
       "source_file": "analysis_v2/factors/style_value.py",
       "source_line": 865,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "ebit_to_ev",
