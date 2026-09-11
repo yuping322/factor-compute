@@ -414,6 +414,17 @@ def _jump_risk_overnight(open_, close, *, window: int = 20):
     jumps = (gap.abs() > 3.0 * rolling_std).astype(float)
     return qi.ts_sum(jumps, window=window) / window
 
+
+def _var_95(close, *, window: int = 20):
+    previous = qi.ref(close, periods=1)
+    returns = np.log(close / previous.mask(previous == 0))
+    quantile = qf.quantile(returns, q=0.05, window=window)
+    # The first return is NaN, so a complete 20-observation return window
+    # becomes available on the 21st price row.
+    quantile.iloc[:window] = np.nan
+    std = qi.ts_std(returns, window=window)
+    return quantile.mask(std == 0)
+
 _ADVANCED_VOLATILITY_FACTORS = (
     parameterized_spec(
         name="atr_norm",
@@ -458,6 +469,15 @@ _ADVANCED_VOLATILITY_FACTORS = (
         lookback=20,
         category="volatility",
         aliases=("JUMP_RISK_OVERNIGHT_20", "跳跃风险"),
+    ),
+    parameterized_spec(
+        name="var_95_20",
+        function=_var_95,
+        inputs={"close": "daily.close"},
+        params={"window": 20},
+        lookback=20,
+        category="volatility",
+        aliases=("VAR_95_20",),
     ),
 )
 

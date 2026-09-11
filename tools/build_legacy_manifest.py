@@ -149,6 +149,7 @@ MIGRATED_NAMES = {
     "garman_klass_vol_20",
     "yang_zhang_vol_20",
     "jump_risk_overnight_20",
+    "var_95_20",
     "sharpe_ratio_20",
     "sharpe_ratio_60",
     "sharpe_ratio_120",

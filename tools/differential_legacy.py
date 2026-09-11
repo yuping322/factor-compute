@@ -66,6 +66,7 @@ def main() -> None:
             "daily.open": open_,
             "daily.close": close,
         },
+        "var_95_20": {"daily.close": close},
         "macdc": {"daily.close": close},
         "vwap": {"daily.close": close, "daily.volume": close * 100.0},
         "force_index": {"daily.close": close, "daily.volume": close * 100.0},
