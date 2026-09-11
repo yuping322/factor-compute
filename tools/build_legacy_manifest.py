@@ -62,6 +62,16 @@ MIGRATED_NAMES = {
     "boll_down",
     "boll_pct_b",
     "distance_to_high_60",
+    "vol_5",
+    "vol_10",
+    "vol_20",
+    "vol_60",
+    "vol_120",
+    "vol_240",
+    "vema_5",
+    "vema_10",
+    "vema_12",
+    "vema_26",
 }
 
 

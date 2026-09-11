@@ -334,6 +334,35 @@ _PARAMETERIZED_FACTORS = (
         category="volatility",
         alias_template="ATR{window}",
     ),
+    *family_specs(
+        prefix="vol",
+        windows=(5, 10, 20, 60, 120, 240),
+        function=qi.ma,
+        inputs={"series": "daily.volume"},
+        category="volume",
+        aliases_by_window={
+            5: ("VOL5", "vol5"),
+            10: ("VOL10", "vol10"),
+            20: ("VOL_MA20", "vol_ma20"),
+            60: ("VOL_MA60", "vol_ma60"),
+            120: ("VOL_MA120", "vol_ma120"),
+            240: ("VOL240", "vol240"),
+        },
+    ),
+    *family_specs(
+        prefix="vema",
+        windows=(5, 10, 12, 26),
+        function=qi.ema,
+        inputs={"series": "daily.volume"},
+        category="volume",
+        aliases_by_window={
+            5: ("VEMA5", "vema5"),
+            10: ("VEMA10", "vema10"),
+            12: ("VEMA12", "vema12"),
+            26: ("VEMA26", "vema26"),
+        },
+        parameter="span",
+    ),
 )
 
 

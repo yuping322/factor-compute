@@ -14435,7 +14435,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 20,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vol_10",
@@ -14446,7 +14446,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 51,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vol_20",
@@ -14457,7 +14457,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 82,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vol_60",
@@ -14468,7 +14468,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 113,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vol_120",
@@ -14479,7 +14479,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 144,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vol_240",
@@ -14490,7 +14490,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 175,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "davol_5",
@@ -14581,7 +14581,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 425,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vema_10",
@@ -14592,7 +14592,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 456,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vema_12",
@@ -14603,7 +14603,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 487,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vema_26",
@@ -14614,7 +14614,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 518,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vosc",

@@ -88,6 +88,17 @@ def test_first_cohort_matches_quant_core() -> None:
         expected_value.index.names = ["date", "symbol"]
         pd.testing.assert_series_equal(technical[name], expected_value, check_names=False)
 
+    volume = close * 100
+    volume_result = get_factors(
+        ["VOL5", "VEMA5"], panels={"daily.volume": volume}
+    )
+    for name, expected_value in {
+        "vol_5": qi.ma(volume, window=5).stack(future_stack=True),
+        "vema_5": qi.ema(volume, span=5).stack(future_stack=True),
+    }.items():
+        expected_value.index.names = ["date", "symbol"]
+        pd.testing.assert_series_equal(volume_result[name], expected_value, check_names=False)
+
 
 def test_manifest_and_alias_contract() -> None:
     entries = load_legacy_manifest()
