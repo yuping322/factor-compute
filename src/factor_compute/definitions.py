@@ -8,6 +8,7 @@ import quant_core.indicators as qi
 
 from .expression import expression_spec
 from .family import family_specs
+from .manifest import legacy_aliases_for
 from .parametric import parameterized_spec
 from .spec import FactorSpec, factor
 
@@ -472,6 +473,63 @@ _FINANCIAL_FACTORS = (
     ),
 )
 
+_FINANCIAL_FIELD_NAMES = (
+    "financial_liability",
+    "interest_carry_current_liability",
+    "interest_free_current_liability",
+    "operating_liability",
+    "non_recurring_gain_loss",
+    "capital_reserve_fund_per_share",
+    "cash_and_equivalents_per_share",
+    "cash_flow_to_price_ratio",
+    "cashflow_per_share_ttm",
+    "financial_assets",
+    "net_operate_cash_flow_per_share",
+    "net_working_capital",
+    "operating_assets",
+    "operating_profit_per_share",
+    "operating_profit_per_share_ttm",
+    "operating_revenue_per_share",
+    "operating_revenue_per_share_ttm",
+    "surplus_reserve_fund_per_share",
+    "total_operating_cost_per_share",
+    "eps",
+    "eps_ttm",
+    "gross_profit_ttm",
+    "net_debt",
+    "net_interest_expense",
+    "net_finance_cash_flow_ttm",
+    "net_invest_cash_flow_ttm",
+    "net_operate_cashflow_growth_rate",
+    "net_profit_margin_pct",
+    "operating_cost_ttm",
+    "retained_earnings",
+    "sale_expense_ttm",
+    "total_operating_revenue_ttm",
+    "total_profit_growth_rate",
+    "total_profit_ttm",
+    "value_change_profit_ttm",
+    "inc_revenue_yoy",
+    "inc_total_revenue_yoy",
+    "net_asset_growth_rate",
+    "PEG",
+    "net_asset_per_share",
+    "net_assets_per_share",
+    "retained_earnings_per_share",
+)
+
+_PIT_FINANCIAL_FIELD_FACTORS = tuple(
+    parameterized_spec(
+        name=name,
+        function=_identity_panel,
+        inputs={"value": f"fundamental.{name}"},
+        category="financial",
+        aliases=legacy_aliases_for(name),
+        description="Provider-owned point-in-time field; calculation stays outside the factor.",
+    )
+    for name in _FINANCIAL_FIELD_NAMES
+)
+
 
 # Additional one-class-per-window families represented as data. These names are
 # intentionally separate specs, so the business API still returns one column per
@@ -541,4 +599,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS

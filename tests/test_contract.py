@@ -171,6 +171,18 @@ def test_manifest_and_alias_contract() -> None:
     assert derived["capitalization"].notna().any()
     assert derived["natural_log_of_market_cap"].notna().any()
 
+    financial = get_factors(
+        ["EPS", "eps_ttm", "金融资产"],
+        panels={
+            "fundamental.eps": valuation,
+            "fundamental.eps_ttm": valuation + 1.0,
+            "fundamental.financial_assets": valuation + 2.0,
+        },
+    )
+    assert financial["eps"].notna().any()
+    assert financial["eps_ttm"].notna().any()
+    assert financial["financial_assets"].notna().any()
+
     with pytest.raises(NotImplementedError, match="not migrated"):
         get_factors(["altman_z"], panels={})
 

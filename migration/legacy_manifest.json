@@ -3311,7 +3311,7 @@
       "source_file": "analysis_v2/factors/financials/growth.py",
       "source_line": 41,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "inc_total_revenue_yoy",
@@ -3321,7 +3321,7 @@
       "source_file": "analysis_v2/factors/financials/growth.py",
       "source_line": 104,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "net_asset_growth_rate",
@@ -3331,7 +3331,7 @@
       "source_file": "analysis_v2/factors/financials/growth.py",
       "source_line": 184,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "short_term_predicted_earnings_growth",
@@ -3363,7 +3363,7 @@
       "source_file": "analysis_v2/factors/financials/leverage.py",
       "source_line": 41,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "interest_carry_current_liability",
@@ -3373,7 +3373,7 @@
       "source_file": "analysis_v2/factors/financials/leverage.py",
       "source_line": 148,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "interest_free_current_liability",
@@ -3383,7 +3383,7 @@
       "source_file": "analysis_v2/factors/financials/leverage.py",
       "source_line": 238,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "operating_liability",
@@ -3393,7 +3393,7 @@
       "source_file": "analysis_v2/factors/financials/leverage.py",
       "source_line": 325,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "altman_z",
@@ -3437,7 +3437,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 226,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "cash_and_equivalents_per_share",
@@ -3447,7 +3447,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 307,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "cash_flow_to_price_ratio",
@@ -3457,7 +3457,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 388,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "cashflow_per_share_ttm",
@@ -3467,7 +3467,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 447,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "financial_assets",
@@ -3477,7 +3477,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 543,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "inventory_turnover",
@@ -3510,7 +3510,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 807,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "net_working_capital",
@@ -3520,7 +3520,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 900,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "operating_assets",
@@ -3530,7 +3530,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 978,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "operating_cycle",
@@ -3550,7 +3550,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 1179,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "operating_profit_per_share_ttm",
@@ -3560,7 +3560,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 1257,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "operating_revenue_per_share",
@@ -3571,7 +3571,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 1336,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "operating_revenue_per_share_ttm",
@@ -3581,7 +3581,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 1421,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "surplus_reserve_fund_per_share",
@@ -3591,7 +3591,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 1506,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "total_asset_turnover",
@@ -3613,7 +3613,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 1677,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "OperateNetIncome",
@@ -3702,7 +3702,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 579,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "eps_ttm",
@@ -3712,7 +3712,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 670,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "financial_expense_ttm",
@@ -3775,7 +3775,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 1125,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "inc_net_profit_yoy",
@@ -3818,7 +3818,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 1394,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "net_finance_cash_flow_ttm",
@@ -3828,7 +3828,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 1483,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "net_interest_expense",
@@ -3838,7 +3838,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 1553,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "net_invest_cash_flow_ttm",
@@ -3848,7 +3848,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 1616,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "net_operate_cash_flow_ttm",
@@ -3869,7 +3869,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 1748,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "net_profit_margin_pct",
@@ -3880,7 +3880,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 1819,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "net_profit_margin_q",
@@ -3954,7 +3954,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 2393,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "operating_profit_ttm",
@@ -3986,7 +3986,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 2584,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "rnoa_ttm",
@@ -4099,7 +4099,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 3567,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "development_expenditure",
@@ -4120,7 +4120,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 3690,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "total_profit_growth_rate",
@@ -4130,7 +4130,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 3757,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "total_profit_ttm",
@@ -4140,7 +4140,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 3826,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "value_change_profit_ttm",
@@ -4150,7 +4150,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 3885,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "non_recurring_gain_loss",
@@ -4160,7 +4160,7 @@
       "source_file": "analysis_v2/factors/financials/quality.py",
       "source_line": 41,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "PEG",
@@ -4170,7 +4170,7 @@
       "source_file": "analysis_v2/factors/financials/valuation.py",
       "source_line": 41,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "net_asset_per_share",
@@ -4180,7 +4180,7 @@
       "source_file": "analysis_v2/factors/financials/valuation.py",
       "source_line": 147,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "net_assets_per_share",
@@ -4192,7 +4192,7 @@
       "source_file": "analysis_v2/factors/financials/valuation.py",
       "source_line": 241,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "predicted_earnings_to_price_ratio",
@@ -4213,7 +4213,7 @@
       "source_file": "analysis_v2/factors/financials/valuation.py",
       "source_line": 400,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "retained_profit_per_share",
