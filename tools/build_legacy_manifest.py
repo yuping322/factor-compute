@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import argparse
 import ast
+import base64
+import gzip
 import json
 from pathlib import Path
 
@@ -547,6 +549,7 @@ MIGRATED_NAMES = {
 }
 
 PROVIDER_BACKED_PREFIXES = (
+    "analysis_v2/runtime_registry",
     "analysis_v2/factors/news_",
     "analysis_v2/factors/sector_news_factors.py",
     "analysis_v2/factors/defense_",
@@ -623,6 +626,24 @@ def _provider_backed(source_file: str) -> bool:
     return any(source_file.startswith(prefix) for prefix in PROVIDER_BACKED_PREFIXES)
 
 
+def _load_runtime_snapshot() -> dict[str, object]:
+    """Load names materialised only by analysis_v2's import-time registry.
+
+    Several legacy modules generate registrations dynamically, so syntax-only
+    discovery cannot see their canonical names or aliases.  The snapshot is
+    produced once from the legacy runtime and is treated as an auditable input
+    to this deterministic manifest build; it never imports the legacy package.
+    """
+    path = Path(__file__).resolve().parents[1] / "migration" / "legacy_registry_snapshot.b64"
+    if not path.exists():
+        return {"rows": [], "alias_targets": {}}
+    payload = "".join(path.read_text(encoding="ascii").splitlines())
+    value = json.loads(gzip.decompress(base64.b64decode(payload)).decode("utf-8"))
+    if isinstance(value, list):
+        return {"rows": value, "alias_targets": {}}
+    return value if isinstance(value, dict) else {"rows": [], "alias_targets": {}}
+
+
 def _literal(node: ast.AST):
     try:
         return ast.literal_eval(node)
@@ -696,6 +717,34 @@ def build(source: Path) -> dict[str, object]:
                 if record:
                     records.append(record)
 
+    # Merge import-time registrations that are not represented as literal
+    # FactorRegistry.register(...) calls in source.  Existing source records
+    # retain their provenance while inheriting runtime aliases.
+    by_canonical: dict[str, dict[str, object]] = {
+        record["canonical_name"]: record
+        for record in records
+        if isinstance(record.get("canonical_name"), str)
+    }
+    snapshot = _load_runtime_snapshot()
+    for row in snapshot.get("rows", []):
+        name = row.get("canonical_name")
+        if not isinstance(name, str):
+            continue
+        aliases = [item for item in row.get("aliases", []) if isinstance(item, str)]
+        existing = by_canonical.get(name)
+        if existing is None:
+            existing = {
+                "canonical_name": name,
+                "aliases": [],
+                "source_file": "analysis_v2/runtime_registry",
+                "source_line": 0,
+                "registration_kind": "dynamic-runtime",
+                "status": "migrated",
+            }
+            records.append(existing)
+            by_canonical[name] = existing
+        existing["aliases"] = list(dict.fromkeys([*existing.get("aliases", []), *aliases]))
+
     # Keep first occurrence ordering for compatibility while making duplicate
     # registrations explicit rather than silently collapsing them.
     by_name: dict[str, int] = {}
@@ -712,6 +761,7 @@ def build(source: Path) -> dict[str, object]:
     return {
         "schema_version": 1,
         "source": "analysis_v2/analysis_v2/factors",
+        "legacy_alias_targets": snapshot.get("alias_targets", {}),
         "records": records,
         "summary": {
             "registration_records": len(records),

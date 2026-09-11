@@ -21,6 +21,7 @@ from factor_compute import (
 )
 from factor_compute.family import family_specs
 from factor_compute.legacy import LegacyBatchAdapter
+from factor_compute.manifest import legacy_alias_targets
 
 
 def _panel() -> pd.DataFrame:
@@ -138,6 +139,8 @@ def test_manifest_and_alias_contract() -> None:
             assert CATALOG.get(entry.canonical_name)
         for alias in entry.aliases:
             assert CATALOG.get(alias)
+    for alias, target in legacy_alias_targets().items():
+        assert CATALOG.get(alias).name == target
     assert CATALOG.get("MA5").name == "ma_5"
     assert CATALOG.get("ma5").name == "ma_5"
     assert CATALOG.get("ROC_10").name == "roc_10"

@@ -18,6 +18,7 @@ import pandas as pd
 from .spec import FactorSpec
 
 PROVIDER_BACKED_PREFIXES = (
+    "analysis_v2/runtime_registry",
     "analysis_v2/factors/news_",
     "analysis_v2/factors/sector_news_factors.py",
     "analysis_v2/factors/defense_",
@@ -104,6 +105,9 @@ def provider_specs(existing: Iterable[str] = ()) -> tuple[FactorSpec, ...]:
     payload = json.loads(
         files("factor_compute.data").joinpath("legacy_manifest.json").read_text(encoding="utf-8")
     )
+    alias_targets = payload.get("legacy_alias_targets", {})
+    if not isinstance(alias_targets, dict):
+        alias_targets = {}
     existing_names = set(existing)
     grouped: dict[str, dict[str, object]] = {}
     for record in payload["records"]:
@@ -116,7 +120,18 @@ def provider_specs(existing: Iterable[str] = ()) -> tuple[FactorSpec, ...]:
         if name in existing_names:
             continue
         item = grouped.setdefault(name, {"aliases": [], "source": source})
-        item["aliases"].extend(alias for alias in record.get("aliases", ()) if isinstance(alias, str))
+        for alias in record.get("aliases", ()):
+            if not isinstance(alias, str):
+                continue
+            target = alias_targets.get(alias.lower())
+            if target is None or target == name:
+                item["aliases"].append(alias)
+
+    # Runtime aliases are authoritative when duplicate registrations disagree
+    # about ownership.  Add only aliases whose resolved target is this provider.
+    for alias, target in alias_targets.items():
+        if target in grouped and target not in existing_names:
+            grouped[target]["aliases"].append(alias)
 
     result: list[FactorSpec] = []
     alias_claims: dict[str, str] = {}

@@ -89,9 +89,9 @@ class FactorCatalog:
         if not isinstance(name, str):
             raise TypeError("factor name must be a string")
         try:
-            direct = self._by_name.get(name)
-            if direct is not None:
-                return direct
+            # Legacy FactorRegistry resolves the alias table first; this also
+            # preserves deterministic behaviour for duplicate registrations
+            # such as ``tata``/``TATA`` where the later alias target wins.
             return self._by_name[self._aliases.get(name.lower(), name)]
         except KeyError as exc:
             raise KeyError(f"unknown factor: {name}") from exc
