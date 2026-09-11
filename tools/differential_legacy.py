@@ -58,7 +58,13 @@ def main() -> None:
         },
         "macdc": {"daily.close": close},
         "vwap": {"daily.close": close, "daily.volume": close * 100.0},
+        "force_index": {"daily.close": close, "daily.volume": close * 100.0},
+        "force_index_ma": {"daily.close": close, "daily.volume": close * 100.0},
+        "price_vwma_ratio": {"daily.close": close, "daily.volume": close * 100.0},
+        "obv_slope": {"daily.close": close, "daily.volume": close * 100.0},
     }
+    for name in ("volatility_20", "volatility_60", "volatility_120", "volatility_250"):
+        cases[name] = {"daily.close": close}
     for name in (
         "sharpe_ratio_20",
         "sharpe_ratio_60",

@@ -161,6 +161,14 @@ MIGRATED_NAMES = {
     "kurtosis_120",
     "macdc",
     "vwap",
+    "volatility_20",
+    "volatility_60",
+    "volatility_120",
+    "volatility_250",
+    "force_index",
+    "force_index_ma",
+    "price_vwma_ratio",
+    "obv_slope",
 }
 
 

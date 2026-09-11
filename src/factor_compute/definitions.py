@@ -511,6 +511,73 @@ _TECHNICAL_EXTRA_FACTORS = (
 )
 
 
+def _historical_volatility(close, *, window: int):
+    return qf.realized_volatility(
+        _simple_returns(close), window=window, ddof=1, periods_per_year=252.0
+    )
+
+
+_HISTORICAL_VOLATILITY_FACTORS = family_specs(
+    prefix="volatility",
+    windows=(20, 60, 120, 250),
+    function=_historical_volatility,
+    inputs={"close": "daily.close"},
+    category="volatility",
+    alias_template="VOLATILITY_{window}",
+)
+
+
+def _force_index(close, volume):
+    return qi.ts_diff(close) * volume
+
+
+def _force_index_ma(close, volume):
+    return qi.ema(_force_index(close, volume), span=13)
+
+
+def _price_vwma_ratio(close, volume):
+    return qf.value_ratio(close, qi.vwma(close, volume, window=20), zero_denominator="nan") - 1.0
+
+
+def _obv_slope(close, volume):
+    return qi.obv(close, volume) - qi.ref(qi.obv(close, volume), periods=5)
+
+
+_MONEY_FLOW_FACTORS = (
+    parameterized_spec(
+        name="force_index",
+        function=_force_index,
+        inputs={"close": "daily.close", "volume": "daily.volume"},
+        category="volume",
+        aliases=("FORCE_INDEX",),
+    ),
+    parameterized_spec(
+        name="force_index_ma",
+        function=_force_index_ma,
+        inputs={"close": "daily.close", "volume": "daily.volume"},
+        lookback=13,
+        category="volume",
+        aliases=("FORCE_INDEX_MA",),
+    ),
+    parameterized_spec(
+        name="price_vwma_ratio",
+        function=_price_vwma_ratio,
+        inputs={"close": "daily.close", "volume": "daily.volume"},
+        lookback=20,
+        category="volume",
+        aliases=("PRICE_VWMA_RATIO",),
+    ),
+    parameterized_spec(
+        name="obv_slope",
+        function=_obv_slope,
+        inputs={"close": "daily.close", "volume": "daily.volume"},
+        lookback=5,
+        category="volume",
+        aliases=("OBV_SLOPE",),
+    ),
+)
+
+
 _RISK_FACTORS = (
     *family_specs(
         prefix="sharpe_ratio",
@@ -757,4 +824,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _TECHNICAL_EXTRA_FACTORS + _RISK_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _TECHNICAL_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _RISK_FACTORS

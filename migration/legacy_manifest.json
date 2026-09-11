@@ -6223,7 +6223,7 @@
       "source_file": "analysis_v2/factors/money_flow.py",
       "source_line": 63,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "force_index_ma",
@@ -6233,7 +6233,7 @@
       "source_file": "analysis_v2/factors/money_flow.py",
       "source_line": 90,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vwma_20",
@@ -6253,7 +6253,7 @@
       "source_file": "analysis_v2/factors/money_flow.py",
       "source_line": 147,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "obv_slope",
@@ -6263,7 +6263,7 @@
       "source_file": "analysis_v2/factors/money_flow.py",
       "source_line": 177,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "news_sentiment_dispersion",
@@ -14373,7 +14373,7 @@
       "source_file": "analysis_v2/factors/volatility_extended.py",
       "source_line": 351,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "volatility_60",
@@ -14383,7 +14383,7 @@
       "source_file": "analysis_v2/factors/volatility_extended.py",
       "source_line": 382,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "volatility_120",
@@ -14393,7 +14393,7 @@
       "source_file": "analysis_v2/factors/volatility_extended.py",
       "source_line": 413,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "volatility_250",
@@ -14403,7 +14403,7 @@
       "source_file": "analysis_v2/factors/volatility_extended.py",
       "source_line": 444,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vol_expand_ratio",
