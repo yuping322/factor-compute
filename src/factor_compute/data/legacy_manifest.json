@@ -11436,7 +11436,7 @@
       "source_file": "analysis_v2/factors/sentiment.py",
       "source_line": 29,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "a_arbr",
@@ -11446,7 +11446,7 @@
       "source_file": "analysis_v2/factors/sentiment.py",
       "source_line": 80,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "average_turnover_120d",
@@ -11490,7 +11490,7 @@
       "source_file": "analysis_v2/factors/sentiment.py",
       "source_line": 302,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "turnover_volatility",

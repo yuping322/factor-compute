@@ -177,6 +177,9 @@ MIGRATED_NAMES = {
     "average_turnover_120d",
     "turnover_volatility",
     "psy",
+    "ar",
+    "br",
+    "a_arbr",
 }
 
 

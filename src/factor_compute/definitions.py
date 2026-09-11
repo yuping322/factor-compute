@@ -638,6 +638,56 @@ _SENTIMENT_FACTORS = (
 )
 
 
+def _ar(high, low, open_):
+    numerator = qi.ts_sum(high - open_, window=26)
+    denominator = qi.ts_sum((open_ - low).clip(lower=0.0001), window=26)
+    return qf.value_ratio(numerator, denominator, zero_denominator="nan") * 100.0
+
+
+def _br(high, low, close):
+    previous = qi.ref(close, periods=1)
+    numerator = qi.ts_sum((high - previous).clip(lower=0.0), window=26)
+    denominator = qi.ts_sum((previous - low).clip(lower=0.0).replace(0, 1e-12), window=26)
+    return qf.value_ratio(numerator, denominator, zero_denominator="nan") * 100.0
+
+
+def _arbr(high, low, open_, close):
+    return _ar(high, low, open_) - _br(high, low, close)
+
+
+_ARBR_FACTORS = (
+    parameterized_spec(
+        name="ar",
+        function=_ar,
+        inputs={"high": "daily.high", "low": "daily.low", "open_": "daily.open"},
+        lookback=26,
+        category="sentiment",
+        aliases=("AR", "ar_indicator"),
+    ),
+    parameterized_spec(
+        name="br",
+        function=_br,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        lookback=26,
+        category="sentiment",
+        aliases=("BR", "br_indicator"),
+    ),
+    parameterized_spec(
+        name="a_arbr",
+        function=_arbr,
+        inputs={
+            "high": "daily.high",
+            "low": "daily.low",
+            "open_": "daily.open",
+            "close": "daily.close",
+        },
+        lookback=26,
+        category="sentiment",
+        aliases=("ARBR",),
+    ),
+)
+
+
 _RISK_FACTORS = (
     *family_specs(
         prefix="sharpe_ratio",
@@ -884,4 +934,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _TECHNICAL_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _RISK_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _TECHNICAL_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _RISK_FACTORS
