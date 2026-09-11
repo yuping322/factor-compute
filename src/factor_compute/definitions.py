@@ -1380,6 +1380,46 @@ def _alpha101_rank_pair(close, open_, volume, *, window: int, volume_first: bool
     return -result if negative else result
 
 
+def _expanding_rank(series):
+    return series.expanding().rank(pct=True)
+
+
+def _alpha101_045(open_, close):
+    return _expanding_rank(qi.ts_diff(close, periods=4).abs()) * (close - open_)
+
+
+def _alpha101_047(open_, close):
+    return _expanding_rank(1.0 / close.mask(close == 0)) * (close - open_)
+
+
+def _alpha101_048(close):
+    return qi.highest(_expanding_rank(qi.ts_diff(close, periods=3).abs()), window=4)
+
+
+def _alpha101_062(close, volume):
+    price = _expanding_rank((qi.ts_sum(close, window=7) / close.mask(close == 0)).abs())
+    vol = _expanding_rank(qi.ts_rank(volume, window=9))
+    return price * (1.0 - vol)
+
+
+def _alpha101_065(close):
+    delta = qi.ts_diff(close, periods=7)
+    inner = qi.lowest(_expanding_rank(delta.abs()), window=3)
+    return np.sign(delta) * qi.ts_rank(inner, window=3)
+
+
+def _alpha101_066(close, volume):
+    return -_expanding_rank(qi.ts_rank(close, window=5)) * qi.ts_rank(
+        volume / qi.ma(volume, window=20).mask(qi.ma(volume, window=20) == 0), window=5
+    )
+
+
+def _alpha101_067(open_, close, volume):
+    return -_expanding_rank(qi.ts_rank(volume, window=5)) * qi.ts_rank(
+        close / open_.mask(open_ == 0), window=5
+    )
+
+
 def _alpha101_041(open_, close):
     product = qi.ts_sum(open_, window=5) * qi.ts_sum(close, window=5)
     delta = product - qi.ref(product, periods=10)
@@ -1388,6 +1428,30 @@ def _alpha101_041(open_, close):
 
 
 _QLIB_ALPHA_FACTORS = (
+    parameterized_spec(
+        name="alpha101_045",
+        function=_alpha101_045,
+        inputs={"open_": "daily.open", "close": "daily.close"},
+        lookback=5,
+        category="alpha101",
+        aliases=("alpha045", "Alpha045"),
+    ),
+    parameterized_spec(
+        name="alpha101_047",
+        function=_alpha101_047,
+        inputs={"open_": "daily.open", "close": "daily.close"},
+        lookback=1,
+        category="alpha101",
+        aliases=("alpha047", "Alpha047"),
+    ),
+    parameterized_spec(
+        name="alpha101_048",
+        function=_alpha101_048,
+        inputs={"close": "daily.close"},
+        lookback=6,
+        category="alpha101",
+        aliases=("alpha048", "Alpha048"),
+    ),
     parameterized_spec(
         name="alpha101_038",
         function=_alpha101_038,
@@ -1456,6 +1520,38 @@ _QLIB_ALPHA_FACTORS = (
         lookback=15,
         category="alpha101",
         aliases=("alpha041", "Alpha041"),
+    ),
+    parameterized_spec(
+        name="alpha101_062",
+        function=_alpha101_062,
+        inputs={"close": "daily.close", "volume": "daily.volume"},
+        lookback=20,
+        category="alpha101",
+        aliases=("alpha062", "Alpha062"),
+    ),
+    parameterized_spec(
+        name="alpha101_065",
+        function=_alpha101_065,
+        inputs={"close": "daily.close"},
+        lookback=9,
+        category="alpha101",
+        aliases=("alpha065", "Alpha065"),
+    ),
+    parameterized_spec(
+        name="alpha101_066",
+        function=_alpha101_066,
+        inputs={"close": "daily.close", "volume": "daily.volume"},
+        lookback=20,
+        category="alpha101",
+        aliases=("alpha066", "Alpha066"),
+    ),
+    parameterized_spec(
+        name="alpha101_067",
+        function=_alpha101_067,
+        inputs={"open_": "daily.open", "close": "daily.close", "volume": "daily.volume"},
+        lookback=5,
+        category="alpha101",
+        aliases=("alpha067", "Alpha067"),
     ),
     parameterized_spec(
         name="alpha101_050",

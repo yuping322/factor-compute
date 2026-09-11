@@ -204,6 +204,21 @@ def main() -> None:
             "daily.close": close,
             "daily.volume": close * 100.0,
         }
+    cases.update(
+        {
+            "alpha101_045": {"daily.open": open_, "daily.close": close},
+            "alpha101_047": {"daily.open": open_, "daily.close": close},
+            "alpha101_048": {"daily.close": close},
+            "alpha101_062": {"daily.close": close, "daily.volume": close * 100.0},
+            "alpha101_065": {"daily.close": close},
+            "alpha101_066": {"daily.close": close, "daily.volume": close * 100.0},
+            "alpha101_067": {
+                "daily.open": open_,
+                "daily.close": close,
+                "daily.volume": close * 100.0,
+            },
+        }
+    )
     for name, panels in cases.items():
         if name == "amt_1m_3m":
             panels = {key: value.tail(120) for key, value in panels.items()}
