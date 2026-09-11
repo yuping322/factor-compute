@@ -1,0 +1,3130 @@
+{
+  "schema_version": 1,
+  "source": "analysis_v2/analysis_v2/factors",
+  "records": [
+    {
+      "class_name": "_BaseMacroBetaFactor",
+      "canonical_name": null,
+      "aliases": [],
+      "source_file": "analysis_v2/factors/defense_macro.py",
+      "source_line": 149,
+      "status": "pending"
+    },
+    {
+      "class_name": "MacroRateBeta60Factor",
+      "canonical_name": "macro_rate_beta_60",
+      "aliases": [
+        "MACRO_RATE_BETA_60"
+      ],
+      "source_file": "analysis_v2/factors/defense_macro.py",
+      "source_line": 199,
+      "status": "pending"
+    },
+    {
+      "class_name": "MacroRateBeta120Factor",
+      "canonical_name": "macro_rate_beta_120",
+      "aliases": [
+        "MACRO_RATE_BETA_120"
+      ],
+      "source_file": "analysis_v2/factors/defense_macro.py",
+      "source_line": 208,
+      "status": "pending"
+    },
+    {
+      "class_name": "MacroSpreadBeta60Factor",
+      "canonical_name": "macro_spread_beta_60",
+      "aliases": [
+        "MACRO_SPREAD_BETA_60"
+      ],
+      "source_file": "analysis_v2/factors/defense_macro.py",
+      "source_line": 224,
+      "status": "pending"
+    },
+    {
+      "class_name": "MacroSpreadBeta120Factor",
+      "canonical_name": "macro_spread_beta_120",
+      "aliases": [
+        "MACRO_SPREAD_BETA_120"
+      ],
+      "source_file": "analysis_v2/factors/defense_macro.py",
+      "source_line": 233,
+      "status": "pending"
+    },
+    {
+      "class_name": "MacroShiborBeta60Factor",
+      "canonical_name": "macro_shibor_beta_60",
+      "aliases": [
+        "MACRO_SHIBOR_BETA_60"
+      ],
+      "source_file": "analysis_v2/factors/defense_macro.py",
+      "source_line": 250,
+      "status": "pending"
+    },
+    {
+      "class_name": "MacroShiborBeta120Factor",
+      "canonical_name": "macro_shibor_beta_120",
+      "aliases": [
+        "MACRO_SHIBOR_BETA_120"
+      ],
+      "source_file": "analysis_v2/factors/defense_macro.py",
+      "source_line": 259,
+      "status": "pending"
+    },
+    {
+      "class_name": "_DefenseStreakUpFactor",
+      "canonical_name": null,
+      "aliases": [],
+      "source_file": "analysis_v2/factors/defense_sentiment.py",
+      "source_line": 186,
+      "status": "pending"
+    },
+    {
+      "class_name": "_DefenseStreakDownFactor",
+      "canonical_name": null,
+      "aliases": [],
+      "source_file": "analysis_v2/factors/defense_sentiment.py",
+      "source_line": 202,
+      "status": "pending"
+    },
+    {
+      "class_name": "BaseIndustryReversalFactor",
+      "canonical_name": null,
+      "aliases": [],
+      "source_file": "analysis_v2/factors/industry_reversal.py",
+      "source_line": 49,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_001",
+      "canonical_name": "alpha101_001",
+      "aliases": [
+        "alpha001",
+        "Alpha001"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 303,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_002",
+      "canonical_name": "alpha101_002",
+      "aliases": [
+        "alpha002",
+        "Alpha002"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 342,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_003",
+      "canonical_name": "alpha101_003",
+      "aliases": [
+        "alpha003",
+        "Alpha003"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 382,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_004",
+      "canonical_name": "alpha101_004",
+      "aliases": [
+        "alpha004",
+        "Alpha004"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 417,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_006",
+      "canonical_name": "alpha101_006",
+      "aliases": [
+        "alpha006",
+        "Alpha006"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 450,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_009",
+      "canonical_name": "alpha101_009",
+      "aliases": [
+        "alpha009",
+        "Alpha009"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 484,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_010",
+      "canonical_name": "alpha101_010",
+      "aliases": [
+        "alpha010",
+        "Alpha010"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 523,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_005",
+      "canonical_name": "alpha101_005",
+      "aliases": [
+        "alpha005",
+        "Alpha005"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 563,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_007",
+      "canonical_name": "alpha101_007",
+      "aliases": [
+        "alpha007",
+        "Alpha007"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 596,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_008",
+      "canonical_name": "alpha101_008",
+      "aliases": [
+        "alpha008",
+        "Alpha008"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 636,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_011",
+      "canonical_name": "alpha101_011",
+      "aliases": [
+        "alpha011",
+        "Alpha011"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 677,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_012",
+      "canonical_name": "alpha101_012",
+      "aliases": [
+        "alpha012",
+        "Alpha012"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 713,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_013",
+      "canonical_name": "alpha101_013",
+      "aliases": [
+        "alpha013",
+        "Alpha013"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 752,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_014",
+      "canonical_name": "alpha101_014",
+      "aliases": [
+        "alpha014",
+        "Alpha014"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 789,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_015",
+      "canonical_name": "alpha101_015",
+      "aliases": [
+        "alpha015",
+        "Alpha015"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 824,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_016",
+      "canonical_name": "alpha101_016",
+      "aliases": [
+        "alpha016",
+        "Alpha016"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 857,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_017",
+      "canonical_name": "alpha101_017",
+      "aliases": [
+        "alpha017",
+        "Alpha017"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 892,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_018",
+      "canonical_name": "alpha101_018",
+      "aliases": [
+        "alpha018",
+        "Alpha018"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 925,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_019",
+      "canonical_name": "alpha101_019",
+      "aliases": [
+        "alpha019",
+        "Alpha019"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 964,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_020",
+      "canonical_name": "alpha101_020",
+      "aliases": [
+        "alpha020",
+        "Alpha020"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1000,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_021",
+      "canonical_name": "alpha101_021",
+      "aliases": [
+        "alpha021",
+        "Alpha021"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1035,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_022",
+      "canonical_name": "alpha101_022",
+      "aliases": [
+        "alpha022",
+        "Alpha022"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1073,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_023",
+      "canonical_name": "alpha101_023",
+      "aliases": [
+        "alpha023",
+        "Alpha023"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1110,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_024",
+      "canonical_name": "alpha101_024",
+      "aliases": [
+        "alpha024",
+        "Alpha024"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1147,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_025",
+      "canonical_name": "alpha101_025",
+      "aliases": [
+        "alpha025",
+        "Alpha025"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1185,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_026",
+      "canonical_name": "alpha101_026",
+      "aliases": [
+        "alpha026",
+        "Alpha026"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1220,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_027",
+      "canonical_name": "alpha101_027",
+      "aliases": [
+        "alpha027",
+        "Alpha027"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1258,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_028",
+      "canonical_name": "alpha101_028",
+      "aliases": [
+        "alpha028",
+        "Alpha028"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1298,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_029",
+      "canonical_name": "alpha101_029",
+      "aliases": [
+        "alpha029",
+        "Alpha029"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1333,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_030",
+      "canonical_name": "alpha101_030",
+      "aliases": [
+        "alpha030",
+        "Alpha030"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1369,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_031",
+      "canonical_name": "alpha101_031",
+      "aliases": [
+        "alpha031",
+        "Alpha031"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1408,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_032",
+      "canonical_name": "alpha101_032",
+      "aliases": [
+        "alpha032",
+        "Alpha032"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1442,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_033",
+      "canonical_name": "alpha101_033",
+      "aliases": [
+        "alpha033",
+        "Alpha033"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1484,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_034",
+      "canonical_name": "alpha101_034",
+      "aliases": [
+        "alpha034",
+        "Alpha034"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1524,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_035",
+      "canonical_name": "alpha101_035",
+      "aliases": [
+        "alpha035",
+        "Alpha035"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1559,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_036",
+      "canonical_name": "alpha101_036",
+      "aliases": [
+        "alpha036",
+        "Alpha036"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1599,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_037",
+      "canonical_name": "alpha101_037",
+      "aliases": [
+        "alpha037",
+        "Alpha037"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1633,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_038",
+      "canonical_name": "alpha101_038",
+      "aliases": [
+        "alpha038",
+        "Alpha038"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1676,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_039",
+      "canonical_name": "alpha101_039",
+      "aliases": [
+        "alpha039",
+        "Alpha039"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1711,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_040",
+      "canonical_name": "alpha101_040",
+      "aliases": [
+        "alpha040",
+        "Alpha040"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1748,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_041",
+      "canonical_name": "alpha101_041",
+      "aliases": [
+        "alpha041",
+        "Alpha041"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1783,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_042",
+      "canonical_name": "alpha101_042",
+      "aliases": [
+        "alpha042",
+        "Alpha042"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1819,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_043",
+      "canonical_name": "alpha101_043",
+      "aliases": [
+        "alpha043",
+        "Alpha043"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1857,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_044",
+      "canonical_name": "alpha101_044",
+      "aliases": [
+        "alpha044",
+        "Alpha044"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1895,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_045",
+      "canonical_name": "alpha101_045",
+      "aliases": [
+        "alpha045",
+        "Alpha045"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1934,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_046",
+      "canonical_name": "alpha101_046",
+      "aliases": [
+        "alpha046",
+        "Alpha046"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 1969,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_047",
+      "canonical_name": "alpha101_047",
+      "aliases": [
+        "alpha047",
+        "Alpha047"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2008,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_048",
+      "canonical_name": "alpha101_048",
+      "aliases": [
+        "alpha048",
+        "Alpha048"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2043,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_049",
+      "canonical_name": "alpha101_049",
+      "aliases": [
+        "alpha049",
+        "Alpha049"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2077,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_050",
+      "canonical_name": "alpha101_050",
+      "aliases": [
+        "alpha050",
+        "Alpha050"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2113,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_051",
+      "canonical_name": "alpha101_051",
+      "aliases": [
+        "alpha051",
+        "Alpha051"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2147,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_052",
+      "canonical_name": "alpha101_052",
+      "aliases": [
+        "alpha052",
+        "Alpha052"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2182,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_053",
+      "canonical_name": "alpha101_053",
+      "aliases": [
+        "alpha053",
+        "Alpha053"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2220,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_054",
+      "canonical_name": "alpha101_054",
+      "aliases": [
+        "alpha054",
+        "Alpha054"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2256,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_055",
+      "canonical_name": "alpha101_055",
+      "aliases": [
+        "alpha055",
+        "Alpha055"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2295,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_056",
+      "canonical_name": "alpha101_056",
+      "aliases": [
+        "alpha056",
+        "Alpha056"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2329,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_057",
+      "canonical_name": "alpha101_057",
+      "aliases": [
+        "alpha057",
+        "Alpha057"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2363,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_058",
+      "canonical_name": "alpha101_058",
+      "aliases": [
+        "alpha058",
+        "Alpha058"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2400,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_059",
+      "canonical_name": "alpha101_059",
+      "aliases": [
+        "alpha059",
+        "Alpha059"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2434,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_060",
+      "canonical_name": "alpha101_060",
+      "aliases": [
+        "alpha060",
+        "Alpha060"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2474,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_061",
+      "canonical_name": "alpha101_061",
+      "aliases": [
+        "alpha061",
+        "Alpha061"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2511,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_062",
+      "canonical_name": "alpha101_062",
+      "aliases": [
+        "alpha062",
+        "Alpha062"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2548,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_063",
+      "canonical_name": "alpha101_063",
+      "aliases": [
+        "alpha063",
+        "Alpha063"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2590,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_064",
+      "canonical_name": "alpha101_064",
+      "aliases": [
+        "alpha064",
+        "Alpha064"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2629,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_065",
+      "canonical_name": "alpha101_065",
+      "aliases": [
+        "alpha065",
+        "Alpha065"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2663,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_066",
+      "canonical_name": "alpha101_066",
+      "aliases": [
+        "alpha066",
+        "Alpha066"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2702,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_067",
+      "canonical_name": "alpha101_067",
+      "aliases": [
+        "alpha067",
+        "Alpha067"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2743,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_068",
+      "canonical_name": "alpha101_068",
+      "aliases": [
+        "alpha068",
+        "Alpha068"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2785,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_069",
+      "canonical_name": "alpha101_069",
+      "aliases": [
+        "alpha069",
+        "Alpha069"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2827,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_070",
+      "canonical_name": "alpha101_070",
+      "aliases": [
+        "alpha070",
+        "Alpha070"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2868,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_071",
+      "canonical_name": "alpha101_071",
+      "aliases": [
+        "alpha071",
+        "Alpha071"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2911,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_072",
+      "canonical_name": "alpha101_072",
+      "aliases": [
+        "alpha072",
+        "Alpha072"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2953,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_073",
+      "canonical_name": "alpha101_073",
+      "aliases": [
+        "alpha073",
+        "Alpha073"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 2995,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_074",
+      "canonical_name": "alpha101_074",
+      "aliases": [
+        "alpha074",
+        "Alpha074"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3038,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_075",
+      "canonical_name": "alpha101_075",
+      "aliases": [
+        "alpha075",
+        "Alpha075"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3080,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_076",
+      "canonical_name": "alpha101_076",
+      "aliases": [
+        "alpha076",
+        "Alpha076"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3122,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_077",
+      "canonical_name": "alpha101_077",
+      "aliases": [
+        "alpha077",
+        "Alpha077"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3164,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_078",
+      "canonical_name": "alpha101_078",
+      "aliases": [
+        "alpha078",
+        "Alpha078"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3206,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_079",
+      "canonical_name": "alpha101_079",
+      "aliases": [
+        "alpha079",
+        "Alpha079"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3249,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_080",
+      "canonical_name": "alpha101_080",
+      "aliases": [
+        "alpha080",
+        "Alpha080"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3290,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_081",
+      "canonical_name": "alpha101_081",
+      "aliases": [
+        "alpha081",
+        "Alpha081"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3331,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_082",
+      "canonical_name": "alpha101_082",
+      "aliases": [
+        "alpha082",
+        "Alpha082"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3372,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_083",
+      "canonical_name": "alpha101_083",
+      "aliases": [
+        "alpha083",
+        "Alpha083"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3413,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_084",
+      "canonical_name": "alpha101_084",
+      "aliases": [
+        "alpha084",
+        "Alpha084"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3450,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_085",
+      "canonical_name": "alpha101_085",
+      "aliases": [
+        "alpha085",
+        "Alpha085"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3492,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_086",
+      "canonical_name": "alpha101_086",
+      "aliases": [
+        "alpha086",
+        "Alpha086"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3534,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_087",
+      "canonical_name": "alpha101_087",
+      "aliases": [
+        "alpha087",
+        "Alpha087"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3576,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_088",
+      "canonical_name": "alpha101_088",
+      "aliases": [
+        "alpha088",
+        "Alpha088"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3618,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_089",
+      "canonical_name": "alpha101_089",
+      "aliases": [
+        "alpha089",
+        "Alpha089"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3660,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_090",
+      "canonical_name": "alpha101_090",
+      "aliases": [
+        "alpha090",
+        "Alpha090"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3702,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_091",
+      "canonical_name": "alpha101_091",
+      "aliases": [
+        "alpha091",
+        "Alpha091"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3744,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_092",
+      "canonical_name": "alpha101_092",
+      "aliases": [
+        "alpha092",
+        "Alpha092"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3785,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_093",
+      "canonical_name": "alpha101_093",
+      "aliases": [
+        "alpha093",
+        "Alpha093"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3827,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_094",
+      "canonical_name": "alpha101_094",
+      "aliases": [
+        "alpha094",
+        "Alpha094"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3869,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_095",
+      "canonical_name": "alpha101_095",
+      "aliases": [
+        "alpha095",
+        "Alpha095"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3910,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_096",
+      "canonical_name": "alpha101_096",
+      "aliases": [
+        "alpha096",
+        "Alpha096"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3951,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_097",
+      "canonical_name": "alpha101_097",
+      "aliases": [
+        "alpha097",
+        "Alpha097"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 3993,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_098",
+      "canonical_name": "alpha101_098",
+      "aliases": [
+        "alpha098",
+        "Alpha098"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4034,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_099",
+      "canonical_name": "alpha101_099",
+      "aliases": [
+        "alpha099",
+        "Alpha099"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4076,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_100",
+      "canonical_name": "alpha101_100",
+      "aliases": [
+        "alpha100",
+        "Alpha100"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4117,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha101_101",
+      "canonical_name": "alpha101_101",
+      "aliases": [
+        "alpha101",
+        "Alpha101"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4158,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_001",
+      "canonical_name": "alpha191_001",
+      "aliases": [
+        "alpha191_001"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4423,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_002",
+      "canonical_name": "alpha191_002",
+      "aliases": [
+        "alpha191_002"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4471,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_003",
+      "canonical_name": "alpha191_003",
+      "aliases": [
+        "alpha191_003"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4508,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_004",
+      "canonical_name": "alpha191_004",
+      "aliases": [
+        "alpha191_004"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4555,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_005",
+      "canonical_name": "alpha191_005",
+      "aliases": [
+        "alpha191_005"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4603,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_006",
+      "canonical_name": "alpha191_006",
+      "aliases": [
+        "alpha191_006"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4641,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_007",
+      "canonical_name": "alpha191_007",
+      "aliases": [
+        "alpha191_007"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4677,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_008",
+      "canonical_name": "alpha191_008",
+      "aliases": [
+        "alpha191_008"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4716,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_009",
+      "canonical_name": "alpha191_009",
+      "aliases": [
+        "alpha191_009"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4753,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_010",
+      "canonical_name": "alpha191_010",
+      "aliases": [
+        "alpha191_010"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4795,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_011",
+      "canonical_name": "alpha191_011",
+      "aliases": [
+        "alpha191_011"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4833,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_012",
+      "canonical_name": "alpha191_012",
+      "aliases": [
+        "alpha191_012"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4871,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_013",
+      "canonical_name": "alpha191_013",
+      "aliases": [
+        "alpha191_013"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4907,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_014",
+      "canonical_name": "alpha191_014",
+      "aliases": [
+        "alpha191_014"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4940,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_015",
+      "canonical_name": "alpha191_015",
+      "aliases": [
+        "alpha191_015"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 4974,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_016",
+      "canonical_name": "alpha191_016",
+      "aliases": [
+        "alpha191_016"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5012,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_017",
+      "canonical_name": "alpha191_017",
+      "aliases": [
+        "alpha191_017"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5048,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_018",
+      "canonical_name": "alpha191_018",
+      "aliases": [
+        "alpha191_018"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5081,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_019",
+      "canonical_name": "alpha191_019",
+      "aliases": [
+        "alpha191_019"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5120,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_020",
+      "canonical_name": "alpha191_020",
+      "aliases": [
+        "alpha191_020"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5153,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_021",
+      "canonical_name": "alpha191_021",
+      "aliases": [
+        "alpha191_021"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5196,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_022",
+      "canonical_name": "alpha191_022",
+      "aliases": [
+        "alpha191_022"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5238,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_023",
+      "canonical_name": "alpha191_023",
+      "aliases": [
+        "alpha191_023"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5271,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_024",
+      "canonical_name": "alpha191_024",
+      "aliases": [
+        "alpha191_024"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5314,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_025",
+      "canonical_name": "alpha191_025",
+      "aliases": [
+        "alpha191_025"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5351,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_026",
+      "canonical_name": "alpha191_026",
+      "aliases": [
+        "alpha191_026"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5398,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_027",
+      "canonical_name": "alpha191_027",
+      "aliases": [
+        "alpha191_027"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5439,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_028",
+      "canonical_name": "alpha191_028",
+      "aliases": [
+        "alpha191_028"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5473,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_029",
+      "canonical_name": "alpha191_029",
+      "aliases": [
+        "alpha191_029"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5516,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_030",
+      "canonical_name": "alpha191_030",
+      "aliases": [
+        "alpha191_030"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5550,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_031",
+      "canonical_name": "alpha191_031",
+      "aliases": [
+        "alpha191_031"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5584,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_032",
+      "canonical_name": "alpha191_032",
+      "aliases": [
+        "alpha191_032"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5618,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_033",
+      "canonical_name": "alpha191_033",
+      "aliases": [
+        "alpha191_033"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5661,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_034",
+      "canonical_name": "alpha191_034",
+      "aliases": [
+        "alpha191_034"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5694,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_035",
+      "canonical_name": "alpha191_035",
+      "aliases": [
+        "alpha191_035"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5736,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_036",
+      "canonical_name": "alpha191_036",
+      "aliases": [
+        "alpha191_036"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5779,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_037",
+      "canonical_name": "alpha191_037",
+      "aliases": [
+        "alpha191_037"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5824,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_038",
+      "canonical_name": "alpha191_038",
+      "aliases": [
+        "alpha191_038"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5867,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_039",
+      "canonical_name": "alpha191_039",
+      "aliases": [
+        "alpha191_039"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5917,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_040",
+      "canonical_name": "alpha191_040",
+      "aliases": [
+        "alpha191_040"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5962,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_041",
+      "canonical_name": "alpha191_041",
+      "aliases": [
+        "alpha191_041"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 5997,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_042",
+      "canonical_name": "alpha191_042",
+      "aliases": [
+        "alpha191_042"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6040,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_043",
+      "canonical_name": "alpha191_043",
+      "aliases": [
+        "alpha191_043"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6087,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_044",
+      "canonical_name": "alpha191_044",
+      "aliases": [
+        "alpha191_044"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6135,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_045",
+      "canonical_name": "alpha191_045",
+      "aliases": [
+        "alpha191_045"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6182,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_046",
+      "canonical_name": "alpha191_046",
+      "aliases": [
+        "alpha191_046"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6221,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_047",
+      "canonical_name": "alpha191_047",
+      "aliases": [
+        "alpha191_047"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6265,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_048",
+      "canonical_name": "alpha191_048",
+      "aliases": [
+        "alpha191_048"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6313,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_049",
+      "canonical_name": "alpha191_049",
+      "aliases": [
+        "alpha191_049"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6368,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_050",
+      "canonical_name": "alpha191_050",
+      "aliases": [
+        "alpha191_050"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6423,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_051",
+      "canonical_name": "alpha191_051",
+      "aliases": [
+        "alpha191_051"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6462,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_052",
+      "canonical_name": "alpha191_052",
+      "aliases": [
+        "alpha191_052"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6505,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_053",
+      "canonical_name": "alpha191_053",
+      "aliases": [
+        "alpha191_053"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6549,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_054",
+      "canonical_name": "alpha191_054",
+      "aliases": [
+        "alpha191_054"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6612,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_055",
+      "canonical_name": "alpha191_055",
+      "aliases": [
+        "alpha191_055"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6663,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_056",
+      "canonical_name": "alpha191_056",
+      "aliases": [
+        "alpha191_056"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6707,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_057",
+      "canonical_name": "alpha191_057",
+      "aliases": [
+        "alpha191_057"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6750,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_058",
+      "canonical_name": "alpha191_058",
+      "aliases": [
+        "alpha191_058"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6792,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_059",
+      "canonical_name": "alpha191_059",
+      "aliases": [
+        "alpha191_059"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6841,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_060",
+      "canonical_name": "alpha191_060",
+      "aliases": [
+        "alpha191_060"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6883,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_061",
+      "canonical_name": "alpha191_061",
+      "aliases": [
+        "alpha191_061"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6919,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_062",
+      "canonical_name": "alpha191_062",
+      "aliases": [
+        "alpha191_062"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 6972,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_063",
+      "canonical_name": "alpha191_063",
+      "aliases": [
+        "alpha191_063"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7005,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_064",
+      "canonical_name": "alpha191_064",
+      "aliases": [
+        "alpha191_064"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7038,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_065",
+      "canonical_name": "alpha191_065",
+      "aliases": [
+        "alpha191_065"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7082,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_066",
+      "canonical_name": "alpha191_066",
+      "aliases": [
+        "alpha191_066"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7128,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_067",
+      "canonical_name": "alpha191_067",
+      "aliases": [
+        "alpha191_067"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7199,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_068",
+      "canonical_name": "alpha191_068",
+      "aliases": [
+        "alpha191_068"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7244,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_069",
+      "canonical_name": "alpha191_069",
+      "aliases": [
+        "alpha191_069"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7277,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_070",
+      "canonical_name": "alpha191_070",
+      "aliases": [
+        "alpha191_070"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7321,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_071",
+      "canonical_name": "alpha191_071",
+      "aliases": [
+        "alpha191_071"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7370,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_072",
+      "canonical_name": "alpha191_072",
+      "aliases": [
+        "alpha191_072"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7421,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_073",
+      "canonical_name": "alpha191_073",
+      "aliases": [
+        "alpha191_073"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7463,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_074",
+      "canonical_name": "alpha191_074",
+      "aliases": [
+        "alpha191_074"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7507,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_075",
+      "canonical_name": "alpha191_075",
+      "aliases": [
+        "alpha191_075"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7555,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_076",
+      "canonical_name": "alpha191_076",
+      "aliases": [
+        "alpha191_076"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7598,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_077",
+      "canonical_name": "alpha191_077",
+      "aliases": [
+        "alpha191_077"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7635,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_078",
+      "canonical_name": "alpha191_078",
+      "aliases": [
+        "alpha191_078"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7668,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_079",
+      "canonical_name": "alpha191_079",
+      "aliases": [
+        "alpha191_079"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7709,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_080",
+      "canonical_name": "alpha191_080",
+      "aliases": [
+        "alpha191_080"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7753,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_081",
+      "canonical_name": "alpha191_081",
+      "aliases": [
+        "alpha191_081"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7797,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_082",
+      "canonical_name": "alpha191_082",
+      "aliases": [
+        "alpha191_082"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7844,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_083",
+      "canonical_name": "alpha191_083",
+      "aliases": [
+        "alpha191_083"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7889,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_084",
+      "canonical_name": "alpha191_084",
+      "aliases": [
+        "alpha191_084"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7940,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_085",
+      "canonical_name": "alpha191_085",
+      "aliases": [
+        "alpha191_085"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 7973,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_086",
+      "canonical_name": "alpha191_086",
+      "aliases": [
+        "alpha191_086"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8006,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_087",
+      "canonical_name": "alpha191_087",
+      "aliases": [
+        "alpha191_087"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8051,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_088",
+      "canonical_name": "alpha191_088",
+      "aliases": [
+        "alpha191_088"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8093,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_089",
+      "canonical_name": "alpha191_089",
+      "aliases": [
+        "alpha191_089"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8139,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_090",
+      "canonical_name": "alpha191_090",
+      "aliases": [
+        "alpha191_090"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8189,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_091",
+      "canonical_name": "alpha191_091",
+      "aliases": [
+        "alpha191_091"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8235,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_092",
+      "canonical_name": "alpha191_092",
+      "aliases": [
+        "alpha191_092"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8282,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_093",
+      "canonical_name": "alpha191_093",
+      "aliases": [
+        "alpha191_093"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8315,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_094",
+      "canonical_name": "alpha191_094",
+      "aliases": [
+        "alpha191_094"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8359,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_095",
+      "canonical_name": "alpha191_095",
+      "aliases": [
+        "alpha191_095"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8392,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_096",
+      "canonical_name": "alpha191_096",
+      "aliases": [
+        "alpha191_096"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8441,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_097",
+      "canonical_name": "alpha191_097",
+      "aliases": [
+        "alpha191_097"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8485,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_098",
+      "canonical_name": "alpha191_098",
+      "aliases": [
+        "alpha191_098"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8518,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_099",
+      "canonical_name": "alpha191_099",
+      "aliases": [
+        "alpha191_099"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8568,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_100",
+      "canonical_name": "alpha191_100",
+      "aliases": [
+        "alpha191_100"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8612,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_101",
+      "canonical_name": "alpha191_101",
+      "aliases": [
+        "alpha191_101"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8655,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_102",
+      "canonical_name": "alpha191_102",
+      "aliases": [
+        "alpha191_102"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8700,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_103",
+      "canonical_name": "alpha191_103",
+      "aliases": [
+        "alpha191_103"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8741,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_104",
+      "canonical_name": "alpha191_104",
+      "aliases": [
+        "alpha191_104"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8774,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_105",
+      "canonical_name": "alpha191_105",
+      "aliases": [
+        "alpha191_105"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8818,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_106",
+      "canonical_name": "alpha191_106",
+      "aliases": [
+        "alpha191_106"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8864,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_107",
+      "canonical_name": "alpha191_107",
+      "aliases": [
+        "alpha191_107"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8907,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_108",
+      "canonical_name": "alpha191_108",
+      "aliases": [
+        "alpha191_108"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8951,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_109",
+      "canonical_name": "alpha191_109",
+      "aliases": [
+        "alpha191_109"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 8993,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_110",
+      "canonical_name": "alpha191_110",
+      "aliases": [
+        "alpha191_110"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9041,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_111",
+      "canonical_name": "alpha191_111",
+      "aliases": [
+        "alpha191_111"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9091,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_112",
+      "canonical_name": "alpha191_112",
+      "aliases": [
+        "alpha191_112"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9140,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_113",
+      "canonical_name": "alpha191_113",
+      "aliases": [
+        "alpha191_113"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9190,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_114",
+      "canonical_name": "alpha191_114",
+      "aliases": [
+        "alpha191_114"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9244,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_115",
+      "canonical_name": "alpha191_115",
+      "aliases": [
+        "alpha191_115"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9290,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_116",
+      "canonical_name": "alpha191_116",
+      "aliases": [
+        "alpha191_116"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9325,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_117",
+      "canonical_name": "alpha191_117",
+      "aliases": [
+        "alpha191_117"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9378,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_118",
+      "canonical_name": "alpha191_118",
+      "aliases": [
+        "alpha191_118"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9412,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_119",
+      "canonical_name": "alpha191_119",
+      "aliases": [
+        "alpha191_119"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9449,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_120",
+      "canonical_name": "alpha191_120",
+      "aliases": [
+        "alpha191_120"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9484,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_121",
+      "canonical_name": "alpha191_121",
+      "aliases": [
+        "alpha191_121"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9525,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_122",
+      "canonical_name": "alpha191_122",
+      "aliases": [
+        "alpha191_122"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9569,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_123",
+      "canonical_name": "alpha191_123",
+      "aliases": [
+        "alpha191_123"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9618,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_124",
+      "canonical_name": "alpha191_124",
+      "aliases": [
+        "alpha191_124"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9653,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_125",
+      "canonical_name": "alpha191_125",
+      "aliases": [
+        "alpha191_125"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9696,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_126",
+      "canonical_name": "alpha191_126",
+      "aliases": [
+        "alpha191_126"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9745,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_127",
+      "canonical_name": "alpha191_127",
+      "aliases": [
+        "alpha191_127"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9784,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_128",
+      "canonical_name": "alpha191_128",
+      "aliases": [
+        "alpha191_128"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9833,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_129",
+      "canonical_name": "alpha191_129",
+      "aliases": [
+        "alpha191_129"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9879,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_130",
+      "canonical_name": "alpha191_130",
+      "aliases": [
+        "alpha191_130"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9912,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_131",
+      "canonical_name": "alpha191_131",
+      "aliases": [
+        "alpha191_131"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9958,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_132",
+      "canonical_name": "alpha191_132",
+      "aliases": [
+        "alpha191_132"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 9992,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_133",
+      "canonical_name": "alpha191_133",
+      "aliases": [
+        "alpha191_133"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10035,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_134",
+      "canonical_name": "alpha191_134",
+      "aliases": [
+        "alpha191_134"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10072,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_135",
+      "canonical_name": "alpha191_135",
+      "aliases": [
+        "alpha191_135"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10135,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_136",
+      "canonical_name": "alpha191_136",
+      "aliases": [
+        "alpha191_136"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10186,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_137",
+      "canonical_name": "alpha191_137",
+      "aliases": [
+        "alpha191_137"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10220,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_138",
+      "canonical_name": "alpha191_138",
+      "aliases": [
+        "alpha191_138"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10274,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_139",
+      "canonical_name": "alpha191_139",
+      "aliases": [
+        "alpha191_139"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10308,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_140",
+      "canonical_name": "alpha191_140",
+      "aliases": [
+        "alpha191_140"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10346,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_141",
+      "canonical_name": "alpha191_141",
+      "aliases": [
+        "alpha191_141"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10387,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_142",
+      "canonical_name": "alpha191_142",
+      "aliases": [
+        "alpha191_142"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10437,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_143",
+      "canonical_name": "alpha191_143",
+      "aliases": [
+        "alpha191_143"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10473,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_144",
+      "canonical_name": "alpha191_144",
+      "aliases": [
+        "alpha191_144"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10520,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_145",
+      "canonical_name": "alpha191_145",
+      "aliases": [
+        "alpha191_145"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10575,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_146",
+      "canonical_name": "alpha191_146",
+      "aliases": [
+        "alpha191_146"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10622,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_147",
+      "canonical_name": "alpha191_147",
+      "aliases": [
+        "alpha191_147"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10663,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_148",
+      "canonical_name": "alpha191_148",
+      "aliases": [
+        "alpha191_148"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10699,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_149",
+      "canonical_name": "alpha191_149",
+      "aliases": [
+        "alpha191_149"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10732,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_150",
+      "canonical_name": "alpha191_150",
+      "aliases": [
+        "alpha191_150"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10768,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_151",
+      "canonical_name": "alpha191_151",
+      "aliases": [
+        "alpha191_151"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10808,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_152",
+      "canonical_name": "alpha191_152",
+      "aliases": [
+        "alpha191_152"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10847,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_153",
+      "canonical_name": "alpha191_153",
+      "aliases": [
+        "alpha191_153"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10882,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_154",
+      "canonical_name": "alpha191_154",
+      "aliases": [
+        "alpha191_154"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10931,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_155",
+      "canonical_name": "alpha191_155",
+      "aliases": [
+        "alpha191_155"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 10973,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_156",
+      "canonical_name": "alpha191_156",
+      "aliases": [
+        "alpha191_156"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11009,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_157",
+      "canonical_name": "alpha191_157",
+      "aliases": [
+        "alpha191_157"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11063,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_158",
+      "canonical_name": "alpha191_158",
+      "aliases": [
+        "alpha191_158"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11099,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_159",
+      "canonical_name": "alpha191_159",
+      "aliases": [
+        "alpha191_159"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11139,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_160",
+      "canonical_name": "alpha191_160",
+      "aliases": [
+        "alpha191_160"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11179,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_161",
+      "canonical_name": "alpha191_161",
+      "aliases": [
+        "alpha191_161"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11218,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_162",
+      "canonical_name": "alpha191_162",
+      "aliases": [
+        "alpha191_162"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11258,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_163",
+      "canonical_name": "alpha191_163",
+      "aliases": [
+        "alpha191_163"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11303,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_164",
+      "canonical_name": "alpha191_164",
+      "aliases": [
+        "alpha191_164"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11349,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_165",
+      "canonical_name": "alpha191_165",
+      "aliases": [
+        "alpha191_165"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11386,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_166",
+      "canonical_name": "alpha191_166",
+      "aliases": [
+        "alpha191_166"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11426,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_167",
+      "canonical_name": "alpha191_167",
+      "aliases": [
+        "alpha191_167"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11459,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_168",
+      "canonical_name": "alpha191_168",
+      "aliases": [
+        "alpha191_168"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11496,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_169",
+      "canonical_name": "alpha191_169",
+      "aliases": [
+        "alpha191_169"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11536,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_170",
+      "canonical_name": "alpha191_170",
+      "aliases": [
+        "alpha191_170"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11574,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_171",
+      "canonical_name": "alpha191_171",
+      "aliases": [
+        "alpha191_171"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11632,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_172",
+      "canonical_name": "alpha191_172",
+      "aliases": [
+        "alpha191_172"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11669,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_173",
+      "canonical_name": "alpha191_173",
+      "aliases": [
+        "alpha191_173"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11705,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_174",
+      "canonical_name": "alpha191_174",
+      "aliases": [
+        "alpha191_174"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11745,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_175",
+      "canonical_name": "alpha191_175",
+      "aliases": [
+        "alpha191_175"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11782,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_176",
+      "canonical_name": "alpha191_176",
+      "aliases": [
+        "alpha191_176"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11815,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_177",
+      "canonical_name": "alpha191_177",
+      "aliases": [
+        "alpha191_177"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11849,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_178",
+      "canonical_name": "alpha191_178",
+      "aliases": [
+        "alpha191_178"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11887,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_179",
+      "canonical_name": "alpha191_179",
+      "aliases": [
+        "alpha191_179"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11924,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_180",
+      "canonical_name": "alpha191_180",
+      "aliases": [
+        "alpha191_180"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 11967,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_181",
+      "canonical_name": "alpha191_181",
+      "aliases": [
+        "alpha191_181"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 12011,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_182",
+      "canonical_name": "alpha191_182",
+      "aliases": [
+        "alpha191_182"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 12049,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_183",
+      "canonical_name": "alpha191_183",
+      "aliases": [
+        "alpha191_183"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 12084,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_184",
+      "canonical_name": "alpha191_184",
+      "aliases": [
+        "alpha191_184"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 12121,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_185",
+      "canonical_name": "alpha191_185",
+      "aliases": [
+        "alpha191_185"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 12155,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_186",
+      "canonical_name": "alpha191_186",
+      "aliases": [
+        "alpha191_186"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 12195,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_187",
+      "canonical_name": "alpha191_187",
+      "aliases": [
+        "alpha191_187"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 12232,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_188",
+      "canonical_name": "alpha191_188",
+      "aliases": [
+        "alpha191_188"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 12269,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_189",
+      "canonical_name": "alpha191_189",
+      "aliases": [
+        "alpha191_189"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 12302,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_190",
+      "canonical_name": "alpha191_190",
+      "aliases": [
+        "alpha191_190"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 12338,
+      "status": "pending"
+    },
+    {
+      "class_name": "Alpha191_191",
+      "canonical_name": "alpha191_191",
+      "aliases": [
+        "alpha191_191"
+      ],
+      "source_file": "analysis_v2/factors/qlib_alpha.py",
+      "source_line": 12374,
+      "status": "pending"
+    },
+    {
+      "class_name": "_VptWindowedFactor",
+      "canonical_name": null,
+      "aliases": [],
+      "source_file": "analysis_v2/factors/vpt_windowed.py",
+      "source_line": 60,
+      "status": "pending"
+    }
+  ],
+  "summary": {
+    "parameterized_classes": 303
+  }
+}

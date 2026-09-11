@@ -7,6 +7,10 @@ before implementation changes begin. The copy under
 `src/factor_compute/data/` is shipped with the package so compatibility tooling does
 not import or depend on `analysis_v2`.
 
+`parameterized_families.json` is the separate family-batch inventory (303 classes
+detected by numeric/window/period signatures). It is kept separate because one
+family can have multiple registered names and aliases.
+
 Migration status is tracked per record:
 
 - `migrated`: implemented as a pure `FactorSpec` and backed by quant-core;
