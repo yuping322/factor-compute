@@ -7683,7 +7683,7 @@
       "source_file": "analysis_v2/factors/price_position.py",
       "source_line": 17,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "percentile_60",
@@ -7693,7 +7693,7 @@
       "source_file": "analysis_v2/factors/price_position.py",
       "source_line": 54,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "distance_to_high_20",
@@ -7703,7 +7703,7 @@
       "source_file": "analysis_v2/factors/price_position.py",
       "source_line": 91,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "distance_to_low_20",
@@ -7713,7 +7713,7 @@
       "source_file": "analysis_v2/factors/price_position.py",
       "source_line": 122,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "breakout_strength_20",
@@ -7723,7 +7723,7 @@
       "source_file": "analysis_v2/factors/price_position.py",
       "source_line": 153,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "max_drawdown_20",

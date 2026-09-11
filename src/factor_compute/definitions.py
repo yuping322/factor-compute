@@ -2592,6 +2592,29 @@ def _amount_ratio(amount):
     return amount.div(_prod_mean(amount, 5).replace(0, np.nan))
 
 
+def _price_percentile(close, *, window: int):
+    lo = qi.lowest(close, window=window)
+    hi = qi.highest(close, window=window)
+    span = hi - lo
+    result = (close - lo).div(span.replace(0, np.nan))
+    return result.where(span != 0, 0.5)
+
+
+def _distance_to_high(close, high, *, window: int):
+    top = qi.highest(high, window=window)
+    return (top - close).div(top.replace(0, np.nan))
+
+
+def _distance_to_low(close, low, *, window: int):
+    bottom = qi.lowest(low, window=window)
+    return (close - bottom).div(bottom.replace(0, np.nan))
+
+
+def _breakout_strength(close, high, low, *, window: int = 20, atr_window: int = 14):
+    previous_high = qi.highest(high.shift(1), window=window)
+    return (close - previous_high).div(qi.atr(high, low, close, window=atr_window) + 1e-12)
+
+
 def _alpha101_002(open_, close, volume):
     log_volume = np.log(volume.mask(volume <= 0))
     x = _expanding_rank(qi.ts_diff(log_volume, periods=2))
@@ -4172,6 +4195,32 @@ _TECHNICAL_SINGLE_OUTPUT_COMPAT_FACTORS = (
         name="amount_ratio", function=_amount_ratio,
         inputs={"amount": "daily.amount"}, lookback=5,
         category="technical", aliases=("AMOUNT_RATIO",),
+    ),
+    parameterized_spec(
+        name="percentile_20", function=_price_percentile,
+        inputs={"close": "daily.close"}, params={"window": 20}, lookback=20,
+        category="technical", aliases=("PERCENTILE_20",),
+    ),
+    parameterized_spec(
+        name="percentile_60", function=_price_percentile,
+        inputs={"close": "daily.close"}, params={"window": 60}, lookback=60,
+        category="technical", aliases=("PERCENTILE_60",),
+    ),
+    parameterized_spec(
+        name="distance_to_high_20", function=_distance_to_high,
+        inputs={"close": "daily.close", "high": "daily.high"}, params={"window": 20}, lookback=20,
+        category="technical", aliases=("DIST_HIGH_20",),
+    ),
+    parameterized_spec(
+        name="distance_to_low_20", function=_distance_to_low,
+        inputs={"close": "daily.close", "low": "daily.low"}, params={"window": 20}, lookback=20,
+        category="technical", aliases=("DIST_LOW_20",),
+    ),
+    parameterized_spec(
+        name="breakout_strength_20", function=_breakout_strength,
+        inputs={"close": "daily.close", "high": "daily.high", "low": "daily.low"},
+        params={"window": 20, "atr_window": 14}, lookback=34,
+        category="technical", aliases=("BREAKOUT_STRENGTH_20",),
     ),
 )
 
