@@ -2568,6 +2568,26 @@ def _vroc12_price_rev(close):
     return (-roc12).where(mom5 > -0.15)
 
 
+def _log_return(close, *, periods: int):
+    return np.log(close.div(qi.ref(close, periods=periods)).clip(lower=1e-10, upper=1e10))
+
+
+def _price_change(close, *, periods: int):
+    return close.div(qi.ref(close, periods=periods)) - 1.0
+
+
+def _reversal_10(close):
+    return -_price_change(close, periods=10)
+
+
+def _momentum_acceleration(close):
+    return _price_change(close, periods=5) - _price_change(close, periods=20)
+
+
+def _price_momentum_strength(close):
+    return _price_change(close, periods=20).abs()
+
+
 def _alpha101_002(open_, close, volume):
     log_volume = np.log(volume.mask(volume <= 0))
     x = _expanding_rank(qi.ts_diff(log_volume, periods=2))
@@ -4104,6 +4124,45 @@ _MOMENTUM_COMPAT_FACTORS = (
 )
 
 
+_RETURN_DERIVED_COMPAT_FACTORS = (
+    parameterized_spec(
+        name="log_return_1", function=_log_return,
+        inputs={"close": "daily.close"}, params={"periods": 1}, lookback=1,
+        category="return_derived", aliases=("LOG_RET_1",),
+    ),
+    parameterized_spec(
+        name="log_return_5", function=_log_return,
+        inputs={"close": "daily.close"}, params={"periods": 5}, lookback=5,
+        category="return_derived", aliases=("LOG_RET_5",),
+    ),
+    parameterized_spec(
+        name="price_change_1", function=_price_change,
+        inputs={"close": "daily.close"}, params={"periods": 1}, lookback=1,
+        category="return_derived", aliases=("PCT_CHANGE_1",),
+    ),
+    parameterized_spec(
+        name="price_change_5", function=_price_change,
+        inputs={"close": "daily.close"}, params={"periods": 5}, lookback=5,
+        category="return_derived", aliases=("PCT_CHANGE_5",),
+    ),
+    parameterized_spec(
+        name="reversal_10", function=_reversal_10,
+        inputs={"close": "daily.close"}, lookback=10,
+        category="return_derived", aliases=("REVERSAL_10",),
+    ),
+    parameterized_spec(
+        name="momentum_acceleration", function=_momentum_acceleration,
+        inputs={"close": "daily.close"}, lookback=20,
+        category="return_derived", aliases=("MOM_ACCEL",),
+    ),
+    parameterized_spec(
+        name="price_momentum_strength", function=_price_momentum_strength,
+        inputs={"close": "daily.close"}, lookback=20,
+        category="return_derived", aliases=("MOM_STRENGTH",),
+    ),
+)
+
+
 _PRODUCTION_FACTORS = (
     parameterized_spec(
         name="prod_amt_std", function=_prod_amt_std,
@@ -4271,4 +4330,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS + _TECHNICAL_COMPAT_FACTORS + _MOMENTUM_COMPAT_FACTORS + _PRODUCTION_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS + _TECHNICAL_COMPAT_FACTORS + _MOMENTUM_COMPAT_FACTORS + _RETURN_DERIVED_COMPAT_FACTORS + _PRODUCTION_FACTORS

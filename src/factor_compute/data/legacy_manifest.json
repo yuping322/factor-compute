@@ -11116,7 +11116,7 @@
       "source_file": "analysis_v2/factors/return_derived.py",
       "source_line": 18,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "log_return_5",
@@ -11126,7 +11126,7 @@
       "source_file": "analysis_v2/factors/return_derived.py",
       "source_line": 53,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "price_change_1",
@@ -11136,7 +11136,7 @@
       "source_file": "analysis_v2/factors/return_derived.py",
       "source_line": 88,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "price_change_5",
@@ -11146,7 +11146,7 @@
       "source_file": "analysis_v2/factors/return_derived.py",
       "source_line": 120,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "reversal_10",
@@ -11156,7 +11156,7 @@
       "source_file": "analysis_v2/factors/return_derived.py",
       "source_line": 152,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "momentum_acceleration",
@@ -11166,7 +11166,7 @@
       "source_file": "analysis_v2/factors/return_derived.py",
       "source_line": 185,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "price_momentum_strength",
@@ -11176,7 +11176,7 @@
       "source_file": "analysis_v2/factors/return_derived.py",
       "source_line": 219,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "sharpe_ratio_20",
