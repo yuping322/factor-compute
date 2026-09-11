@@ -9,6 +9,7 @@ import quant_core.indicators as qi
 from factor_compute import (
     CATALOG,
     FactorCatalog,
+    FactorRunner,
     get_factors,
     list_factors,
     load_legacy_manifest,
@@ -18,6 +19,7 @@ from factor_compute import (
     validate_point_in_time,
 )
 from factor_compute.family import family_specs
+from factor_compute.legacy import LegacyBatchAdapter
 
 
 def _panel() -> pd.DataFrame:
@@ -173,3 +175,20 @@ def test_parameterized_family_is_data_not_a_class() -> None:
         alias_template="ROC{window}",
     )
     assert [item.name for item in family] == ["roc_3", "roc_6"]
+
+
+def test_legacy_batch_adapter_is_panel_bound() -> None:
+    class LegacyMean:
+        def compute(self, symbol, end_date=None):
+            return self.data_source.get_stock_daily(symbol, end_date=end_date)["close"].rolling(2).mean()
+
+    spec = LegacyBatchAdapter(
+        LegacyMean(),
+        name="legacy_mean_2",
+        inputs={"close": "daily.close"},
+        lookback=2,
+    ).to_spec()
+    frame = FactorCatalog((spec,))
+    output = FactorRunner(frame).compute(["legacy_mean_2"], panels={"daily.close": _panel()})
+    assert output.index.names == ["date", "symbol"]
+    assert output["legacy_mean_2"].notna().any()

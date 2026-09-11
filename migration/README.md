@@ -24,6 +24,11 @@ and value ratio) is executable in the new catalog. New code should call only
 boundary. Parameterized families use `parameterized_spec(...)` so parameters are
 data rather than one Python class per window.
 
+For an unchanged legacy object during the compatibility period, use
+`LegacyBatchAdapter`: it binds a read-only `PanelDataSource` to the object for one
+call and restores the original data source afterward. This keeps legacy execution
+out of the canonical factor layer and gives each object a direct replacement target.
+
 ## Required migration gates
 
 1. Freeze names, aliases, cache column names, and golden values.
