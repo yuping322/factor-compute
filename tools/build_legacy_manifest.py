@@ -432,6 +432,7 @@ MIGRATED_NAMES = {
     "talib_EMA_12",
     "talib_EMA_26",
     "talib_LINEARREG_SLOPE_14",
+    "alpha191_020",
     "alpha101_046",
     "alpha101_083",
     "alpha101_008",

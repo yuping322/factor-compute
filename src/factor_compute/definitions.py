@@ -1816,6 +1816,10 @@ def _alpha191_022(close):
     return qi.ema(delta, span=9)
 
 
+def _alpha191_020(close):
+    return qi.ts_slope(qi.ma(close, window=6), window=6)
+
+
 def _alpha191_033(close):
     return qi.ma(close, window=12) / close.mask(close == 0)
 
@@ -2700,6 +2704,11 @@ def _alpha101_041(open_, close):
 
 
 _QLIB_ALPHA_FACTORS = (
+    parameterized_spec(
+        name="alpha191_020", function=_alpha191_020,
+        inputs={"close": "daily.close"}, lookback=11, category="alpha191",
+        aliases=("alpha191_020", "Alpha191_020"),
+    ),
     parameterized_spec(
         name="alpha191_022",
         function=_alpha191_022,
