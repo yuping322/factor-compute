@@ -3416,7 +3416,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 41,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "accounts_payable_turnover_days",
@@ -3427,7 +3427,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 132,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "capital_reserve_fund_per_share",
@@ -3488,7 +3488,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 627,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "inventory_turnover_days_q",
@@ -3499,7 +3499,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 716,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "net_operate_cash_flow_per_share",
@@ -3540,7 +3540,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 1059,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "operating_profit_per_share",
@@ -3602,7 +3602,7 @@
       "source_file": "analysis_v2/factors/financials/liquidity.py",
       "source_line": 1586,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "total_operating_cost_per_share",

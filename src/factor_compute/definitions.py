@@ -2669,6 +2669,65 @@ def _zero_return_ratio(close):
     )
 
 
+def _average_panel(value):
+    previous = qi.ref(value, periods=1)
+    return (value + previous) / 2.0
+
+
+def _financial_turnover(revenue, balance):
+    return revenue.div(_average_panel(balance).replace(0, np.nan))
+
+
+def _accounts_payable_days(cost, accounts_payable):
+    turnover = _financial_turnover(cost, accounts_payable)
+    return 360.0 / turnover.replace(0, np.nan)
+
+
+def _inventory_days(cost, inventory):
+    turnover = _financial_turnover(cost, inventory)
+    return 365.0 / turnover.replace(0, np.nan)
+
+
+def _operating_cycle(cost, revenue, inventory, accounts_receivable):
+    return _inventory_days(cost, inventory) + _inventory_days(revenue, accounts_receivable)
+
+
+_FINANCIAL_LIQUIDITY_COMPAT_FACTORS = (
+    parameterized_spec(
+        name="account_receivable_turnover", function=_financial_turnover,
+        inputs={"revenue": "fundamental.revenue", "balance": "fundamental.accounts_receivable"},
+        category="financial", aliases=("应收账款周转率",),
+    ),
+    parameterized_spec(
+        name="accounts_payable_turnover_days", function=_accounts_payable_days,
+        inputs={"cost": "fundamental.operating_cost", "accounts_payable": "fundamental.accounts_payable"},
+        category="financial", aliases=("应付账款周转天数",),
+    ),
+    parameterized_spec(
+        name="inventory_turnover", function=_financial_turnover,
+        inputs={"revenue": "fundamental.operating_cost", "balance": "fundamental.inventory"},
+        category="financial", aliases=("存货周转率",),
+    ),
+    parameterized_spec(
+        name="inventory_turnover_days_q", function=_inventory_days,
+        inputs={"cost": "fundamental.operating_cost", "inventory": "fundamental.inventory"},
+        category="financial", aliases=("存货周转天数",),
+    ),
+    parameterized_spec(
+        name="operating_cycle", function=_operating_cycle,
+        inputs={
+            "cost": "fundamental.operating_cost", "revenue": "fundamental.revenue",
+            "inventory": "fundamental.inventory", "accounts_receivable": "fundamental.accounts_receivable",
+        }, category="financial", aliases=("营业周期",),
+    ),
+    parameterized_spec(
+        name="total_asset_turnover", function=_financial_turnover,
+        inputs={"revenue": "fundamental.revenue", "balance": "fundamental.total_assets"},
+        category="financial", aliases=("总资产周转率",),
+    ),
+)
+
+
 def _alpha101_002(open_, close, volume):
     log_volume = np.log(volume.mask(volume <= 0))
     x = _expanding_rank(qi.ts_diff(log_volume, periods=2))
@@ -4524,4 +4583,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS + _TECHNICAL_COMPAT_FACTORS + _MOMENTUM_COMPAT_FACTORS + _RETURN_DERIVED_COMPAT_FACTORS + _TECHNICAL_SINGLE_OUTPUT_COMPAT_FACTORS + _VOLUME_COMPAT_FACTORS + _MISC_COMPAT_FACTORS + _PRODUCTION_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS + _TECHNICAL_COMPAT_FACTORS + _MOMENTUM_COMPAT_FACTORS + _RETURN_DERIVED_COMPAT_FACTORS + _TECHNICAL_SINGLE_OUTPUT_COMPAT_FACTORS + _VOLUME_COMPAT_FACTORS + _MISC_COMPAT_FACTORS + _FINANCIAL_LIQUIDITY_COMPAT_FACTORS + _PRODUCTION_FACTORS
