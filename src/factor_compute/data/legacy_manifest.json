@@ -14535,7 +14535,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 303,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "a_vstd_20",
@@ -14547,7 +14547,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 333,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "a_vroc_6",
@@ -14559,7 +14559,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 363,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vroc_12",
@@ -14570,7 +14570,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 394,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vema_5",
@@ -14625,7 +14625,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 549,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "tvma_6",

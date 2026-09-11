@@ -254,6 +254,57 @@ _EMAC_FACTORS = family_specs(
 )
 
 
+def _volume_roc(volume, *, periods: int):
+    previous = qi.ref(volume, periods=periods)
+    previous = previous.mask(previous == 0)
+    return (volume - previous) / previous * 100.0
+
+
+def _volume_oscillator(volume):
+    short = qi.ema(volume, span=12)
+    long = qi.ema(volume, span=26)
+    long = long.mask(long == 0)
+    return (short - long) / long * 100.0
+
+
+_VOLUME_FACTORS = (
+    *family_specs(
+        prefix="a_vstd",
+        windows=(10, 20),
+        function=qi.ts_std,
+        inputs={"series": "daily.volume"},
+        category="volume",
+        aliases_by_window={10: ("VSTD10", "vstd10", "vstd_10"), 20: ("VSTD20", "vstd20", "vstd_20")},
+    ),
+    parameterized_spec(
+        name="a_vroc_6",
+        function=_volume_roc,
+        inputs={"volume": "daily.volume"},
+        params={"periods": 5},
+        lookback=6,
+        category="volume",
+        aliases=("VROC6", "vroc6", "vroc_6"),
+    ),
+    parameterized_spec(
+        name="vroc_12",
+        function=_volume_roc,
+        inputs={"volume": "daily.volume"},
+        params={"periods": 11},
+        lookback=12,
+        category="volume",
+        aliases=("VROC12", "vroc12"),
+    ),
+    parameterized_spec(
+        name="vosc",
+        function=_volume_oscillator,
+        inputs={"volume": "daily.volume"},
+        lookback=26,
+        category="volume",
+        aliases=("VOSC", "vosc"),
+    ),
+)
+
+
 @factor(name="realized_volatility_20", inputs={"returns": "daily.returns"}, lookback=20, category="volatility")
 def realized_volatility_20(returns):
     return qf.realized_volatility(returns, window=20, ddof=1, periods_per_year=252.0)
@@ -417,4 +468,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS

@@ -90,11 +90,14 @@ def test_first_cohort_matches_quant_core() -> None:
 
     volume = close * 100
     volume_result = get_factors(
-        ["VOL5", "VEMA5"], panels={"daily.volume": volume}
+        ["VOL5", "VEMA5", "VSTD10", "VROC6", "VOSC"], panels={"daily.volume": volume}
     )
     for name, expected_value in {
         "vol_5": qi.ma(volume, window=5).stack(future_stack=True),
         "vema_5": qi.ema(volume, span=5).stack(future_stack=True),
+        "a_vstd_10": qi.ts_std(volume, window=10).stack(future_stack=True),
+        "a_vroc_6": ((volume - qi.ref(volume, periods=5)) / qi.ref(volume, periods=5) * 100).stack(future_stack=True),
+        "vosc": ((qi.ema(volume, span=12) - qi.ema(volume, span=26)) / qi.ema(volume, span=26) * 100).stack(future_stack=True),
     }.items():
         expected_value.index.names = ["date", "symbol"]
         pd.testing.assert_series_equal(volume_result[name], expected_value, check_names=False)

@@ -83,6 +83,11 @@ MIGRATED_NAMES = {
     "emac_26",
     "emac_60",
     "emac_120",
+    "a_vstd_10",
+    "a_vstd_20",
+    "a_vroc_6",
+    "vroc_12",
+    "vosc",
 }
 
 
