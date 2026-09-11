@@ -175,7 +175,22 @@ def main() -> None:
                 "daily.close": close,
                 "daily.amount": defense_amount,
             },
-            "alpha101_016": {"daily.high": high, "daily.close": close},
+        "alpha101_016": {"daily.high": high, "daily.close": close},
+        "alpha101_005": {"daily.close": close},
+        "alpha101_008": {
+            "daily.high": high,
+            "daily.low": low,
+            "daily.close": close,
+            "daily.volume": close * 100.0,
+        },
+        "alpha101_010": {"daily.close": close},
+        "alpha101_011": {"daily.close": close, "daily.volume": close * 100.0},
+        "alpha101_012": {"daily.high": high, "daily.low": low, "daily.close": close},
+        "alpha101_017": {"daily.close": close},
+        "alpha101_018": {"daily.high": high, "daily.low": low, "daily.close": close},
+        "alpha101_020": {"daily.open": open_, "daily.close": close},
+        "alpha101_022": {"daily.high": high, "daily.close": close},
+        "alpha101_023": {"daily.close": close},
         }
     )
     for direction in ("up", "down"):
