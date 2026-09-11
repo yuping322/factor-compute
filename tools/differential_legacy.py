@@ -198,7 +198,7 @@ def main() -> None:
         "kurtosis_120",
     ):
         cases[name] = {"daily.close": close}
-    for number in range(68, 83):
+    for number in tuple(range(68, 83)) + tuple(range(84, 102)):
         cases[f"alpha101_{number:03d}"] = {
             "daily.open": open_,
             "daily.close": close,
