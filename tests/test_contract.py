@@ -210,3 +210,7 @@ def test_legacy_batch_adapter_is_panel_bound() -> None:
         ["pe_ratio"], panels={"daily.close": _panel()}
     )
     assert bound_output["pe_ratio"].notna().any()
+    api_output = get_factors(
+        ["pe_ratio"], catalog=bound, panels={"daily.close": _panel()}
+    )
+    pd.testing.assert_frame_equal(bound_output, api_output)

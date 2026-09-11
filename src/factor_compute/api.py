@@ -8,6 +8,7 @@ import pandas as pd
 
 from .catalog import CATALOG
 from .runner import FactorRunner, PanelLoader
+from .spec import FactorCatalog
 
 
 def get_factors(
@@ -18,10 +19,11 @@ def get_factors(
     start: str | None = None,
     end: str | None = None,
     symbols: Sequence[str] | None = None,
+    catalog: FactorCatalog | None = None,
 ) -> pd.DataFrame:
     """Compute named factors into a MultiIndex(date, symbol) DataFrame."""
 
-    return FactorRunner(CATALOG, loader=loader).compute(
+    return FactorRunner(catalog or CATALOG, loader=loader).compute(
         names, panels=panels, start=start, end=end, symbols=symbols
     )
 
