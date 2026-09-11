@@ -67,6 +67,9 @@ def main() -> None:
             "daily.close": close,
         },
         "var_95_20": {"daily.close": close},
+        "amt_1m_3m": {"daily.volume": close * 100.0},
+        "ln_volume_mean_1m": {"daily.volume": close * 100.0},
+        "return_max_1m": {"daily.close": close},
         "macdc": {"daily.close": close},
         "vwap": {"daily.close": close, "daily.volume": close * 100.0},
         "force_index": {"daily.close": close, "daily.volume": close * 100.0},
@@ -190,6 +193,10 @@ def main() -> None:
     ):
         cases[name] = {"daily.close": close}
     for name, panels in cases.items():
+        if name == "amt_1m_3m":
+            panels = {key: value.tail(120) for key, value in panels.items()}
+        elif name in {"ln_volume_mean_1m", "return_max_1m"}:
+            panels = {key: value.tail(60) for key, value in panels.items()}
         input_panels = {
             key.rsplit(".", 1)[-1]: value for key, value in panels.items()
         }

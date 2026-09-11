@@ -425,6 +425,22 @@ def _var_95(close, *, window: int = 20):
     std = qi.ts_std(returns, window=window)
     return quantile.mask(std == 0)
 
+
+def _gs_amt_1m_3m(volume):
+    short = qi.ma(volume, window=20)
+    long = qi.ma(volume, window=60)
+    return short / long.mask(long == 0)
+
+
+def _gs_ln_volume_mean_1m(volume):
+    mean = qi.ma(volume, window=20)
+    return np.log(mean.mask(mean <= 0))
+
+
+def _gs_return_max_1m(close):
+    returns = (close / qi.ref(close, periods=1).mask(qi.ref(close, periods=1) == 0) - 1.0).fillna(0.0)
+    return qi.highest(returns, window=20)
+
 _ADVANCED_VOLATILITY_FACTORS = (
     parameterized_spec(
         name="atr_norm",
@@ -478,6 +494,33 @@ _ADVANCED_VOLATILITY_FACTORS = (
         lookback=20,
         category="volatility",
         aliases=("VAR_95_20",),
+    ),
+)
+
+_GUOSHENG_FACTORS = (
+    parameterized_spec(
+        name="amt_1m_3m",
+        function=_gs_amt_1m_3m,
+        inputs={"volume": "daily.volume"},
+        lookback=60,
+        category="guosheng",
+        aliases=("amt_1m_3m",),
+    ),
+    parameterized_spec(
+        name="ln_volume_mean_1m",
+        function=_gs_ln_volume_mean_1m,
+        inputs={"volume": "daily.volume"},
+        lookback=20,
+        category="guosheng",
+        aliases=("ln_volume_mean_1m",),
+    ),
+    parameterized_spec(
+        name="return_max_1m",
+        function=_gs_return_max_1m,
+        inputs={"close": "daily.close"},
+        lookback=20,
+        category="guosheng",
+        aliases=("return_max_1m",),
     ),
 )
 
@@ -1702,4 +1745,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS

@@ -4459,7 +4459,7 @@
       "source_file": "analysis_v2/factors/guosheng.py",
       "source_line": 206,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "ln_volume_mean_1m",
@@ -4469,7 +4469,7 @@
       "source_file": "analysis_v2/factors/guosheng.py",
       "source_line": 259,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "return_max_1m",
@@ -4479,7 +4479,7 @@
       "source_file": "analysis_v2/factors/guosheng.py",
       "source_line": 310,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "debt_asset_ratio",
