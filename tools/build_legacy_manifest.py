@@ -140,6 +140,13 @@ MIGRATED_NAMES = {
     "net_asset_per_share",
     "net_assets_per_share",
     "retained_earnings_per_share",
+    "cci_10",
+    "cci_15",
+    "cci_20",
+    "cci_88",
+    "atr_norm",
+    "parkinson_vol_20",
+    "garman_klass_vol_20",
 }
 
 

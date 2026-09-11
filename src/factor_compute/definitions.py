@@ -378,6 +378,45 @@ _VOLUME_FACTORS = (
     ),
 )
 
+_MOMENTUM_FAMILY_FACTORS = family_specs(
+    prefix="cci",
+    windows=(10, 15, 20, 88),
+    function=qi.cci,
+    inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+    category="momentum",
+    alias_template="CCI{window}",
+)
+
+_ADVANCED_VOLATILITY_FACTORS = (
+    parameterized_spec(
+        name="atr_norm",
+        function=qi.atr_norm,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        params={"window": 14},
+        lookback=14,
+        category="volatility",
+        aliases=("ATR_NORM",),
+    ),
+    parameterized_spec(
+        name="parkinson_vol_20",
+        function=qi.parkinson_volatility,
+        inputs={"high": "daily.high", "low": "daily.low"},
+        params={"window": 20, "periods_per_year": 252.0},
+        lookback=20,
+        category="volatility",
+        aliases=("PARKINSON_VOL_20",),
+    ),
+    parameterized_spec(
+        name="garman_klass_vol_20",
+        function=qi.garman_klass_volatility,
+        inputs={"open_": "daily.open", "high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        params={"window": 20, "periods_per_year": 252.0},
+        lookback=20,
+        category="volatility",
+        aliases=("GARMAN_KLASS_VOL_20",),
+    ),
+)
+
 
 @factor(name="realized_volatility_20", inputs={"returns": "daily.returns"}, lookback=20, category="volatility")
 def realized_volatility_20(returns):
@@ -599,4 +638,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _ADVANCED_VOLATILITY_FACTORS

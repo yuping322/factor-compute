@@ -5920,7 +5920,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 321,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "cci_15",
@@ -5930,7 +5930,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 372,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "cci_20",
@@ -5940,7 +5940,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 423,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "cci_88",
@@ -5950,7 +5950,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 474,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "cr_20",
@@ -14301,7 +14301,7 @@
       "source_file": "analysis_v2/factors/volatility_extended.py",
       "source_line": 21,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "parkinson_vol_20",
@@ -14311,7 +14311,7 @@
       "source_file": "analysis_v2/factors/volatility_extended.py",
       "source_line": 60,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "garman_klass_vol_20",
@@ -14321,7 +14321,7 @@
       "source_file": "analysis_v2/factors/volatility_extended.py",
       "source_line": 96,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "yang_zhang_vol_20",

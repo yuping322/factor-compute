@@ -30,12 +30,32 @@ def main() -> None:
         },
         index=dates,
     )
+    high = close + 1.0
+    low = close - 1.0
+    open_ = close - 0.25
     cases = {
         "ma_5": {"daily.close": close},
         "ema_12": {"daily.close": close},
         "rsi_14": {"daily.close": close},
         "momentum_10": {"daily.close": close},
         "vol_5": {"daily.volume": close * 100.0},
+        "cci_10": {
+            "daily.high": high,
+            "daily.low": low,
+            "daily.close": close,
+        },
+        "atr_norm": {
+            "daily.high": high,
+            "daily.low": low,
+            "daily.close": close,
+        },
+        "parkinson_vol_20": {"daily.high": high, "daily.low": low},
+        "garman_klass_vol_20": {
+            "daily.open": open_,
+            "daily.high": high,
+            "daily.low": low,
+            "daily.close": close,
+        },
     }
     for name, panels in cases.items():
         input_panels = {
