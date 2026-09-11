@@ -2399,6 +2399,16 @@ def _talib_avgprice(open_, high, low, close):
     return (open_ + high + low + close) / 4.0
 
 
+def _talib_ema_compat(close, *, window: int):
+    result = qi.ema(close, span=window)
+    result.iloc[: window - 1] = np.nan
+    return result
+
+
+def _talib_linearreg_slope(close, *, window: int):
+    return qi.ts_slope(close, window=window)
+
+
 def _aroon_down(low, *, window: int = 25):
     result = (1.0 + qi.ts_argmin(low, window=window)) / window * 100.0
     result.iloc[: window - 1] = np.nan
@@ -4019,6 +4029,21 @@ _PARAMETERIZED_FACTORS = (
 
 
 _TALIB_FACTORS = (
+    parameterized_spec(
+        name="talib_EMA_12", function=_talib_ema_compat,
+        inputs={"close": "daily.close"}, params={"window": 12}, lookback=12,
+        category="talib",
+    ),
+    parameterized_spec(
+        name="talib_EMA_26", function=_talib_ema_compat,
+        inputs={"close": "daily.close"}, params={"window": 26}, lookback=26,
+        category="talib",
+    ),
+    parameterized_spec(
+        name="talib_LINEARREG_SLOPE_14", function=_talib_linearreg_slope,
+        inputs={"close": "daily.close"}, params={"window": 14}, lookback=14,
+        category="talib",
+    ),
     *tuple(
         parameterized_spec(
             name=f"talib_SMA_{window}", function=qi.ma,
