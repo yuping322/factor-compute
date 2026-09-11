@@ -40,3 +40,7 @@ out of the canonical factor layer and gives each object a direct replacement tar
    factor function may perform I/O.
 6. Run `python tools/check_architecture.py` in CI to reject new `FactorBase` or
    `compute_batch` implementations.
+
+For numerical baselines against the untouched source, run
+`tools/differential_legacy.py` with the old repository on `PYTHONPATH`. The new
+wheel itself does not import the old package.

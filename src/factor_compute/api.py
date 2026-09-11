@@ -12,7 +12,7 @@ from .spec import FactorCatalog
 
 
 def get_factors(
-    names: Sequence[str],
+    names: Sequence[str] | str,
     *,
     panels: Mapping[str, pd.DataFrame] | None = None,
     loader: PanelLoader | None = None,
@@ -23,8 +23,9 @@ def get_factors(
 ) -> pd.DataFrame:
     """Compute named factors into a MultiIndex(date, symbol) DataFrame."""
 
+    requested = [names] if isinstance(names, str) else names
     return FactorRunner(catalog or CATALOG, loader=loader).compute(
-        names, panels=panels, start=start, end=end, symbols=symbols
+        requested, panels=panels, start=start, end=end, symbols=symbols
     )
 
 

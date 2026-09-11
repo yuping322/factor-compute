@@ -41,6 +41,8 @@ def test_first_cohort_matches_quant_core() -> None:
         ["MA5", "ema_12", "RSI14", "momentum_20", "reversal_20", "realized_volatility_20"],
         panels={"daily.close": close, "daily.returns": returns},
     )
+    single = get_factors("MA5", panels={"daily.close": close})
+    assert list(single.columns) == ["ma_5"]
     assert result.index.names == ["date", "symbol"]
     assert list(result.columns) == [
         "ma_5",

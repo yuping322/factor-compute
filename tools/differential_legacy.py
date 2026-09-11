@@ -1,0 +1,64 @@
+"""Run a legacy-vs-core differential check when analysis_v2 is on PYTHONPATH.
+
+Example:
+  PYTHONPATH=/path/to/analysis_v2:/path/to/factor-compute/src \
+    python tools/differential_legacy.py
+
+The old package is an oracle for this command only; it is not a dependency of the
+new wheel or runtime API.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+from analysis_v2.data.abstract_data_source import DataSourceContext
+from analysis_v2.factors.base import FactorRegistry
+
+from factor_compute import get_factors
+from factor_compute.legacy import PanelDataSource
+
+
+def main() -> None:
+    dates = pd.date_range("2022-01-01", periods=180, freq="D")
+    close = pd.DataFrame(
+        {
+            "AAA": np.linspace(10.0, 32.0, len(dates)),
+            "BBB": np.linspace(32.0, 12.0, len(dates)),
+        },
+        index=dates,
+    )
+    cases = {
+        "ma_5": {"daily.close": close},
+        "ema_12": {"daily.close": close},
+        "rsi_14": {"daily.close": close},
+        "vol_5": {"daily.volume": close * 100.0},
+    }
+    for name, panels in cases.items():
+        input_panels = {
+            key.rsplit(".", 1)[-1]: value for key, value in panels.items()
+        }
+        legacy = FactorRegistry.get(name)
+        DataSourceContext.set_data_source(PanelDataSource(input_panels))
+        legacy_values = {}
+        end_date = dates[-1].strftime("%Y-%m-%d")
+        for symbol in close.columns:
+            legacy_values[symbol] = legacy.compute(
+                symbol, end_date=end_date, count=len(dates)
+            )
+        legacy_panel = pd.DataFrame(legacy_values)
+        new_panel = get_factors(name, panels=panels)
+        new_wide = new_panel[name].unstack("symbol").reindex_like(legacy_panel)
+        if not np.allclose(
+            legacy_panel.to_numpy(dtype=float),
+            new_wide.to_numpy(dtype=float),
+            equal_nan=True,
+            rtol=1e-10,
+            atol=1e-10,
+        ):
+            raise AssertionError(f"legacy differential failed for {name}")
+        print(f"PASS {name}")
+
+
+if __name__ == "__main__":
+    main()
