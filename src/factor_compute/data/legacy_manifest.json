@@ -9274,7 +9274,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 4870,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha191_013",
@@ -9284,7 +9284,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 4906,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha191_014",
@@ -9294,7 +9294,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 4939,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha191_015",
@@ -9324,7 +9324,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 5047,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha191_018",
@@ -9334,7 +9334,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 5080,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha191_019",
@@ -9344,7 +9344,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 5119,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha191_020",
@@ -9424,7 +9424,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 5438,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha191_028",
@@ -9444,7 +9444,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 5515,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha191_030",

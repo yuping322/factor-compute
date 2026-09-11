@@ -206,6 +206,14 @@ def main() -> None:
         "alpha101_033": {"daily.open": open_, "daily.close": close},
         "alpha101_035": {"daily.open": open_, "daily.close": close},
         "alpha101_049": {"daily.volume": close * 100.0},
+        "alpha191_012": {"daily.high": high, "daily.low": low, "daily.close": close},
+        "alpha191_013": {"daily.close": close},
+        "alpha191_014": {"daily.open": open_, "daily.close": close},
+        "alpha191_017": {"daily.close": close},
+        "alpha191_018": {"daily.close": close},
+        "alpha191_019": {"daily.close": close},
+        "alpha191_027": {"daily.close": close, "daily.volume": close * 100.0},
+        "alpha191_029": {"daily.close": close},
         }
     )
     for direction in ("up", "down"):
