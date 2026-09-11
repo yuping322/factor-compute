@@ -139,6 +139,7 @@ def main() -> None:
         "alpha101_060": {"daily.close": close, "daily.volume": close * 100.0},
         "alpha101_061": {"daily.open": open_, "daily.close": close},
         "alpha101_064": {"daily.close": close},
+        "alpha101_063": {"daily.close": close},
     }
     defense_turnover = close / 100.0
     defense_amount = close * 1000.0

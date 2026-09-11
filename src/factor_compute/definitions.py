@@ -1268,6 +1268,12 @@ def _alpha101_064(close):
     return np.sign(delta) * qi.ts_rank(delta.abs(), window=10)
 
 
+def _alpha101_063(close):
+    return np.sign(qi.ts_diff(close, periods=3)) * qi.ts_rank(
+        qi.ts_diff(close, periods=10).abs() / close.mask(close == 0), window=10
+    )
+
+
 def _alpha101_041(open_, close):
     product = qi.ts_sum(open_, window=5) * qi.ts_sum(close, window=5)
     delta = product - qi.ref(product, periods=10)
@@ -1418,6 +1424,14 @@ _QLIB_ALPHA_FACTORS = (
         lookback=10,
         category="alpha101",
         aliases=("alpha064", "Alpha064"),
+    ),
+    parameterized_spec(
+        name="alpha101_063",
+        function=_alpha101_063,
+        inputs={"close": "daily.close"},
+        lookback=10,
+        category="alpha101",
+        aliases=("alpha063", "Alpha063"),
     ),
 )
 
