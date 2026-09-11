@@ -7,7 +7,6 @@ from .legacy_catalog import pending_specs
 from .manifest import legacy_aliases_for
 from .spec import FactorCatalog, FactorSpec, factor
 
-
 _claimed_aliases = {
     alias.lower(): spec.name
     for spec in FACTORS
