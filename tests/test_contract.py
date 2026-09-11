@@ -65,6 +65,11 @@ def test_first_cohort_matches_quant_core() -> None:
     expected_expression.index.names = ["date", "symbol"]
     pd.testing.assert_series_equal(expression["close_over_ma_20"], expected_expression, check_names=False)
 
+    cross = get_factors(["CLOSE_RANK"], panels={"daily.close": close})
+    expected_cross = qf.cross_rank(close).stack(future_stack=True)
+    expected_cross.index.names = ["date", "symbol"]
+    pd.testing.assert_series_equal(cross["close_cross_rank"], expected_cross, check_names=False)
+
 
 def test_manifest_and_alias_contract() -> None:
     entries = load_legacy_manifest()

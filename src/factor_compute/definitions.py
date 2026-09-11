@@ -7,6 +7,7 @@ import quant_core.indicators as qi
 
 from .expression import expression_spec
 from .family import family_specs
+from .parametric import parameterized_spec
 from .spec import FactorSpec, factor
 
 
@@ -174,6 +175,39 @@ _EXPRESSION_FACTORS = (
         category="expression",
         aliases=("CLOSE_MA20",),
     ),
+    expression_spec(
+        name="close_cross_rank",
+        expression="rank(close)",
+        inputs={"close": "daily.close"},
+        category="cross_sectional",
+        aliases=("CLOSE_RANK",),
+    ),
+    expression_spec(
+        name="close_cross_zscore",
+        expression="zscore(close)",
+        inputs={"close": "daily.close"},
+        category="cross_sectional",
+        aliases=("CLOSE_ZSCORE",),
+    ),
+)
+
+
+_FINANCIAL_FACTORS = (
+    parameterized_spec(
+        name="earnings_yoy",
+        function=qf.year_over_year,
+        inputs={"values": "fundamental.earnings"},
+        params={"periods_per_year": 4, "zero_denominator": "nan"},
+        category="financial",
+        aliases=("EARNINGS_YOY",),
+    ),
+    parameterized_spec(
+        name="earnings_ttm",
+        function=qf.trailing_twelve_months,
+        inputs={"quarterly": "fundamental.earnings_quarterly"},
+        category="financial",
+        aliases=("EARNINGS_TTM",),
+    ),
 )
 
 
@@ -216,4 +250,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _PARAMETERIZED_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PARAMETERIZED_FACTORS
