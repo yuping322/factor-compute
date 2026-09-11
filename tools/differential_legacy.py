@@ -10,13 +10,15 @@ new wheel or runtime API.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 import numpy as np
 import pandas as pd
 from analysis_v2.data.abstract_data_source import DataSourceContext
 from analysis_v2.factors.base import FactorRegistry
 
-from factor_compute import get_factors
-from factor_compute.legacy import PanelDataSource
+from factor_compute import FactorCatalog, FactorRunner, get_factors
+from factor_compute.legacy import LegacyBatchAdapter, PanelDataSource
 
 
 def main() -> None:
@@ -59,6 +61,26 @@ def main() -> None:
         ):
             raise AssertionError(f"legacy differential failed for {name}")
         print(f"PASS {name}")
+
+    @contextmanager
+    def bind_data_source(data_source):
+        old = DataSourceContext.get_data_source()
+        DataSourceContext.set_data_source(data_source)
+        try:
+            yield
+        finally:
+            DataSourceContext.set_data_source(old)
+
+    adapter_spec = LegacyBatchAdapter(
+        FactorRegistry.get("ma_5"),
+        name="ma_5",
+        inputs={"close": "daily.close"},
+        data_source_binder=bind_data_source,
+    ).to_spec()
+    bound = FactorCatalog((adapter_spec,)).freeze()
+    bound_result = FactorRunner(bound).compute(["ma_5"], panels={"daily.close": close})
+    assert bound_result["ma_5"].notna().any()
+    print("PASS LegacyBatchAdapter")
 
 
 if __name__ == "__main__":
