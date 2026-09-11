@@ -19,8 +19,9 @@ Migration status is tracked per record:
 - `unresolved`: the old name was constructed dynamically and needs an explicit review.
 
 The executable cohort now covers `ma_*`, `ema_*`, `rsi_*`, momentum/reversal,
-OHLC/volume, sentiment, historical-volatility and rolling-risk families, plus
-realized volatility and value ratio. New code should call only
+OHLC/volume, sentiment, historical-volatility, rolling-risk and advanced
+volatility families (including Yang–Zhang, overnight jump risk and VaR), plus
+verified Alpha101 expressions, realized volatility and value ratio. New code should call only
 `factor_compute.get_factors(...)`; the provider/loader is the sole data and PIT
 boundary. Parameterized families use `parameterized_spec(...)` so parameters are
 data rather than one Python class per window.
