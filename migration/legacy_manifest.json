@@ -5561,7 +5561,7 @@
       "source_file": "analysis_v2/factors/liquidity_spread.py",
       "source_line": 111,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "llm_qa_sentiment",
@@ -14259,7 +14259,7 @@
       "source_file": "analysis_v2/factors/trend_efficiency.py",
       "source_line": 39,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "kama_ratio_20",
@@ -14269,7 +14269,7 @@
       "source_file": "analysis_v2/factors/trend_efficiency.py",
       "source_line": 73,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "ma_multi_align",
@@ -14279,7 +14279,7 @@
       "source_file": "analysis_v2/factors/trend_efficiency.py",
       "source_line": 110,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "sales_to_ev",

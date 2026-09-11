@@ -2630,6 +2630,31 @@ def _money_flow_trend(close, amount):
     return total_money * trend
 
 
+def _efficiency_ratio_20(close):
+    change = close.diff(20).abs()
+    movement = qi.ts_sum(close.diff().abs(), window=20)
+    return change.div(movement + 1e-12)
+
+
+def _kama_ratio_20(close):
+    return close.div(qi.kama(close, window=20)) - 1.0
+
+
+def _ma_multi_align(close):
+    ma5, ma10 = qi.ma(close, window=5), qi.ma(close, window=10)
+    ma20, ma60 = qi.ma(close, window=20), qi.ma(close, window=60)
+    return ((ma5 > ma10).astype(float) + (ma10 > ma20).astype(float) + (ma20 > ma60).astype(float)) / 3.0
+
+
+def _zero_return_ratio(close):
+    ret = close.pct_change(fill_method=None)
+    valid = ret.notna()
+    zeros = (ret.abs() < 1e-6).where(valid)
+    return qi.ts_sum(zeros, window=20, min_periods=10).div(
+        qi.ts_count(valid, window=20, min_periods=10)
+    )
+
+
 def _alpha101_002(open_, close, volume):
     log_volume = np.log(volume.mask(volume <= 0))
     x = _expanding_rank(qi.ts_diff(log_volume, periods=2))
@@ -4274,6 +4299,30 @@ _VOLUME_COMPAT_FACTORS = (
 )
 
 
+_MISC_COMPAT_FACTORS = (
+    parameterized_spec(
+        name="efficiency_ratio_20", function=_efficiency_ratio_20,
+        inputs={"close": "daily.close"}, lookback=20, category="technical",
+        aliases=("ER_20",),
+    ),
+    parameterized_spec(
+        name="kama_ratio_20", function=_kama_ratio_20,
+        inputs={"close": "daily.close"}, lookback=20, category="technical",
+        aliases=("KAMA_RATIO_20",),
+    ),
+    parameterized_spec(
+        name="ma_multi_align", function=_ma_multi_align,
+        inputs={"close": "daily.close"}, lookback=60, category="technical",
+        aliases=("MA_MULTI_ALIGN",),
+    ),
+    parameterized_spec(
+        name="zero_return_ratio", function=_zero_return_ratio,
+        inputs={"close": "daily.close"}, lookback=20, category="liquidity",
+        aliases=("ZERO_RETURN_RATIO", "零收益比率", "lot_proxy"),
+    ),
+)
+
+
 _PRODUCTION_FACTORS = (
     parameterized_spec(
         name="prod_amt_std", function=_prod_amt_std,
@@ -4441,4 +4490,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS + _TECHNICAL_COMPAT_FACTORS + _MOMENTUM_COMPAT_FACTORS + _RETURN_DERIVED_COMPAT_FACTORS + _TECHNICAL_SINGLE_OUTPUT_COMPAT_FACTORS + _VOLUME_COMPAT_FACTORS + _PRODUCTION_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS + _TECHNICAL_COMPAT_FACTORS + _MOMENTUM_COMPAT_FACTORS + _RETURN_DERIVED_COMPAT_FACTORS + _TECHNICAL_SINGLE_OUTPUT_COMPAT_FACTORS + _VOLUME_COMPAT_FACTORS + _MISC_COMPAT_FACTORS + _PRODUCTION_FACTORS
