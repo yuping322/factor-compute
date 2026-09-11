@@ -12,7 +12,6 @@ import ast
 import json
 from pathlib import Path
 
-
 MIGRATED_NAMES = {
     "ma_5",
     "ma_10",

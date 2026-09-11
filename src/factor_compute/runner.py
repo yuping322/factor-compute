@@ -6,8 +6,8 @@ from collections.abc import Mapping, Sequence
 
 import pandas as pd
 
-from .spec import FactorCatalog, FactorSpec
 from .provider import PanelLoader
+from .spec import FactorCatalog, FactorSpec
 
 
 def _validate_panel(name: str, panel: pd.DataFrame) -> None:

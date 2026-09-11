@@ -13,7 +13,6 @@ import quant_core.indicators as qi
 
 from .spec import FactorSpec, Panel
 
-
 _BINOPS = {
     ast.Add: operator.add,
     ast.Sub: operator.sub,

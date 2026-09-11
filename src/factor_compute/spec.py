@@ -66,7 +66,7 @@ class FactorCatalog:
             self._aliases[key] = spec.name
         return spec
 
-    def freeze(self) -> "FactorCatalog":
+    def freeze(self) -> FactorCatalog:
         """Prevent accidental runtime registration after application startup."""
 
         self._frozen = True
@@ -117,7 +117,7 @@ def factor(
             description=description,
             status=status,
         )
-        setattr(fn, "factor_spec", spec)
+        fn.factor_spec = spec
         return fn
 
     return decorate
