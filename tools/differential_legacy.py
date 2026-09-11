@@ -56,6 +56,8 @@ def main() -> None:
             "daily.low": low,
             "daily.close": close,
         },
+        "macdc": {"daily.close": close},
+        "vwap": {"daily.close": close, "daily.volume": close * 100.0},
     }
     for name in (
         "sharpe_ratio_20",

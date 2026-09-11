@@ -484,6 +484,33 @@ def _sharpe_of_returns(close, *, window: int):
     return (annualized_mean - 0.03) / annualized_std
 
 
+def _macdc(close):
+    histogram = qi.macd(close, fast=12, slow=26, signal=9)[2]
+    return histogram / close.mask(close.abs() <= 1e-12)
+
+
+_TECHNICAL_EXTRA_FACTORS = (
+    parameterized_spec(
+        name="macdc",
+        function=_macdc,
+        inputs={"close": "daily.close"},
+        category="technical",
+        aliases=("MACDC",),
+        description="Normalized MACD histogram (hist / close).",
+    ),
+    parameterized_spec(
+        name="vwap",
+        function=qi.vwma,
+        inputs={"close": "daily.close", "volume": "daily.volume"},
+        params={"window": 20},
+        lookback=20,
+        category="technical",
+        aliases=("VWAP",),
+        description="20-day volume-weighted average price.",
+    ),
+)
+
+
 _RISK_FACTORS = (
     *family_specs(
         prefix="sharpe_ratio",
@@ -730,4 +757,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _RISK_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _TECHNICAL_EXTRA_FACTORS + _RISK_FACTORS

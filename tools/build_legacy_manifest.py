@@ -159,6 +159,8 @@ MIGRATED_NAMES = {
     "kurtosis_20",
     "kurtosis_60",
     "kurtosis_120",
+    "macdc",
+    "vwap",
 }
 
 

@@ -13402,7 +13402,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 1198,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "amount_ratio",
@@ -13634,7 +13634,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 2001,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "boll_pct_b",
