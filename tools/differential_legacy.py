@@ -225,6 +225,23 @@ def main() -> None:
                 "daily.close": close,
                 "daily.volume": close * 100.0,
             },
+            "alpha101_024": {
+                "daily.high": high,
+                "daily.low": low,
+                "daily.close": close,
+            },
+            "alpha101_026": {
+                "daily.open": open_,
+                "daily.volume": close * 100.0,
+                "daily.close": close,
+            },
+            "alpha101_028": {
+                "daily.open": open_,
+                "daily.volume": close * 100.0,
+            },
+            "alpha101_031": {"daily.close": close},
+            "alpha101_036": {"daily.close": close},
+            "alpha101_043": {"daily.open": open_, "daily.close": close},
         }
     )
     for name, panels in cases.items():
