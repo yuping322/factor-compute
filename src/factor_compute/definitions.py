@@ -2271,6 +2271,24 @@ def _alpha191_030(high, volume):
     return -qi.ts_sum(_expanding_rank(corr), window=3)
 
 
+def _alpha191_031(high, volume):
+    return _alpha191_030(high, volume)
+
+
+def _alpha191_037(high):
+    return (-qi.ts_diff(high, periods=2)).where(qi.ma(high, window=20) < high, 0.0)
+
+
+def _alpha191_041(high, volume):
+    return -_expanding_rank(qi.ts_std(high, window=10)) * _strict_corr(high, volume, window=10)
+
+
+def _alpha191_042(close, volume):
+    previous = qi.ref(close, periods=1)
+    net = volume.where(close > previous, (-volume).where(close < previous, 0.0))
+    return qi.ts_sum(net, window=6)
+
+
 def _alpha101_001(close):
     ret = _simple_returns(close)
     x = ret.where(ret < 0, close)
@@ -2718,6 +2736,26 @@ _QLIB_ALPHA_FACTORS = (
         name="alpha191_030", function=_alpha191_030,
         inputs={"high": "daily.high", "volume": "daily.volume"}, lookback=5,
         category="alpha191", aliases=("alpha191_030", "Alpha191_030"),
+    ),
+    parameterized_spec(
+        name="alpha191_031", function=_alpha191_031,
+        inputs={"high": "daily.high", "volume": "daily.volume"}, lookback=5,
+        category="alpha191", aliases=("alpha191_031", "Alpha191_031"),
+    ),
+    parameterized_spec(
+        name="alpha191_037", function=_alpha191_037,
+        inputs={"high": "daily.high"}, lookback=20, category="alpha191",
+        aliases=("alpha191_037", "Alpha191_037"),
+    ),
+    parameterized_spec(
+        name="alpha191_041", function=_alpha191_041,
+        inputs={"high": "daily.high", "volume": "daily.volume"}, lookback=10,
+        category="alpha191", aliases=("alpha191_041", "Alpha191_041"),
+    ),
+    parameterized_spec(
+        name="alpha191_042", function=_alpha191_042,
+        inputs={"close": "daily.close", "volume": "daily.volume"}, lookback=6,
+        category="alpha191", aliases=("alpha191_042", "Alpha191_042"),
     ),
     parameterized_spec(
         name="alpha191_002",
