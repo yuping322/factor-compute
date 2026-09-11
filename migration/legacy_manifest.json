@@ -11186,7 +11186,7 @@
       "source_file": "analysis_v2/factors/risk.py",
       "source_line": 860,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "sharpe_ratio_60",
@@ -11196,7 +11196,7 @@
       "source_file": "analysis_v2/factors/risk.py",
       "source_line": 918,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "sharpe_ratio_120",
@@ -11206,7 +11206,7 @@
       "source_file": "analysis_v2/factors/risk.py",
       "source_line": 976,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "variance_20",
@@ -11216,7 +11216,7 @@
       "source_file": "analysis_v2/factors/risk.py",
       "source_line": 1037,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "variance_60",
@@ -11226,7 +11226,7 @@
       "source_file": "analysis_v2/factors/risk.py",
       "source_line": 1089,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "variance_120",
@@ -11236,7 +11236,7 @@
       "source_file": "analysis_v2/factors/risk.py",
       "source_line": 1141,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "skewness_20",
@@ -11246,7 +11246,7 @@
       "source_file": "analysis_v2/factors/risk.py",
       "source_line": 1196,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "skewness_60",
@@ -11256,7 +11256,7 @@
       "source_file": "analysis_v2/factors/risk.py",
       "source_line": 1247,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "skewness_120",
@@ -11266,7 +11266,7 @@
       "source_file": "analysis_v2/factors/risk.py",
       "source_line": 1298,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "kurtosis_20",
@@ -11276,7 +11276,7 @@
       "source_file": "analysis_v2/factors/risk.py",
       "source_line": 1352,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "kurtosis_60",
@@ -11286,7 +11286,7 @@
       "source_file": "analysis_v2/factors/risk.py",
       "source_line": 1404,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "kurtosis_120",
@@ -11296,7 +11296,7 @@
       "source_file": "analysis_v2/factors/risk.py",
       "source_line": 1455,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "salience_str",

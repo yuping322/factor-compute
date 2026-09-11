@@ -57,6 +57,21 @@ def main() -> None:
             "daily.close": close,
         },
     }
+    for name in (
+        "sharpe_ratio_20",
+        "sharpe_ratio_60",
+        "sharpe_ratio_120",
+        "variance_20",
+        "variance_60",
+        "variance_120",
+        "skewness_20",
+        "skewness_60",
+        "skewness_120",
+        "kurtosis_20",
+        "kurtosis_60",
+        "kurtosis_120",
+    ):
+        cases[name] = {"daily.close": close}
     for name, panels in cases.items():
         input_panels = {
             key.rsplit(".", 1)[-1]: value for key, value in panels.items()

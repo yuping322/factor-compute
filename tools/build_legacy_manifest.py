@@ -147,6 +147,18 @@ MIGRATED_NAMES = {
     "atr_norm",
     "parkinson_vol_20",
     "garman_klass_vol_20",
+    "sharpe_ratio_20",
+    "sharpe_ratio_60",
+    "sharpe_ratio_120",
+    "variance_20",
+    "variance_60",
+    "variance_120",
+    "skewness_20",
+    "skewness_60",
+    "skewness_120",
+    "kurtosis_20",
+    "kurtosis_60",
+    "kurtosis_120",
 }
 
 
