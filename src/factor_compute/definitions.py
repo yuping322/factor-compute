@@ -234,6 +234,26 @@ def close_location_value(high, low, close):
     return qi.close_location_value(high, low, close)
 
 
+def _shadow_components(open_, high, low, close):
+    """Element-wise OHLC shadow components for wide date×symbol panels."""
+    upper = high - np.maximum(open_, close)
+    lower = np.minimum(open_, close) - low
+    total = (high - low).mask((high - low) == 0)
+    return upper, lower, total
+
+
+def _shadow_ratio(open_, high, low, close, *, side: str):
+    upper, lower, total = _shadow_components(open_, high, low, close)
+    numerator = upper if side == "upper" else lower
+    daily = numerator / total
+    return qi.ma(daily, window=10)
+
+
+def _shadow_imbalance_panel(open_, high, low, close):
+    upper, lower, total = _shadow_components(open_, high, low, close)
+    return qi.ts_sum(lower - upper, window=10) / qi.ts_sum(total, window=10)
+
+
 def _identity_panel(value):
     return value
 
@@ -647,6 +667,53 @@ _TECHNICAL_EXTRA_FACTORS = (
         category="technical",
         aliases=("VWAP",),
         description="20-day volume-weighted average price.",
+    ),
+)
+
+
+_CANDLESTICK_EXTRA_FACTORS = (
+    parameterized_spec(
+        name="upper_shadow_ratio",
+        function=lambda open_, high, low, close: _shadow_ratio(
+            open_, high, low, close, side="upper"
+        ),
+        inputs={
+            "open_": "daily.open",
+            "high": "daily.high",
+            "low": "daily.low",
+            "close": "daily.close",
+        },
+        lookback=10,
+        category="candlestick",
+        aliases=("UPPER_SHADOW_RATIO", "upper_shadow", "上影线占比"),
+    ),
+    parameterized_spec(
+        name="lower_shadow_ratio",
+        function=lambda open_, high, low, close: _shadow_ratio(
+            open_, high, low, close, side="lower"
+        ),
+        inputs={
+            "open_": "daily.open",
+            "high": "daily.high",
+            "low": "daily.low",
+            "close": "daily.close",
+        },
+        lookback=10,
+        category="candlestick",
+        aliases=("LOWER_SHADOW_RATIO", "lower_shadow", "下影线占比"),
+    ),
+    parameterized_spec(
+        name="shadow_imbalance",
+        function=_shadow_imbalance_panel,
+        inputs={
+            "open_": "daily.open",
+            "high": "daily.high",
+            "low": "daily.low",
+            "close": "daily.close",
+        },
+        lookback=10,
+        category="candlestick",
+        aliases=("SHADOW_IMBALANCE", "上下影线不平衡度"),
     ),
 )
 
@@ -2638,4 +2705,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS

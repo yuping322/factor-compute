@@ -402,7 +402,7 @@
       "source_file": "analysis_v2/factors/candlestick_shadow.py",
       "source_line": 213,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "capital_gain_overhang",
