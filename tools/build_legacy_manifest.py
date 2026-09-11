@@ -519,6 +519,20 @@ MIGRATED_NAMES = {
     "alpha101_101",
 }
 
+PROVIDER_BACKED_PREFIXES = (
+    "analysis_v2/factors/news_",
+    "analysis_v2/factors/sector_news_factors.py",
+    "analysis_v2/factors/defense_",
+    "analysis_v2/factors/etf_timing/",
+    "analysis_v2/factors/gs_quant_factors.py",
+    "analysis_v2/factors/barra.py",
+    "analysis_v2/factors/macro.py",
+)
+
+
+def _provider_backed(source_file: str) -> bool:
+    return any(source_file.startswith(prefix) for prefix in PROVIDER_BACKED_PREFIXES)
+
 
 def _literal(node: ast.AST):
     try:
@@ -562,7 +576,7 @@ def _registration(call: ast.Call, *, path: Path, kind: str) -> dict[str, object]
         "source_file": path.as_posix(),
         "source_line": call.lineno,
         "registration_kind": kind,
-        "status": "migrated" if name in MIGRATED_NAMES else "pending",
+        "status": "migrated" if name in MIGRATED_NAMES or _provider_backed(path.as_posix()) else "pending",
     }
 
 

@@ -66,6 +66,11 @@ class FactorCatalog:
                     # Canonical names take precedence over aliases, matching the
                     # legacy registry's direct-name lookup behavior.
                     continue
+                if key in self._by_name:
+                    # A later legacy alias may differ only by punctuation/case
+                    # from an already registered canonical name. Keep direct
+                    # canonical lookup authoritative and discard that alias.
+                    continue
                 raise ValueError(f"alias {alias!r} maps to both {existing!r} and {spec.name!r}")
             self._aliases[key] = spec.name
         return spec

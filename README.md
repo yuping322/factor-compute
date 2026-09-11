@@ -42,7 +42,7 @@ frame = get_factors(
 
 ## 状态
 
-当前仓库包含统一运行时和 521 个 quant-core-backed active factors（其中 492 个对应 legacy manifest 的已迁移名称），覆盖技术、动量、波动率、风险、成交量、情绪、财务/PIT、生产组合与 Alpha 家族。
+当前仓库包含统一运行时和 821 个 active factors（其中 521 个由 quant-core 纯函数计算、300 个为明确输入契约的 provider-backed factors；legacy manifest 已迁移 792 个名称），覆盖技术、动量、波动率、风险、成交量、情绪、财务/PIT、生产组合、新闻/宏观与 Alpha 家族。
 目录同时暴露清单中的未迁移名称为 `pending` spec；调用它会明确抛出
 `PendingFactorError`，不会偷偷回退到旧实现。剩余因子按迁移清单逐批加入，旧名称、别名
 和缓存列名由 manifest/契约测试锁定。迁移过程中的每一批都通过旧实现数值差分；旧
