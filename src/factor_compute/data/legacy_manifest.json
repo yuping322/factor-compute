@@ -316,7 +316,7 @@
       "source_file": "analysis_v2/factors/candlestick.py",
       "source_line": 17,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "upper_shadow_ratio",
@@ -347,7 +347,7 @@
       "source_file": "analysis_v2/factors/candlestick.py",
       "source_line": 121,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "high_low_ratio",
@@ -357,7 +357,7 @@
       "source_file": "analysis_v2/factors/candlestick.py",
       "source_line": 157,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "close_open_ratio",
@@ -367,7 +367,7 @@
       "source_file": "analysis_v2/factors/candlestick.py",
       "source_line": 187,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "upper_shadow_ratio",

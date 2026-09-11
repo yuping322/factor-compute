@@ -99,6 +99,28 @@ def test_first_cohort_matches_quant_core() -> None:
         expected_value.index.names = ["date", "symbol"]
         pd.testing.assert_series_equal(volume_result[name], expected_value, check_names=False)
 
+    high = close + 1.0
+    low = close - 1.0
+    open_ = close - 0.25
+    candle = get_factors(
+        ["BODY_RATIO", "HIGH_LOW_RATIO", "CLOSE_OPEN_RATIO", "CLV"],
+        panels={
+            "daily.open": open_,
+            "daily.high": high,
+            "daily.low": low,
+            "daily.close": close,
+        },
+    )
+    expected_candle = {
+        "body_ratio": qi.body_ratio(open_, high, low, close).stack(future_stack=True),
+        "high_low_ratio": qi.high_low_ratio(high, low).stack(future_stack=True),
+        "close_open_ratio": qi.close_open_ratio(close, open_).stack(future_stack=True),
+        "close_location_value": qi.close_location_value(high, low, close).stack(future_stack=True),
+    }
+    for name, expected_value in expected_candle.items():
+        expected_value.index.names = ["date", "symbol"]
+        pd.testing.assert_series_equal(candle[name], expected_value, check_names=False)
+
 
 def test_manifest_and_alias_contract() -> None:
     entries = load_legacy_manifest()

@@ -72,6 +72,10 @@ MIGRATED_NAMES = {
     "vema_10",
     "vema_12",
     "vema_26",
+    "body_ratio",
+    "high_low_ratio",
+    "close_open_ratio",
+    "close_location_value",
 }
 
 

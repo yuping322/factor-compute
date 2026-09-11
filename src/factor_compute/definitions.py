@@ -211,6 +211,26 @@ def kdj_j(high, low, close):
     return qi.kdj(high, low, close, n=9, m1=3, m2=3)[2]
 
 
+@factor(name="body_ratio", inputs={"open_": "daily.open", "high": "daily.high", "low": "daily.low", "close": "daily.close"}, category="candlestick", aliases=("BODY_RATIO",))
+def body_ratio(open_, high, low, close):
+    return qi.body_ratio(open_, high, low, close)
+
+
+@factor(name="high_low_ratio", inputs={"high": "daily.high", "low": "daily.low"}, category="candlestick", aliases=("HIGH_LOW_RATIO",))
+def high_low_ratio(high, low):
+    return qi.high_low_ratio(high, low)
+
+
+@factor(name="close_open_ratio", inputs={"close": "daily.close", "open_": "daily.open"}, category="candlestick", aliases=("CLOSE_OPEN_RATIO",))
+def close_open_ratio(close, open_):
+    return qi.close_open_ratio(close, open_)
+
+
+@factor(name="close_location_value", inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"}, category="candlestick", aliases=("CLV", "close_location_value"))
+def close_location_value(high, low, close):
+    return qi.close_location_value(high, low, close)
+
+
 @factor(name="realized_volatility_20", inputs={"returns": "daily.returns"}, lookback=20, category="volatility")
 def realized_volatility_20(returns):
     return qf.realized_volatility(returns, window=20, ddof=1, periods_per_year=252.0)
