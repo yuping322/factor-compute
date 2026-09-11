@@ -2937,7 +2937,7 @@
       "source_file": "analysis_v2/factors/etf_alpha_layer.py",
       "source_line": 46,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "etf_alpha_score",
@@ -2947,7 +2947,7 @@
       "source_file": "analysis_v2/factors/etf_alpha_layer.py",
       "source_line": 52,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": null,
@@ -5062,7 +5062,7 @@
       "source_file": "analysis_v2/factors/independent_alpha_eval.py",
       "source_line": 36,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "independent_alpha_score",
@@ -5073,7 +5073,7 @@
       "source_file": "analysis_v2/factors/independent_alpha_eval.py",
       "source_line": 116,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": null,
@@ -5092,7 +5092,7 @@
       "source_file": "analysis_v2/factors/industry_relative_valuation.py",
       "source_line": 49,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "industry_pe_percentile",
@@ -5103,7 +5103,7 @@
       "source_file": "analysis_v2/factors/industry_relative_valuation.py",
       "source_line": 108,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "industry_reversal_20d",
@@ -5115,7 +5115,7 @@
       "source_file": "analysis_v2/factors/industry_reversal.py",
       "source_line": 172,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "industry_reversal_60d",
@@ -5127,7 +5127,7 @@
       "source_file": "analysis_v2/factors/industry_reversal.py",
       "source_line": 199,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "realized_volatility",
@@ -5446,7 +5446,7 @@
       "source_file": "analysis_v2/factors/investor_attention.py",
       "source_line": 86,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "stock_attention_index",
@@ -5458,7 +5458,7 @@
       "source_file": "analysis_v2/factors/investor_attention.py",
       "source_line": 98,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "team_coin_cond_mom",
@@ -5571,7 +5571,7 @@
       "source_file": "analysis_v2/factors/llm_factors.py",
       "source_line": 78,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "llm_qa_evasion",
@@ -5581,7 +5581,7 @@
       "source_file": "analysis_v2/factors/llm_factors.py",
       "source_line": 128,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "llm_announcement_impact",
@@ -5591,7 +5591,7 @@
       "source_file": "analysis_v2/factors/llm_factors.py",
       "source_line": 184,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "llm_forecast_impact",
@@ -5601,7 +5601,7 @@
       "source_file": "analysis_v2/factors/llm_factors.py",
       "source_line": 239,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "llm_news_sentiment_v2",
@@ -5611,7 +5611,7 @@
       "source_file": "analysis_v2/factors/llm_factors.py",
       "source_line": 302,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "growth_regime",
@@ -5823,7 +5823,7 @@
       "source_file": "analysis_v2/factors/migrated_jq.py",
       "source_line": 44,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "computed_davol",
@@ -5834,7 +5834,7 @@
       "source_file": "analysis_v2/factors/migrated_jq.py",
       "source_line": 99,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "meta_value",
@@ -5845,7 +5845,7 @@
       "source_file": "analysis_v2/factors/migrated_jq.py",
       "source_line": 158,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "neg_amount_ratio",
@@ -5856,7 +5856,7 @@
       "source_file": "analysis_v2/factors/migrated_jq.py",
       "source_line": 235,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "raw_money_flow_large_net_inflow_lag0",
@@ -5867,7 +5867,7 @@
       "source_file": "analysis_v2/factors/migrated_jq.py",
       "source_line": 295,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "aroon_up_25",
@@ -7486,7 +7486,7 @@
       "source_file": "analysis_v2/factors/portfolio_composite.py",
       "source_line": 105,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha_composite_score",
@@ -7497,7 +7497,7 @@
       "source_file": "analysis_v2/factors/portfolio_composite.py",
       "source_line": 147,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "theme_temp_composite",
@@ -7508,7 +7508,7 @@
       "source_file": "analysis_v2/factors/portfolio_composite.py",
       "source_line": 185,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "smb_composite_score",
@@ -7519,7 +7519,7 @@
       "source_file": "analysis_v2/factors/portfolio_composite.py",
       "source_line": 224,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "growth_composite_score",
@@ -7530,7 +7530,7 @@
       "source_file": "analysis_v2/factors/portfolio_composite.py",
       "source_line": 254,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "dividend_payout_ratio",
@@ -7541,7 +7541,7 @@
       "source_file": "analysis_v2/factors/portfolio_dividend.py",
       "source_line": 67,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "dividend_consistency_3y",
@@ -7552,7 +7552,7 @@
       "source_file": "analysis_v2/factors/portfolio_dividend.py",
       "source_line": 160,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "dividend_growth_3y",
@@ -7563,7 +7563,7 @@
       "source_file": "analysis_v2/factors/portfolio_dividend.py",
       "source_line": 245,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "dividend_coverage",
@@ -7574,7 +7574,7 @@
       "source_file": "analysis_v2/factors/portfolio_dividend.py",
       "source_line": 331,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "industry_relative_momentum_20",
@@ -7585,7 +7585,7 @@
       "source_file": "analysis_v2/factors/portfolio_industry_momentum.py",
       "source_line": 119,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "industry_relative_momentum_60",
@@ -7596,7 +7596,7 @@
       "source_file": "analysis_v2/factors/portfolio_industry_momentum.py",
       "source_line": 210,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "industry_rotation_score",
@@ -7607,7 +7607,7 @@
       "source_file": "analysis_v2/factors/portfolio_industry_momentum.py",
       "source_line": 264,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "pin_20",
@@ -7618,7 +7618,7 @@
       "source_file": "analysis_v2/factors/portfolio_info_asymmetry.py",
       "source_line": 61,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vpin_20",
@@ -7629,7 +7629,7 @@
       "source_file": "analysis_v2/factors/portfolio_info_asymmetry.py",
       "source_line": 144,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "order_flow_imbalance_20",
@@ -7640,7 +7640,7 @@
       "source_file": "analysis_v2/factors/portfolio_info_asymmetry.py",
       "source_line": 248,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "theme_persistence_20",
@@ -7651,7 +7651,7 @@
       "source_file": "analysis_v2/factors/portfolio_theme.py",
       "source_line": 116,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "sector_relative_strength_20",
@@ -7662,7 +7662,7 @@
       "source_file": "analysis_v2/factors/portfolio_theme.py",
       "source_line": 188,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "baker_wurgler_sentiment",
@@ -7673,7 +7673,7 @@
       "source_file": "analysis_v2/factors/portfolio_theme.py",
       "source_line": 290,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "percentile_20",
@@ -11765,7 +11765,7 @@
       "source_file": "analysis_v2/factors/stock_network_centrality.py",
       "source_line": 150,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "network_tcc",
@@ -11775,7 +11775,7 @@
       "source_file": "analysis_v2/factors/stock_network_centrality.py",
       "source_line": 172,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "network_cc",
@@ -11785,7 +11785,7 @@
       "source_file": "analysis_v2/factors/stock_network_centrality.py",
       "source_line": 194,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "defense_profitability",
@@ -11795,7 +11795,7 @@
       "source_file": "analysis_v2/factors/strategy_a.py",
       "source_line": 121,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "defense_accrual_proxy",
@@ -11805,7 +11805,7 @@
       "source_file": "analysis_v2/factors/strategy_a.py",
       "source_line": 151,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "defense_quality_raw",
@@ -11815,7 +11815,7 @@
       "source_file": "analysis_v2/factors/strategy_a.py",
       "source_line": 184,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "defense_price_stability",
@@ -11825,7 +11825,7 @@
       "source_file": "analysis_v2/factors/strategy_a.py",
       "source_line": 218,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "dim_quality",
@@ -11835,7 +11835,7 @@
       "source_file": "analysis_v2/factors/strategy_a.py",
       "source_line": 252,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "liquidity_amihud",
@@ -11845,7 +11845,7 @@
       "source_file": "analysis_v2/factors/strategy_a.py",
       "source_line": 308,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "flow_net_mom_20",
@@ -11855,7 +11855,7 @@
       "source_file": "analysis_v2/factors/strategy_a.py",
       "source_line": 341,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "strategy_a_composite",
@@ -11866,7 +11866,7 @@
       "source_file": "analysis_v2/factors/strategy_a.py",
       "source_line": 379,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "yoy_eps_q",
@@ -11886,7 +11886,7 @@
       "source_file": "analysis_v2/factors/strategy_a_novel.py",
       "source_line": 146,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "val_pb_amt_corr",
@@ -11896,7 +11896,7 @@
       "source_file": "analysis_v2/factors/strategy_a_novel.py",
       "source_line": 190,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "xa_qvix500_mom10_amt_corr",
@@ -11906,7 +11906,7 @@
       "source_file": "analysis_v2/factors/strategy_a_novel.py",
       "source_line": 237,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "val_pb_corr_only",
@@ -11916,7 +11916,7 @@
       "source_file": "analysis_v2/factors/strategy_a_novel.py",
       "source_line": 292,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "corr_c10_only",
@@ -11926,7 +11926,7 @@
       "source_file": "analysis_v2/factors/strategy_a_novel.py",
       "source_line": 335,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "corr_c10_vol60",
@@ -11936,7 +11936,7 @@
       "source_file": "analysis_v2/factors/strategy_a_novel.py",
       "source_line": 377,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "llr_low_corr_amt",
@@ -11946,7 +11946,7 @@
       "source_file": "analysis_v2/factors/strategy_a_novel.py",
       "source_line": 420,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "v34a_simple",
@@ -11956,7 +11956,7 @@
       "source_file": "analysis_v2/factors/strategy_a_novel.py",
       "source_line": 471,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "np_parent_growth",

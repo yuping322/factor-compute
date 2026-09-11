@@ -39,6 +39,17 @@ PROVIDER_BACKED_PREFIXES = (
     "analysis_v2/factors/capital_gain_overhang.py",
     "analysis_v2/factors/cb_factors.py",
     "analysis_v2/factors/macro_beta.py",
+    "analysis_v2/factors/strategy_a.py",
+    "analysis_v2/factors/strategy_a_novel.py",
+    "analysis_v2/factors/llm_factors.py",
+    "analysis_v2/factors/migrated_jq.py",
+    "analysis_v2/factors/portfolio_",
+    "analysis_v2/factors/etf_alpha_layer.py",
+    "analysis_v2/factors/independent_alpha_eval.py",
+    "analysis_v2/factors/investor_attention.py",
+    "analysis_v2/factors/stock_network_centrality.py",
+    "analysis_v2/factors/industry_relative_valuation.py",
+    "analysis_v2/factors/industry_reversal.py",
 )
 
 
