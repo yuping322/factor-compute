@@ -42,7 +42,7 @@ frame = get_factors(
 
 ## 状态
 
-当前仓库包含统一运行时和 31 个 quant-core-backed 技术/动量/波动率/成交量样板。
+当前仓库包含统一运行时和一批 quant-core-backed 技术、动量、波动率、风险、成交量及情绪因子。
 目录同时暴露清单中的未迁移名称为 `pending` spec；调用它会明确抛出
 `PendingFactorError`，不会偷偷回退到旧实现。剩余因子按迁移清单逐批加入，旧名称、别名
 和缓存列名由 manifest/契约测试锁定。

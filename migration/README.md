@@ -18,8 +18,9 @@ Migration status is tracked per record:
 - `duplicate-registration`: the old registry registered the same name more than once;
 - `unresolved`: the old name was constructed dynamically and needs an explicit review.
 
-The first cohort (`ma_*`, `ema_*`, `rsi_*`, momentum/reversal, realized volatility,
-and value ratio) is executable in the new catalog. New code should call only
+The executable cohort now covers `ma_*`, `ema_*`, `rsi_*`, momentum/reversal,
+OHLC/volume, sentiment, historical-volatility and rolling-risk families, plus
+realized volatility and value ratio. New code should call only
 `factor_compute.get_factors(...)`; the provider/loader is the sole data and PIT
 boundary. Parameterized families use `parameterized_spec(...)` so parameters are
 data rather than one Python class per window.
