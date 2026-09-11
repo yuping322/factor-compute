@@ -49,10 +49,10 @@ def migration_status(name: str) -> str:
     """Return ``migrated`` when a legacy name resolves to a new pure factor."""
 
     try:
-        CATALOG.get(name)
+        spec = CATALOG.get(name)
     except KeyError:
         return "pending"
-    return "migrated"
+    return "migrated" if spec.status == "active" else spec.status
 
 
 __all__ = ["LegacyEntry", "legacy_name_map", "load_legacy_manifest", "migration_status"]

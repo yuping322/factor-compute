@@ -5,6 +5,7 @@ from __future__ import annotations
 import quant_core.factors as qf
 import quant_core.indicators as qi
 
+from .expression import expression_spec
 from .spec import FactorSpec, factor
 
 
@@ -163,6 +164,18 @@ def value_ratio(numerator, denominator):
     return qf.value_ratio(numerator, denominator, zero_denominator="nan")
 
 
+_EXPRESSION_FACTORS = (
+    expression_spec(
+        name="close_over_ma_20",
+        expression="close / ma(close, window=20)",
+        inputs={"close": "daily.close"},
+        lookback=20,
+        category="expression",
+        aliases=("CLOSE_MA20",),
+    ),
+)
+
+
 def _specs() -> tuple[FactorSpec, ...]:
     return tuple(
         value.factor_spec
@@ -171,4 +184,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs()
+FACTORS = _specs() + _EXPRESSION_FACTORS

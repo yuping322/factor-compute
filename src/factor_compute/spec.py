@@ -34,8 +34,8 @@ class FactorSpec:
             raise ValueError("factor name must be non-empty")
         if self.lookback < 0:
             raise ValueError("lookback must be non-negative")
-        if self.status not in {"active", "deprecated", "retired"}:
-            raise ValueError("status must be active, deprecated, or retired")
+        if self.status not in {"active", "pending", "deprecated", "retired"}:
+            raise ValueError("status must be active, pending, deprecated, or retired")
         if not callable(self.compute):
             raise TypeError("compute must be callable")
         object.__setattr__(self, "inputs", dict(self.inputs))

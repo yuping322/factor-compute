@@ -27,6 +27,7 @@ data rather than one Python class per window.
 3. Add a pure `FactorSpec` and differential test for each migrated output.
 4. Migrate parameterized families using data-driven specs.
 5. Keep expression, cross-sectional, financial, and PIT semantics in explicit
-   provider inputs; no factor function may perform I/O.
+   provider inputs; use `validate_point_in_time` at the provider boundary and no
+   factor function may perform I/O.
 6. Run `python tools/check_architecture.py` in CI to reject new `FactorBase` or
    `compute_batch` implementations.

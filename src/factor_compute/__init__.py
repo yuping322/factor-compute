@@ -3,9 +3,11 @@
 from .api import get_factors
 from .catalog import CATALOG, FactorCatalog, FactorSpec, factor
 from .compat import LegacyEntry, legacy_name_map, load_legacy_manifest, migration_status
+from .expression import compile_expression, expression_spec
 from .legacy import LegacyFactorAdapter
 from .parametric import parameterized_spec
-from .provider import PanelLoader, PanelProvider, loader_from_provider
+from .pending import PendingFactorError
+from .provider import PanelLoader, PanelProvider, loader_from_provider, validate_point_in_time
 from .runner import FactorRunner
 
 __all__ = [
@@ -17,11 +19,15 @@ __all__ = [
     "LegacyFactorAdapter",
     "PanelLoader",
     "PanelProvider",
+    "PendingFactorError",
     "factor",
+    "compile_expression",
+    "expression_spec",
     "get_factors",
     "legacy_name_map",
     "load_legacy_manifest",
     "migration_status",
     "loader_from_provider",
     "parameterized_spec",
+    "validate_point_in_time",
 ]

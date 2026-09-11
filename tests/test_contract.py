@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
 import quant_core.factors as qf
 import quant_core.indicators as qi
@@ -58,6 +59,11 @@ def test_first_cohort_matches_quant_core() -> None:
     expected.index.names = ["date", "symbol"]
     pd.testing.assert_frame_equal(result, expected)
 
+    expression = get_factors(["CLOSE_MA20"], panels={"daily.close": close})
+    expected_expression = (close / qi.ma(close, window=20)).stack(future_stack=True)
+    expected_expression.index.names = ["date", "symbol"]
+    pd.testing.assert_series_equal(expression["close_over_ma_20"], expected_expression, check_names=False)
+
 
 def test_manifest_and_alias_contract() -> None:
     entries = load_legacy_manifest()
@@ -65,7 +71,11 @@ def test_manifest_and_alias_contract() -> None:
     assert CATALOG.get("MA5").name == "ma_5"
     assert CATALOG.get("ma5").name == "ma_5"
     assert migration_status("MA5") == "migrated"
+    assert migration_status("pe_ratio") == "pending"
     assert migration_status("definitely_not_a_factor") == "pending"
+
+    with pytest.raises(NotImplementedError, match="not migrated"):
+        get_factors(["pe_ratio"], panels={})
 
 
 def test_parameterized_family_is_data_not_a_class() -> None:
