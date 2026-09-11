@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Mapping
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Any
 
@@ -100,6 +101,7 @@ class LegacyBatchAdapter:
     lookback: int = 0
     aliases: tuple[str, ...] = ()
     category: str = "legacy"
+    data_source_binder: Any | None = None
 
     def to_spec(self) -> FactorSpec:
         method = getattr(self.legacy, "compute", None)
@@ -111,10 +113,7 @@ class LegacyBatchAdapter:
             import pandas as pd
 
             data_source = PanelDataSource(panels)
-            had_data_source = hasattr(self.legacy, "data_source")
-            old_data_source = getattr(self.legacy, "data_source", None)
-            self.legacy.data_source = data_source
-            try:
+            def run():
                 frames = [panel for panel in panels.values() if isinstance(panel, pd.DataFrame)]
                 symbols = list(frames[0].columns) if frames else []
                 if callable(method):
@@ -129,6 +128,25 @@ class LegacyBatchAdapter:
                 if isinstance(result, pd.DataFrame):
                     return result
                 raise TypeError(f"legacy factor {self.name!r} returned a non-panel result")
+
+            if self.data_source_binder is not None:
+                context = self.data_source_binder(data_source)
+                if not isinstance(context, AbstractContextManager):
+                    raise TypeError("data_source_binder must return a context manager")
+                with context:
+                    return run()
+
+            had_data_source = hasattr(self.legacy, "data_source")
+            old_data_source = getattr(self.legacy, "data_source", None)
+            try:
+                self.legacy.data_source = data_source
+            except AttributeError as exc:
+                raise TypeError(
+                    f"legacy factor {self.name!r} has a read-only data_source; "
+                    "provide data_source_binder"
+                ) from exc
+            try:
+                return run()
             finally:
                 if had_data_source:
                     self.legacy.data_source = old_data_source
