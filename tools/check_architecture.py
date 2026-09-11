@@ -19,6 +19,8 @@ def main() -> int:
                 violations.append(f"{path}: FactorBase reference")
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "compute_batch":
                 violations.append(f"{path}:{node.lineno}: compute_batch is forbidden")
+            if isinstance(node, ast.Attribute) and node.attr in {"rolling", "ewm"}:
+                violations.append(f"{path}:{node.lineno}: local rolling algorithm; use quant-core")
     if violations:
         print("\n".join(violations), file=sys.stderr)
         return 1
