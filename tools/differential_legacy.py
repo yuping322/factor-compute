@@ -32,6 +32,7 @@ def main() -> None:
         "ma_5": {"daily.close": close},
         "ema_12": {"daily.close": close},
         "rsi_14": {"daily.close": close},
+        "momentum_10": {"daily.close": close},
         "vol_5": {"daily.volume": close * 100.0},
     }
     for name, panels in cases.items():

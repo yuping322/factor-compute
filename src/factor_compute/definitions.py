@@ -85,7 +85,7 @@ def reversal_20(close):
 
 @factor(name="momentum_10", inputs={"close": "daily.close"}, lookback=10, category="momentum", aliases=("MOMENTUM10",))
 def momentum_10(close):
-    return qf.momentum(close, window=10)
+    return qi.momentum(close, window=10)
 
 
 @factor(name="roc_6", inputs={"close": "daily.close"}, lookback=6, category="momentum", aliases=("ROC6",))
