@@ -4065,6 +4065,69 @@ _FINANCIAL_DIRECT_FIELD_FACTORS = tuple(
 )
 
 
+def _ebit(net_profit, income_tax_expense, interest_expense):
+    return net_profit + income_tax_expense.fillna(0) + interest_expense.fillna(0)
+
+
+def _ebitda(net_profit, income_tax_expense, interest_expense, depreciation, amortization):
+    return _ebit(net_profit, income_tax_expense, interest_expense) + depreciation.fillna(0) + amortization.fillna(0)
+
+
+def _gross_income_ratio(revenue, operating_cost):
+    return (revenue - operating_cost).div(revenue.replace(0, np.nan))
+
+
+def _gross_profit_margin_pct(revenue, operating_cost):
+    return _gross_income_ratio(revenue, operating_cost) * 100.0
+
+
+def _net_profit_margin(net_profit, revenue):
+    return net_profit.div(revenue.replace(0, np.nan))
+
+
+def _cashflow_ratio(operating_cash_flow, denominator):
+    return operating_cash_flow.div(denominator.replace(0, np.nan))
+
+
+_FINANCIAL_PROFITABILITY_COMPAT_FACTORS = (
+    parameterized_spec(
+        name="ebit", function=_ebit,
+        inputs={"net_profit": "fundamental.net_profit", "income_tax_expense": "fundamental.income_tax_expense", "interest_expense": "fundamental.interest_expense"},
+        category="financial", aliases=("EBIT", "息税前利润"),
+    ),
+    parameterized_spec(
+        name="ebitda", function=_ebitda,
+        inputs={"net_profit": "fundamental.net_profit", "income_tax_expense": "fundamental.income_tax_expense", "interest_expense": "fundamental.interest_expense", "depreciation": "fundamental.depreciation", "amortization": "fundamental.amortization"},
+        category="financial", aliases=("EBITDA", "息税折旧摊销前利润"),
+    ),
+    parameterized_spec(
+        name="gross_income_ratio", function=_gross_income_ratio,
+        inputs={"revenue": "fundamental.revenue", "operating_cost": "fundamental.operating_cost"},
+        category="financial", aliases=("毛利率",),
+    ),
+    parameterized_spec(
+        name="gross_profit_margin_pct", function=_gross_profit_margin_pct,
+        inputs={"revenue": "fundamental.revenue", "operating_cost": "fundamental.operating_cost"},
+        category="financial", aliases=("毛利率%",),
+    ),
+    parameterized_spec(
+        name="net_profit_margin_q", function=_net_profit_margin,
+        inputs={"net_profit": "fundamental.net_profit", "revenue": "fundamental.revenue"},
+        category="financial", aliases=("净利率(单季)",),
+    ),
+    parameterized_spec(
+        name="ocf_to_op_profit", function=_cashflow_ratio,
+        inputs={"operating_cash_flow": "fundamental.operating_cash_flow", "denominator": "fundamental.operating_profit"},
+        category="financial", aliases=("ocf_to_operating_profit", "经营现金流/营业利润"),
+    ),
+    parameterized_spec(
+        name="ocf_to_revenue", function=_cashflow_ratio,
+        inputs={"operating_cash_flow": "fundamental.operating_cash_flow", "denominator": "fundamental.revenue"},
+        category="financial", aliases=("经营现金流/营收",),
+    ),
+)
+
+
 # Additional one-class-per-window families represented as data. These names are
 # intentionally separate specs, so the business API still returns one column per
 # factor while the implementation remains one quant-core call.
@@ -4612,4 +4675,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _FINANCIAL_DIRECT_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS + _TECHNICAL_COMPAT_FACTORS + _MOMENTUM_COMPAT_FACTORS + _RETURN_DERIVED_COMPAT_FACTORS + _TECHNICAL_SINGLE_OUTPUT_COMPAT_FACTORS + _VOLUME_COMPAT_FACTORS + _MISC_COMPAT_FACTORS + _FINANCIAL_LIQUIDITY_COMPAT_FACTORS + _PRODUCTION_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _FINANCIAL_DIRECT_FIELD_FACTORS + _FINANCIAL_PROFITABILITY_COMPAT_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS + _TECHNICAL_COMPAT_FACTORS + _MOMENTUM_COMPAT_FACTORS + _RETURN_DERIVED_COMPAT_FACTORS + _TECHNICAL_SINGLE_OUTPUT_COMPAT_FACTORS + _VOLUME_COMPAT_FACTORS + _MISC_COMPAT_FACTORS + _FINANCIAL_LIQUIDITY_COMPAT_FACTORS + _PRODUCTION_FACTORS

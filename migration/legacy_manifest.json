@@ -3679,7 +3679,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 391,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "ebitda",
@@ -3691,7 +3691,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 473,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "eps",
@@ -3754,7 +3754,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 967,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "gross_profit_margin_pct",
@@ -3765,7 +3765,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 1041,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "gross_profit_ttm",
@@ -3891,7 +3891,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 1905,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "net_profit_ttm",
@@ -3933,7 +3933,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 2206,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "ocf_to_revenue",
@@ -3944,7 +3944,7 @@
       "source_file": "analysis_v2/factors/financials/profitability.py",
       "source_line": 2298,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "operating_cost_ttm",
