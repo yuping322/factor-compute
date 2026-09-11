@@ -181,6 +181,36 @@ def distance_to_high_60(close):
     return qi.distance_to_high(close, window=60)
 
 
+@factor(name="macd_line", inputs={"close": "daily.close"}, lookback=26, category="trend", aliases=("MACD_LINE",))
+def macd_line(close):
+    return qi.macd(close, fast=12, slow=26, signal=9)[0]
+
+
+@factor(name="macd_signal", inputs={"close": "daily.close"}, lookback=26, category="trend", aliases=("MACD_SIGNAL",))
+def macd_signal(close):
+    return qi.macd(close, fast=12, slow=26, signal=9)[1]
+
+
+@factor(name="macd_hist", inputs={"close": "daily.close"}, lookback=26, category="trend", aliases=("MACD_HIST",))
+def macd_hist(close):
+    return qi.macd(close, fast=12, slow=26, signal=9)[2]
+
+
+@factor(name="kdj_k", inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"}, lookback=9, category="trend", aliases=("KDJ_K",))
+def kdj_k(high, low, close):
+    return qi.kdj(high, low, close, n=9, m1=3, m2=3)[0]
+
+
+@factor(name="kdj_d", inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"}, lookback=9, category="trend", aliases=("KDJ_D",))
+def kdj_d(high, low, close):
+    return qi.kdj(high, low, close, n=9, m1=3, m2=3)[1]
+
+
+@factor(name="kdj_j", inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"}, lookback=9, category="trend", aliases=("KDJ_J",))
+def kdj_j(high, low, close):
+    return qi.kdj(high, low, close, n=9, m1=3, m2=3)[2]
+
+
 @factor(name="realized_volatility_20", inputs={"returns": "daily.returns"}, lookback=20, category="volatility")
 def realized_volatility_20(returns):
     return qf.realized_volatility(returns, window=20, ddof=1, periods_per_year=252.0)
