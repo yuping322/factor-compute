@@ -81,8 +81,13 @@ class FactorCatalog:
         return self._frozen
 
     def get(self, name: str) -> FactorSpec:
+        if not isinstance(name, str):
+            raise TypeError("factor name must be a string")
         try:
-            return self._by_name.get(name) or self._by_name[self._aliases.get(name.lower(), name)]
+            direct = self._by_name.get(name)
+            if direct is not None:
+                return direct
+            return self._by_name[self._aliases.get(name.lower(), name)]
         except KeyError as exc:
             raise KeyError(f"unknown factor: {name}") from exc
 
