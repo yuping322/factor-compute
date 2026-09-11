@@ -2005,6 +2005,61 @@ def _alpha191_097(volume):
     return qi.ts_std(volume, window=20)
 
 
+def _alpha191_069(high, low, close):
+    highest = qi.highest(high, window=6)
+    lowest = qi.lowest(low, window=6)
+    stoch = (highest - close) / (highest - lowest).mask((highest - lowest) == 0) * 100.0
+    return _sma_wilder(stoch, window=15)
+
+
+def _alpha191_078(volume):
+    return qi.ema(volume, span=20)
+
+
+def _alpha191_079(high, low, close):
+    highest = qi.highest(high, window=6)
+    lowest = qi.lowest(low, window=6)
+    stoch = (highest - close) / (highest - lowest).mask((highest - lowest) == 0) * 100.0
+    return _sma_wilder(stoch, window=20)
+
+
+def _alpha191_081(close, volume):
+    previous = qi.ref(close, periods=1)
+    up = close > previous
+    down = close < previous
+    return qi.ts_sum(volume.where(up, (-volume).where(down, 0.0)), window=20)
+
+
+def _alpha191_086(close):
+    diff = qi.ema(close, span=12) - qi.ema(close, span=26)
+    return 2.0 * (diff - qi.ema(diff, span=9))
+
+
+def _alpha191_091(close, volume):
+    previous = qi.ref(close, periods=1)
+    net = volume.where(close > previous, (-volume).where(close < previous, 0.0))
+    return qi.ts_sum(net, window=30)
+
+
+def _alpha191_093(high, low, close):
+    lowest = qi.lowest(low, window=9)
+    highest = qi.highest(high, window=9)
+    stoch = (close - lowest) / (highest - lowest).mask((highest - lowest) == 0) * 100.0
+    return _sma_wilder(_sma_wilder(stoch, window=3), window=3)
+
+
+def _alpha191_099(volume):
+    delta = qi.ts_diff(volume, periods=1)
+    return _sma_wilder(delta.clip(lower=0.0), window=6) / _sma_wilder(delta.abs(), window=6) * 100.0
+
+
+def _alpha191_100(low):
+    days_since_low = qi.ts_argmin(low, window=20)
+    result = (20.0 - days_since_low) / 20.0 * 100.0
+    result.iloc[:19] = np.nan
+    return result
+
+
 def _alpha101_002(open_, close, volume):
     log_volume = np.log(volume.mask(volume <= 0))
     x = _expanding_rank(qi.ts_diff(log_volume, periods=2))
@@ -2201,6 +2256,51 @@ _QLIB_ALPHA_FACTORS = (
         name="alpha191_097", function=_alpha191_097,
         inputs={"volume": "daily.volume"}, lookback=20, category="alpha191",
         aliases=("alpha191_097", "Alpha191_097"),
+    ),
+    parameterized_spec(
+        name="alpha191_069", function=_alpha191_069,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        lookback=20, category="alpha191", aliases=("alpha191_069", "Alpha191_069"),
+    ),
+    parameterized_spec(
+        name="alpha191_078", function=_alpha191_078,
+        inputs={"volume": "daily.volume"}, lookback=21, category="alpha191",
+        aliases=("alpha191_078", "Alpha191_078"),
+    ),
+    parameterized_spec(
+        name="alpha191_079", function=_alpha191_079,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        lookback=25, category="alpha191", aliases=("alpha191_079", "Alpha191_079"),
+    ),
+    parameterized_spec(
+        name="alpha191_081", function=_alpha191_081,
+        inputs={"close": "daily.close", "volume": "daily.volume"}, lookback=20,
+        category="alpha191", aliases=("alpha191_081", "Alpha191_081"),
+    ),
+    parameterized_spec(
+        name="alpha191_086", function=_alpha191_086,
+        inputs={"close": "daily.close"}, lookback=35, category="alpha191",
+        aliases=("alpha191_086", "Alpha191_086"),
+    ),
+    parameterized_spec(
+        name="alpha191_091", function=_alpha191_091,
+        inputs={"close": "daily.close", "volume": "daily.volume"}, lookback=30,
+        category="alpha191", aliases=("alpha191_091", "Alpha191_091"),
+    ),
+    parameterized_spec(
+        name="alpha191_093", function=_alpha191_093,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        lookback=15, category="alpha191", aliases=("alpha191_093", "Alpha191_093"),
+    ),
+    parameterized_spec(
+        name="alpha191_099", function=_alpha191_099,
+        inputs={"volume": "daily.volume"}, lookback=6, category="alpha191",
+        aliases=("alpha191_099", "Alpha191_099"),
+    ),
+    parameterized_spec(
+        name="alpha191_100", function=_alpha191_100,
+        inputs={"low": "daily.low"}, lookback=20, category="alpha191",
+        aliases=("alpha191_100", "Alpha191_100"),
     ),
     parameterized_spec(
         name="alpha191_002",
