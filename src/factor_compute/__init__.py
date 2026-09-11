@@ -14,6 +14,7 @@ from .provider import (
     loader_from_provider,
     validate_point_in_time,
 )
+from .report import migration_report
 from .runner import FactorRunner
 
 __all__ = [
@@ -35,6 +36,7 @@ __all__ = [
     "list_factors",
     "load_legacy_manifest",
     "loader_from_provider",
+    "migration_report",
     "migration_status",
     "parameterized_spec",
     "validate_point_in_time",

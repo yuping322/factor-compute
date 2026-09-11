@@ -12,6 +12,7 @@ from factor_compute import (
     get_factors,
     list_factors,
     load_legacy_manifest,
+    migration_report,
     migration_status,
     parameterized_spec,
 )
@@ -98,6 +99,9 @@ def test_manifest_and_alias_contract() -> None:
     assert migration_status("definitely_not_a_factor") == "pending"
     assert "ma_5" in list_factors()
     assert "pe_ratio" not in list_factors()
+    report = migration_report()
+    assert report["legacy_registration_records"] > 1300
+    assert report["active_specs"] >= 45
 
     with pytest.raises(NotImplementedError, match="not migrated"):
         get_factors(["pe_ratio"], panels={})
