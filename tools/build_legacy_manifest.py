@@ -204,6 +204,17 @@ MIGRATED_NAMES = {
     "vol_expand_ratio",
     "rank_1m",
     "reverse_1m",
+    "defense_vol_abnormality",
+    "defense_vol_deviation",
+    "defense_amount_abnormality",
+    "defense_amount_trend",
+    "defense_turnover_change",
+    "defense_turnover",
+    "defense_turnover_ma5",
+    "defense_turnover_ma20",
+    "defense_turnover_price_corr",
+    "defense_amihud",
+    "defense_amihud_ma20",
 }
 
 
