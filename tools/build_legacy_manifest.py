@@ -180,6 +180,12 @@ MIGRATED_NAMES = {
     "ar",
     "br",
     "a_arbr",
+    "vr",
+    "wvad",
+    "mawvad",
+    "vdiff",
+    "vdea",
+    "vmacd",
 }
 
 

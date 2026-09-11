@@ -11522,7 +11522,7 @@
       "source_file": "analysis_v2/factors/sentiment.py",
       "source_line": 460,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "wvad",
@@ -11532,7 +11532,7 @@
       "source_file": "analysis_v2/factors/sentiment.py",
       "source_line": 519,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "mawvad",
@@ -11542,7 +11542,7 @@
       "source_file": "analysis_v2/factors/sentiment.py",
       "source_line": 571,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vdiff",
@@ -11552,7 +11552,7 @@
       "source_file": "analysis_v2/factors/sentiment.py",
       "source_line": 627,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vdea",
@@ -11562,7 +11562,7 @@
       "source_file": "analysis_v2/factors/sentiment.py",
       "source_line": 682,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vmacd",
@@ -11572,7 +11572,7 @@
       "source_file": "analysis_v2/factors/sentiment.py",
       "source_line": 738,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "shareholder_avg_holding_ratio",

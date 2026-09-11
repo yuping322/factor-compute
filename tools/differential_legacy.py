@@ -78,6 +78,24 @@ def main() -> None:
             "daily.open": open_,
             "daily.close": close,
         },
+        "vr": {"daily.close": close, "daily.volume": close * 100.0},
+        "wvad": {
+            "daily.high": high,
+            "daily.low": low,
+            "daily.open": open_,
+            "daily.close": close,
+            "daily.volume": close * 100.0,
+        },
+        "mawvad": {
+            "daily.high": high,
+            "daily.low": low,
+            "daily.open": open_,
+            "daily.close": close,
+            "daily.volume": close * 100.0,
+        },
+        "vdiff": {"daily.volume": close * 100.0},
+        "vdea": {"daily.volume": close * 100.0},
+        "vmacd": {"daily.volume": close * 100.0},
     }
     for name in ("volatility_20", "volatility_60", "volatility_120", "volatility_250"):
         cases[name] = {"daily.close": close}

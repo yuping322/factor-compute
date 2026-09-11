@@ -688,6 +688,101 @@ _ARBR_FACTORS = (
 )
 
 
+def _vr(close, volume):
+    previous = qi.ref(close, periods=1)
+    up = (close > previous).astype(float) * volume
+    down = (close < previous).astype(float) * volume
+    flat = (close == previous).astype(float) * volume
+    numerator = qi.ts_sum(up, window=26) + 0.5 * qi.ts_sum(flat, window=26)
+    denominator = qi.ts_sum(down, window=26) + 0.5 * qi.ts_sum(flat, window=26)
+    return qf.value_ratio(numerator, denominator, zero_denominator="nan") * 100.0
+
+
+def _wvad(high, low, open_, close, volume):
+    hl = (high - low).replace(0, np.nan)
+    return qi.ts_sum((close - open_) / hl * volume, window=6)
+
+
+def _mawvad(high, low, open_, close, volume):
+    return qi.ma(_wvad(high, low, open_, close, volume), window=6)
+
+
+def _vdiff(volume):
+    return qi.ema(volume, span=12) - qi.ema(volume, span=26)
+
+
+def _vdea(volume):
+    return qi.ema(_vdiff(volume), span=9)
+
+
+def _vmacd(volume):
+    return _vdiff(volume) - _vdea(volume)
+
+
+_VOLUME_SENTIMENT_FACTORS = (
+    parameterized_spec(
+        name="vr",
+        function=_vr,
+        inputs={"close": "daily.close", "volume": "daily.volume"},
+        lookback=26,
+        category="sentiment",
+        aliases=("VR", "volume_ratio"),
+    ),
+    parameterized_spec(
+        name="wvad",
+        function=_wvad,
+        inputs={
+            "high": "daily.high",
+            "low": "daily.low",
+            "open_": "daily.open",
+            "close": "daily.close",
+            "volume": "daily.volume",
+        },
+        lookback=6,
+        category="volume",
+        aliases=("WVAD",),
+    ),
+    parameterized_spec(
+        name="mawvad",
+        function=_mawvad,
+        inputs={
+            "high": "daily.high",
+            "low": "daily.low",
+            "open_": "daily.open",
+            "close": "daily.close",
+            "volume": "daily.volume",
+        },
+        lookback=11,
+        category="volume",
+        aliases=("MAWVAD",),
+    ),
+    parameterized_spec(
+        name="vdiff",
+        function=_vdiff,
+        inputs={"volume": "daily.volume"},
+        lookback=26,
+        category="volume",
+        aliases=("VDIFF",),
+    ),
+    parameterized_spec(
+        name="vdea",
+        function=_vdea,
+        inputs={"volume": "daily.volume"},
+        lookback=26,
+        category="volume",
+        aliases=("VDEA",),
+    ),
+    parameterized_spec(
+        name="vmacd",
+        function=_vmacd,
+        inputs={"volume": "daily.volume"},
+        lookback=26,
+        category="volume",
+        aliases=("VMACD",),
+    ),
+)
+
+
 _RISK_FACTORS = (
     *family_specs(
         prefix="sharpe_ratio",
@@ -934,4 +1029,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _TECHNICAL_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _RISK_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _TECHNICAL_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _RISK_FACTORS
