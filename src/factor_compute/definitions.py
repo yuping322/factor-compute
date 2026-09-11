@@ -527,6 +527,25 @@ _HISTORICAL_VOLATILITY_FACTORS = family_specs(
 )
 
 
+def _vol_expand_ratio(close):
+    returns = _simple_returns(close)
+    short = qi.ts_std(returns, window=5, ddof=0)
+    long = qi.ts_std(returns, window=60, ddof=0)
+    return (short / (long + 1e-12) / 2.0).clip(upper=1.0)
+
+
+_VOLATILITY_EXTRA_FACTORS = (
+    parameterized_spec(
+        name="vol_expand_ratio",
+        function=_vol_expand_ratio,
+        inputs={"close": "daily.close"},
+        lookback=60,
+        category="volatility",
+        aliases=("VOL_EXPAND",),
+    ),
+)
+
+
 def _force_index(close, volume):
     return qi.ts_diff(close) * volume
 
@@ -1184,4 +1203,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _TECHNICAL_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _RISK_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _RISK_FACTORS

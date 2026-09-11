@@ -201,6 +201,7 @@ MIGRATED_NAMES = {
     "volume_1m",
     "trix_5",
     "trix_10",
+    "vol_expand_ratio",
 }
 
 
