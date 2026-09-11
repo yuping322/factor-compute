@@ -1151,7 +1151,60 @@ _DEFENSE_SENTIMENT_FACTORS = (
 )
 
 
+def _strict_corr(x, y, *, window: int):
+    """Legacy qlib alpha correlation uses a full rolling window."""
+
+    result = qi.ts_corr(x, y, window=window).copy()
+    result.iloc[: max(0, window - 1)] = np.nan
+    return result
+
+
+def _alpha101_009(close):
+    delta = qi.ts_diff(close, periods=1)
+    minimum = qi.lowest(delta, window=5)
+    maximum = qi.highest(delta, window=5)
+    return delta.where((minimum > 0) | (maximum < 0), -delta)
+
+
+def _alpha101_034(close):
+    returns = _simple_returns(close)
+    mean = qi.ts_sum(returns, window=20) / 20.0
+    std = qi.ts_std(returns, window=20)
+    return mean / std.mask(std == 0)
+
+
+def _alpha101_052(high, low):
+    midpoint = (high + low) / 2.0
+    delta = midpoint - qi.ref(midpoint, periods=1)
+    denominator = (high + low).mask((high + low) == 0)
+    term = delta * 20.0 / denominator
+    return qi.ts_sum(term, window=20)
+
+
+def _alpha101_053(open_, close):
+    gap = (1.0 - open_ / close.mask(close == 0)) ** 2
+    return -qi.ts_diff(gap, periods=3)
+
+
 _QLIB_ALPHA_FACTORS = (
+    parameterized_spec(
+        name="alpha101_006",
+        function=lambda open_, volume: -_strict_corr(open_, volume, window=10),
+        inputs={"open_": "daily.open", "volume": "daily.volume"},
+        lookback=10,
+        category="alpha101",
+        aliases=("alpha006", "Alpha006"),
+        description="Alpha101 #006: -Correlation(open, volume, 10).",
+    ),
+    parameterized_spec(
+        name="alpha101_009",
+        function=lambda close: _alpha101_009(close),
+        inputs={"close": "daily.close"},
+        lookback=5,
+        category="alpha101",
+        aliases=("alpha009", "Alpha009"),
+        description="Alpha101 #009: conditional sign of one-day close delta.",
+    ),
     parameterized_spec(
         name="alpha101_016",
         function=lambda high, close: qi.ma(high, window=12) - close,
@@ -1160,6 +1213,42 @@ _QLIB_ALPHA_FACTORS = (
         category="alpha101",
         aliases=("alpha016", "Alpha016"),
         description="Alpha101 #016: Mean(high, 12) - close.",
+    ),
+    parameterized_spec(
+        name="alpha101_034",
+        function=lambda close: _alpha101_034(close),
+        inputs={"close": "daily.close"},
+        lookback=20,
+        category="alpha101",
+        aliases=("alpha034", "Alpha034"),
+        description="Alpha101 #034: rolling mean returns divided by rolling return volatility.",
+    ),
+    parameterized_spec(
+        name="alpha101_040",
+        function=lambda open_, close: _strict_corr(open_, close, window=5),
+        inputs={"open_": "daily.open", "close": "daily.close"},
+        lookback=5,
+        category="alpha101",
+        aliases=("alpha040", "Alpha040"),
+        description="Alpha101 #040: rolling open-close correlation.",
+    ),
+    parameterized_spec(
+        name="alpha101_052",
+        function=lambda high, low: _alpha101_052(high, low),
+        inputs={"high": "daily.high", "low": "daily.low"},
+        lookback=20,
+        category="alpha101",
+        aliases=("alpha052", "Alpha052"),
+        description="Alpha101 #052: twenty-day sum of normalized high-low midpoint changes.",
+    ),
+    parameterized_spec(
+        name="alpha101_053",
+        function=lambda open_, close: _alpha101_053(open_, close),
+        inputs={"open_": "daily.open", "close": "daily.close"},
+        lookback=3,
+        category="alpha101",
+        aliases=("alpha053", "Alpha053"),
+        description="Alpha101 #053: negative three-day change in squared open-close gap.",
     ),
 )
 

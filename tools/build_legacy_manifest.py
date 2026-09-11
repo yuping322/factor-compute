@@ -216,6 +216,12 @@ MIGRATED_NAMES = {
     "defense_amihud",
     "defense_amihud_ma20",
     "alpha101_016",
+    "alpha101_006",
+    "alpha101_009",
+    "alpha101_034",
+    "alpha101_040",
+    "alpha101_052",
+    "alpha101_053",
 }
 
 

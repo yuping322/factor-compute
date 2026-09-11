@@ -113,6 +113,12 @@ def main() -> None:
         "trix_10": {"daily.close": close},
         "vol_expand_ratio": {"daily.close": close},
         "reverse_1m": {"daily.close": close},
+        "alpha101_006": {"daily.open": open_, "daily.volume": close * 100.0},
+        "alpha101_009": {"daily.close": close},
+        "alpha101_034": {"daily.close": close},
+        "alpha101_040": {"daily.open": open_, "daily.close": close},
+        "alpha101_052": {"daily.high": high, "daily.low": low},
+        "alpha101_053": {"daily.open": open_, "daily.close": close},
     }
     defense_turnover = close / 100.0
     defense_amount = close * 1000.0
