@@ -1371,6 +1371,15 @@ def _alpha101_063(close):
     )
 
 
+def _alpha101_rank_pair(close, open_, volume, *, window: int, volume_first: bool, negative: bool):
+    price_ratio = close / open_.mask(open_ == 0)
+    volume_ratio = volume / qi.ma(volume, window=20).mask(qi.ma(volume, window=20) == 0)
+    price_rank = qi.ts_rank(price_ratio, window=window)
+    volume_rank = qi.ts_rank(volume_ratio, window=window)
+    result = volume_rank * price_rank if volume_first else price_rank * volume_rank
+    return -result if negative else result
+
+
 def _alpha101_041(open_, close):
     product = qi.ts_sum(open_, window=5) * qi.ts_sum(close, window=5)
     delta = product - qi.ref(product, periods=10)
@@ -1529,6 +1538,34 @@ _QLIB_ALPHA_FACTORS = (
         lookback=10,
         category="alpha101",
         aliases=("alpha063", "Alpha063"),
+    ),
+    *tuple(
+        parameterized_spec(
+            name=f"alpha101_{number:03d}",
+            function=_alpha101_rank_pair,
+            inputs={"close": "daily.close", "open_": "daily.open", "volume": "daily.volume"},
+            params={"window": window, "volume_first": volume_first, "negative": negative},
+            lookback=max(20, window),
+            category="alpha101",
+            aliases=(f"alpha{number:03d}", f"Alpha{number:03d}"),
+        )
+        for number, window, volume_first, negative in (
+            (68, 20, False, True),
+            (69, 20, True, False),
+            (70, 5, True, False),
+            (71, 20, False, True),
+            (72, 10, False, True),
+            (73, 5, False, False),
+            (74, 15, False, True),
+            (75, 20, True, True),
+            (76, 15, True, True),
+            (77, 10, True, True),
+            (78, 8, False, False),
+            (79, 16, False, False),
+            (80, 25, False, False),
+            (81, 30, True, False),
+            (82, 30, False, False),
+        )
     ),
 )
 

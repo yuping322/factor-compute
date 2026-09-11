@@ -198,6 +198,12 @@ def main() -> None:
         "kurtosis_120",
     ):
         cases[name] = {"daily.close": close}
+    for number in range(68, 83):
+        cases[f"alpha101_{number:03d}"] = {
+            "daily.open": open_,
+            "daily.close": close,
+            "daily.volume": close * 100.0,
+        }
     for name, panels in cases.items():
         if name == "amt_1m_3m":
             panels = {key: value.tail(120) for key, value in panels.items()}

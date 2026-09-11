@@ -8791,7 +8791,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 2784,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha101_069",
@@ -8802,7 +8802,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 2826,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha101_070",
@@ -8813,7 +8813,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 2867,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha101_071",
@@ -8824,7 +8824,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 2910,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha101_072",
@@ -8835,7 +8835,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 2952,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha101_073",
@@ -8846,7 +8846,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 2994,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha101_074",
@@ -8857,7 +8857,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 3037,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha101_075",
@@ -8868,7 +8868,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 3079,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha101_076",
@@ -8879,7 +8879,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 3121,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha101_077",
@@ -8890,7 +8890,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 3163,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha101_078",
@@ -8901,7 +8901,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 3205,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha101_079",
@@ -8912,7 +8912,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 3248,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha101_080",
@@ -8923,7 +8923,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 3289,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha101_081",
@@ -8934,7 +8934,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 3330,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha101_082",
@@ -8945,7 +8945,7 @@
       "source_file": "analysis_v2/factors/qlib_alpha.py",
       "source_line": 3371,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "alpha101_083",

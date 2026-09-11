@@ -242,6 +242,21 @@ MIGRATED_NAMES = {
     "alpha101_061",
     "alpha101_064",
     "alpha101_063",
+    "alpha101_068",
+    "alpha101_069",
+    "alpha101_070",
+    "alpha101_071",
+    "alpha101_072",
+    "alpha101_073",
+    "alpha101_074",
+    "alpha101_075",
+    "alpha101_076",
+    "alpha101_077",
+    "alpha101_078",
+    "alpha101_079",
+    "alpha101_080",
+    "alpha101_081",
+    "alpha101_082",
 }
 
 
