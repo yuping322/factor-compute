@@ -979,6 +979,178 @@ _MOMENTUM_EXTRA_FACTORS = (
 )
 
 
+def _rolling_mean_min(series, *, window: int, min_periods: int):
+    valid = qi.ts_count(series.notna(), window=window, min_periods=min_periods)
+    return qi.ts_sum(series, window=window, min_periods=min_periods) / valid
+
+
+def _defense_vol_abnormality(volume):
+    mean = _rolling_mean_min(volume, window=20, min_periods=10)
+    std = qi.ts_std(volume, window=20, min_periods=10)
+    return (volume - mean) / std.mask(std == 0)
+
+
+def _defense_vol_deviation(volume):
+    mean = _rolling_mean_min(volume, window=20, min_periods=10)
+    return (volume - mean) / mean.mask(mean == 0)
+
+
+def _defense_amount_abnormality(amount):
+    mean = _rolling_mean_min(amount, window=20, min_periods=10)
+    return amount / mean.mask(mean == 0)
+
+
+def _defense_amount_trend(amount):
+    short = _rolling_mean_min(amount, window=20, min_periods=10)
+    long = _rolling_mean_min(amount, window=60, min_periods=20)
+    return short / long.mask(long == 0)
+
+
+def _defense_turnover_change(turnover):
+    mean = _rolling_mean_min(turnover, window=20, min_periods=10)
+    std = qi.ts_std(turnover, window=20, min_periods=10)
+    return (turnover - mean) / std.mask(std == 0)
+
+
+def _defense_turnover(turnover):
+    return turnover
+
+
+def _defense_turnover_ma(turnover, *, window: int, min_periods: int):
+    return _rolling_mean_min(turnover, window=window, min_periods=min_periods)
+
+
+def _defense_turnover_price_corr(close, turnover):
+    ret = close / qi.ref(close, periods=5) - 1.0
+    lagged = qi.ref(turnover, periods=5)
+    result = qi.ts_corr(ret, lagged, window=20)
+    result.iloc[:12] = 0.0
+    return result.fillna(0.0)
+
+
+def _defense_amihud(close, amount):
+    returns = (close / qi.ref(close, periods=1) - 1.0).abs()
+    return returns / amount.mask(amount == 0)
+
+
+def _defense_amihud_ma(close, amount):
+    return _rolling_mean_min(_defense_amihud(close, amount), window=20, min_periods=5)
+
+
+def _defense_streak(close, *, window: int, up: bool):
+    returns = close / qi.ref(close, periods=1) - 1.0
+    condition = returns > 0 if up else returns < 0
+    result = qi.ts_sum(returns, window=window, min_periods=window)
+    all_condition = qi.ts_all(condition, window=window, min_periods=window).eq(1)
+    result = result.where(all_condition | result.isna(), other=0.0)
+    result.iloc[: window - 1] = np.nan
+    return result
+
+
+_DEFENSE_SENTIMENT_FACTORS = (
+    parameterized_spec(
+        name="defense_vol_abnormality",
+        function=_defense_vol_abnormality,
+        inputs={"volume": "daily.volume"},
+        lookback=20,
+        category="defense_sentiment",
+        aliases=("VOL_ABNORMALITY", "sent_vol_abnormality"),
+    ),
+    parameterized_spec(
+        name="defense_vol_deviation",
+        function=_defense_vol_deviation,
+        inputs={"volume": "daily.volume"},
+        lookback=20,
+        category="defense_sentiment",
+        aliases=("VOL_DEVIATION", "sent_vol_deviation"),
+    ),
+    parameterized_spec(
+        name="defense_amount_abnormality",
+        function=_defense_amount_abnormality,
+        inputs={"amount": "daily.amount"},
+        lookback=20,
+        category="defense_sentiment",
+        aliases=("AMOUNT_ABNORMALITY", "sent_amount_abnormality"),
+    ),
+    parameterized_spec(
+        name="defense_amount_trend",
+        function=_defense_amount_trend,
+        inputs={"amount": "daily.amount"},
+        lookback=60,
+        category="defense_sentiment",
+        aliases=("AMOUNT_TREND", "sent_amount_trend"),
+    ),
+    parameterized_spec(
+        name="defense_turnover_change",
+        function=_defense_turnover_change,
+        inputs={"turnover": "daily.turnover_rate"},
+        lookback=20,
+        category="defense_sentiment",
+        aliases=("TURNOVER_CHANGE", "sent_turnover_change"),
+    ),
+    parameterized_spec(
+        name="defense_turnover",
+        function=_defense_turnover,
+        inputs={"turnover": "daily.turnover_rate"},
+        category="defense_liquidity",
+    ),
+    parameterized_spec(
+        name="defense_turnover_ma5",
+        function=_defense_turnover_ma,
+        inputs={"turnover": "daily.turnover_rate"},
+        params={"window": 5, "min_periods": 2},
+        lookback=5,
+        category="defense_liquidity",
+        aliases=("TURNOVER_MA5",),
+    ),
+    parameterized_spec(
+        name="defense_turnover_ma20",
+        function=_defense_turnover_ma,
+        inputs={"turnover": "daily.turnover_rate"},
+        params={"window": 20, "min_periods": 5},
+        lookback=20,
+        category="defense_liquidity",
+        aliases=("TURNOVER_MA20",),
+    ),
+    parameterized_spec(
+        name="defense_turnover_price_corr",
+        function=_defense_turnover_price_corr,
+        inputs={"close": "daily.close", "turnover": "daily.turnover_rate"},
+        lookback=25,
+        category="defense_liquidity",
+        aliases=("TURNOVER_PRICE_CORR",),
+    ),
+    parameterized_spec(
+        name="defense_amihud",
+        function=_defense_amihud,
+        inputs={"close": "daily.close", "amount": "daily.amount"},
+        category="defense_liquidity",
+        aliases=("AMIHUD",),
+    ),
+    parameterized_spec(
+        name="defense_amihud_ma20",
+        function=_defense_amihud_ma,
+        inputs={"close": "daily.close", "amount": "daily.amount"},
+        lookback=20,
+        category="defense_liquidity",
+        aliases=("AMIHUD_MA20",),
+    ),
+    *tuple(
+        parameterized_spec(
+            name=f"defense_streak_{direction}_{window}",
+            function=_defense_streak,
+            inputs={"close": "daily.close"},
+            params={"window": window, "up": direction == "up"},
+            lookback=window,
+            category="defense_sentiment",
+            aliases=(f"STREAK_{direction.upper()}_{window}", f"sent_streak_{direction}_{window}"),
+        )
+        for direction in ("up", "down")
+        for window in (3, 5, 10)
+    ),
+)
+
+
 _RISK_FACTORS = (
     *family_specs(
         prefix="sharpe_ratio",
@@ -1225,4 +1397,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _RISK_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _RISK_FACTORS

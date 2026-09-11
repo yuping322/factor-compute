@@ -114,6 +114,35 @@ def main() -> None:
         "vol_expand_ratio": {"daily.close": close},
         "reverse_1m": {"daily.close": close},
     }
+    defense_turnover = close / 100.0
+    defense_amount = close * 1000.0
+    cases.update(
+        {
+            "defense_vol_abnormality": {"daily.volume": close * 100.0},
+            "defense_vol_deviation": {"daily.volume": close * 100.0},
+            "defense_amount_abnormality": {"daily.amount": defense_amount},
+            "defense_amount_trend": {"daily.amount": defense_amount},
+            "defense_turnover_change": {"daily.turnover_rate": defense_turnover},
+            "defense_turnover": {"daily.turnover_rate": defense_turnover},
+            "defense_turnover_ma5": {"daily.turnover_rate": defense_turnover},
+            "defense_turnover_ma20": {"daily.turnover_rate": defense_turnover},
+            "defense_turnover_price_corr": {
+                "daily.close": close,
+                "daily.turnover_rate": defense_turnover,
+            },
+            "defense_amihud": {
+                "daily.close": close,
+                "daily.amount": defense_amount,
+            },
+            "defense_amihud_ma20": {
+                "daily.close": close,
+                "daily.amount": defense_amount,
+            },
+        }
+    )
+    for direction in ("up", "down"):
+        for window in (3, 5, 10):
+            cases[f"defense_streak_{direction}_{window}"] = {"daily.close": close}
     for name in ("volatility_20", "volatility_60", "volatility_120", "volatility_250"):
         cases[name] = {"daily.close": close}
     for name in (
@@ -135,6 +164,8 @@ def main() -> None:
         input_panels = {
             key.rsplit(".", 1)[-1]: value for key, value in panels.items()
         }
+        if "daily.turnover_rate" in panels:
+            input_panels["turn"] = panels["daily.turnover_rate"]
         legacy = FactorRegistry.get(name)
         DataSourceContext.set_data_source(PanelDataSource(input_panels))
         legacy_values = {}
