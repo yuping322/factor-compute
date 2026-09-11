@@ -65,6 +65,11 @@ def main() -> None:
         "davol_5": {"daily.volume": close * 100.0},
         "davol_10": {"daily.volume": close * 100.0},
         "davol_20": {"daily.volume": close * 100.0},
+        "average_turnover_20d": {"daily.turnover_rate": close / 100.0},
+        "average_turnover_60d": {"daily.turnover_rate": close / 100.0},
+        "average_turnover_120d": {"daily.turnover_rate": close / 100.0},
+        "turnover_volatility": {"daily.turnover_rate": close / 100.0},
+        "psy": {"daily.close": close},
     }
     for name in ("volatility_20", "volatility_60", "volatility_120", "volatility_250"):
         cases[name] = {"daily.close": close}

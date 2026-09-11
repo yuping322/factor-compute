@@ -600,6 +600,44 @@ _DAVOL_FACTORS = tuple(
 )
 
 
+def _psy(close):
+    up_days = (close > qi.ref(close, periods=1)).astype(float)
+    return qi.ts_sum(up_days, window=12) / 12.0 * 100.0
+
+
+_SENTIMENT_FACTORS = (
+    *tuple(
+        parameterized_spec(
+            name=f"average_turnover_{window}d",
+            function=qi.ma,
+            inputs={"series": "daily.turnover_rate"},
+            params={"window": window},
+            lookback=window,
+            category="sentiment",
+            aliases=(f"AVERAGE_TURNOVER_{window}D", f"avg_turnover_{window}d"),
+        )
+        for window in (20, 60, 120)
+    ),
+    parameterized_spec(
+        name="turnover_volatility",
+        function=qi.ts_std,
+        inputs={"series": "daily.turnover_rate"},
+        params={"window": 20},
+        lookback=20,
+        category="sentiment",
+        aliases=("TURNOVER_VOLATILITY",),
+    ),
+    parameterized_spec(
+        name="psy",
+        function=_psy,
+        inputs={"close": "daily.close"},
+        lookback=12,
+        category="sentiment",
+        aliases=("PSY", "psy_indicator"),
+    ),
+)
+
+
 _RISK_FACTORS = (
     *family_specs(
         prefix="sharpe_ratio",
@@ -846,4 +884,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _TECHNICAL_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _RISK_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _TECHNICAL_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _RISK_FACTORS

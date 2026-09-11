@@ -172,6 +172,11 @@ MIGRATED_NAMES = {
     "davol_5",
     "davol_10",
     "davol_20",
+    "average_turnover_20d",
+    "average_turnover_60d",
+    "average_turnover_120d",
+    "turnover_volatility",
+    "psy",
 }
 
 

@@ -11457,7 +11457,7 @@
       "source_file": "analysis_v2/factors/sentiment.py",
       "source_line": 140,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "average_turnover_20d",
@@ -11468,7 +11468,7 @@
       "source_file": "analysis_v2/factors/sentiment.py",
       "source_line": 194,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "average_turnover_60d",
@@ -11479,7 +11479,7 @@
       "source_file": "analysis_v2/factors/sentiment.py",
       "source_line": 248,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "br",
@@ -11500,7 +11500,7 @@
       "source_file": "analysis_v2/factors/sentiment.py",
       "source_line": 359,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "psy",
@@ -11511,7 +11511,7 @@
       "source_file": "analysis_v2/factors/sentiment.py",
       "source_line": 411,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "vr",
