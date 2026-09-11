@@ -231,6 +231,32 @@ def close_location_value(high, low, close):
     return qi.close_location_value(high, low, close)
 
 
+def _identity_panel(value):
+    return value
+
+
+_VALUATION_FIELDS = (
+    ("market_cap", ("market_cap", "MCAP", "总市值")),
+    ("circulating_market_cap", ("circulating_market_cap", "CMCAP", "流通市值")),
+    ("pe_ratio", ("pe_ratio", "PE", "市盈率")),
+    ("pb_ratio", ("pb_ratio", "PB", "市净率")),
+    ("ps_ratio", ("ps_ratio", "PS", "市销率")),
+    ("pcf_ratio", ("pcf_ratio", "PCF", "市现率")),
+)
+
+
+_VALUATION_FACTORS = tuple(
+    parameterized_spec(
+        name=name,
+        function=_identity_panel,
+        inputs={"value": f"valuation.{name}"},
+        category="valuation",
+        aliases=aliases,
+    )
+    for name, aliases in _VALUATION_FIELDS
+)
+
+
 def _ema_ratio(close, *, span: int):
     return qi.ema(close, span=span) / close
 
@@ -468,4 +494,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS

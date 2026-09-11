@@ -88,6 +88,12 @@ MIGRATED_NAMES = {
     "a_vroc_6",
     "vroc_12",
     "vosc",
+    "market_cap",
+    "circulating_market_cap",
+    "pe_ratio",
+    "pb_ratio",
+    "ps_ratio",
+    "pcf_ratio",
 }
 
 

@@ -140,10 +140,10 @@ def test_manifest_and_alias_contract() -> None:
     assert CATALOG.get("ma5").name == "ma_5"
     assert CATALOG.get("ROC_10").name == "roc_10"
     assert migration_status("MA5") == "migrated"
-    assert migration_status("pe_ratio") == "pending"
+    assert migration_status("pe_ratio") == "migrated"
     assert migration_status("definitely_not_a_factor") == "pending"
     assert "ma_5" in list_factors()
-    assert "pe_ratio" not in list_factors()
+    assert "pe_ratio" in list_factors()
     report = migration_report()
     assert report["legacy_registration_records"] > 1300
     assert report["active_specs"] >= 45
@@ -153,8 +153,19 @@ def test_manifest_and_alias_contract() -> None:
     with pytest.raises(ValueError, match="after as_of"):
         validate_point_in_time(panel, as_of="2024-01-10")
 
+    valuation = panel * 2.0
+    valuation_result = get_factors(
+        ["PE", "PB"],
+        panels={
+            "valuation.pe_ratio": valuation,
+            "valuation.pb_ratio": valuation + 1.0,
+        },
+    )
+    assert valuation_result["pe_ratio"].notna().any()
+    assert valuation_result["pb_ratio"].notna().any()
+
     with pytest.raises(NotImplementedError, match="not migrated"):
-        get_factors(["pe_ratio"], panels={})
+        get_factors(["altman_z"], panels={})
 
 
 def test_parameterized_family_is_data_not_a_class() -> None:
