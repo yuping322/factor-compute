@@ -96,6 +96,21 @@ def main() -> None:
         "vdiff": {"daily.volume": close * 100.0},
         "vdea": {"daily.volume": close * 100.0},
         "vmacd": {"daily.volume": close * 100.0},
+        "aroon_up_25": {"daily.high": high},
+        "aroon_down_25": {"daily.low": low},
+        "mass": {"daily.high": high, "daily.low": low},
+        "bbic": {"daily.close": close},
+        "bear_power": {"daily.low": low, "daily.close": close},
+        "bull_power": {"daily.high": high, "daily.close": close},
+        "price_1m": {"daily.close": close},
+        "price_3m": {"daily.close": close},
+        "price_1y": {"daily.close": close},
+        "single_day_vpt": {"daily.close": close, "daily.volume": close * 100.0},
+        "single_day_vpt_6": {"daily.close": close, "daily.volume": close * 100.0},
+        "single_day_vpt_12": {"daily.close": close, "daily.volume": close * 100.0},
+        "volume_1m": {"daily.close": close, "daily.volume": close * 100.0},
+        "trix_5": {"daily.close": close},
+        "trix_10": {"daily.close": close},
     }
     for name in ("volatility_20", "volatility_60", "volatility_120", "volatility_250"):
         cases[name] = {"daily.close": close}

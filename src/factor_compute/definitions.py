@@ -783,6 +783,161 @@ _VOLUME_SENTIMENT_FACTORS = (
 )
 
 
+def _aroon_component(series, *, window: int, high: bool):
+    position = qi.ts_argmax(series, window=window) if high else qi.ts_argmin(series, window=window)
+    result = (position + 1.0) / window * 100.0
+    result.iloc[: max(0, window - 1)] = np.nan
+    return result
+
+
+def _mass(high, low):
+    ema1 = qi.ema(high - low, span=9)
+    ema2 = qi.ema(ema1, span=9)
+    return qi.ts_sum(qf.value_ratio(ema1, ema2, zero_denominator="zero"), window=25)
+
+
+def _bbic(close):
+    bbi = (qi.ma(close, window=3) + qi.ma(close, window=6) + qi.ma(close, window=12) + qi.ma(close, window=24)) / 4.0
+    return qf.value_ratio(bbi, close, zero_denominator="nan").clip(lower=-20.0, upper=20.0)
+
+
+def _bear_power(low, close):
+    return qf.value_ratio(low - qi.ema(close, span=13), close, zero_denominator="nan")
+
+
+def _bull_power(high, close):
+    return qf.value_ratio(high - qi.ema(close, span=13), close, zero_denominator="nan")
+
+
+def _price_ma(close, *, window: int):
+    return qf.value_ratio(close, qi.ma(close, window=window), zero_denominator="nan") - 1.0
+
+
+def _vpt(close, volume, *, window: int | None = None):
+    vpt = (close / qi.ref(close, periods=1) - 1.0) * volume
+    return vpt if window is None else qi.ma(vpt, window=window)
+
+
+def _volume_1m(volume, close):
+    returns = close / qi.ref(close, periods=1) - 1.0
+    return qf.value_ratio(volume, qi.ma(volume, window=20), zero_denominator="nan") * (
+        qi.ts_sum(returns, window=20) / 20.0
+    )
+
+
+def _trix(close, *, span: int):
+    tr1 = qi.ema(close, span=span)
+    tr2 = qi.ema(tr1, span=span)
+    tr3 = qi.ema(tr2, span=span)
+    previous = qi.ref(tr3, periods=1).mask(qi.ref(tr3, periods=1).abs() < 1e-10)
+    return (tr3 - qi.ref(tr3, periods=1)) / previous * 100.0
+
+
+_MOMENTUM_EXTRA_FACTORS = (
+    parameterized_spec(
+        name="aroon_up_25",
+        function=_aroon_component,
+        inputs={"series": "daily.high"},
+        params={"window": 25, "high": True},
+        lookback=25,
+        category="momentum",
+        aliases=("AROON_UP_25", "aroon_up_25"),
+    ),
+    parameterized_spec(
+        name="aroon_down_25",
+        function=_aroon_component,
+        inputs={"series": "daily.low"},
+        params={"window": 25, "high": False},
+        lookback=25,
+        category="momentum",
+        aliases=("AROON_DOWN_25", "aroon_down_25"),
+    ),
+    parameterized_spec(
+        name="mass",
+        function=_mass,
+        inputs={"high": "daily.high", "low": "daily.low"},
+        lookback=25,
+        category="momentum",
+        aliases=("MASS",),
+    ),
+    parameterized_spec(
+        name="bbic",
+        function=_bbic,
+        inputs={"close": "daily.close"},
+        lookback=24,
+        category="momentum",
+        aliases=("BBIC",),
+    ),
+    parameterized_spec(
+        name="bear_power",
+        function=_bear_power,
+        inputs={"low": "daily.low", "close": "daily.close"},
+        lookback=13,
+        category="momentum",
+        aliases=("BEAR_POWER",),
+    ),
+    parameterized_spec(
+        name="bull_power",
+        function=_bull_power,
+        inputs={"high": "daily.high", "close": "daily.close"},
+        lookback=13,
+        category="momentum",
+        aliases=("BULL_POWER",),
+    ),
+    *tuple(
+        parameterized_spec(
+            name=f"price_{label}",
+            function=_price_ma,
+            inputs={"close": "daily.close"},
+            params={"window": window},
+            lookback=window,
+            category="momentum",
+            aliases=(f"PRICE_{label.upper()}",),
+        )
+        for label, window in (("1m", 21), ("3m", 61), ("1y", 250))
+    ),
+    parameterized_spec(
+        name="single_day_vpt",
+        function=_vpt,
+        inputs={"close": "daily.close", "volume": "daily.volume"},
+        category="momentum",
+        aliases=("VPT",),
+    ),
+    *tuple(
+        parameterized_spec(
+            name=f"single_day_vpt_{window}",
+            function=_vpt,
+            inputs={"close": "daily.close", "volume": "daily.volume"},
+            params={"window": window},
+            lookback=window,
+            category="momentum",
+            aliases=(f"VPT{window}",),
+        )
+        for window in (6, 12)
+    ),
+    parameterized_spec(
+        name="volume_1m",
+        function=_volume_1m,
+        inputs={"volume": "daily.volume", "close": "daily.close"},
+        lookback=20,
+        category="momentum",
+        aliases=("VOLUME_1M",),
+    ),
+    *tuple(
+        parameterized_spec(
+            name=f"trix_{span}",
+            function=_trix,
+            inputs={"close": "daily.close"},
+            params={"span": span},
+            lookback=span,
+            category="momentum",
+            aliases=(f"TRIX{span}",),
+        )
+        for span in (5, 10)
+    ),
+)
+
+
 _RISK_FACTORS = (
     *family_specs(
         prefix="sharpe_ratio",
@@ -1029,4 +1184,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _TECHNICAL_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _RISK_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _TECHNICAL_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _RISK_FACTORS

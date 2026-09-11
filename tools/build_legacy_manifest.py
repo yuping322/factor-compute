@@ -186,6 +186,21 @@ MIGRATED_NAMES = {
     "vdiff",
     "vdea",
     "vmacd",
+    "aroon_up_25",
+    "aroon_down_25",
+    "mass",
+    "bbic",
+    "bear_power",
+    "bull_power",
+    "price_1m",
+    "price_3m",
+    "price_1y",
+    "single_day_vpt",
+    "single_day_vpt_6",
+    "single_day_vpt_12",
+    "volume_1m",
+    "trix_5",
+    "trix_10",
 }
 
 

@@ -5878,7 +5878,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 48,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "aroon_down_25",
@@ -5889,7 +5889,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 108,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "mass",
@@ -5899,7 +5899,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 173,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "rank_1m",
@@ -5970,7 +5970,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 604,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "bear_power",
@@ -5980,7 +5980,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 670,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "bull_power",
@@ -5990,7 +5990,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 723,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "fifty_two_week_close_rank",
@@ -6010,7 +6010,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 843,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "price_3m",
@@ -6020,7 +6020,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 895,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "price_1y",
@@ -6030,7 +6030,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 947,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "plrc_6",
@@ -6070,7 +6070,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 1191,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "single_day_vpt_6",
@@ -6080,7 +6080,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 1241,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "single_day_vpt_12",
@@ -6090,7 +6090,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 1295,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "volume_1m",
@@ -6100,7 +6100,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 1354,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "trix_5",
@@ -6110,7 +6110,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 1417,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "trix_10",
@@ -6120,7 +6120,7 @@
       "source_file": "analysis_v2/factors/momentum.py",
       "source_line": 1477,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "reversal_1y",
