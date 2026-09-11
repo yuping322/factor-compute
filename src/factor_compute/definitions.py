@@ -1299,6 +1299,12 @@ def _strict_corr(x, y, *, window: int):
     return result
 
 
+def _strict_cov(x, y, *, window: int):
+    result = qi.ts_cov(x, y, window=window).copy()
+    result.iloc[: max(0, window - 1)] = np.nan
+    return result
+
+
 def _alpha101_009(close):
     delta = qi.ts_diff(close, periods=1)
     minimum = qi.lowest(delta, window=5)
@@ -1567,6 +1573,42 @@ def _alpha101_023(close):
     return _expanding_rank(-returns) ** 3 - _expanding_rank(close)
 
 
+def _alpha101_013(close, volume):
+    covariance = _strict_cov(_expanding_rank(close), _expanding_rank(volume), window=6)
+    return -_expanding_rank(covariance)
+
+
+def _alpha101_014(high, volume):
+    return -_strict_corr(_expanding_rank(high), _expanding_rank(volume), window=18)
+
+
+def _alpha101_015(close):
+    return -qi.ts_rank(_expanding_rank(qi.ma(close, window=50)), window=47)
+
+
+def _alpha101_019(close):
+    left = _expanding_rank(qi.ts_diff(close, periods=7))
+    right = _expanding_rank(qi.ts_rank(qi.ref(close, periods=37), window=5))
+    return -(left**right)
+
+
+def _alpha101_033(open_, close):
+    first = _expanding_scale(_expanding_scale(close, target=2.0), target=1.0)
+    second = _expanding_scale(_expanding_scale(open_, target=2.0), target=1.0)
+    value = 1.5 * first + _expanding_rank(qi.ts_diff(close, periods=16).abs()) + 0.5 * second - 3.0 * qi.lowest(close, window=4)
+    return -value
+
+
+def _alpha101_035(open_, close):
+    ratio = qi.ts_diff(close, periods=12).abs() / open_.mask(open_ == 0)
+    return _expanding_rank(qi.ts_rank(ratio, window=20)) * np.sign(qi.ts_diff(close, periods=12))
+
+
+def _alpha101_049(volume):
+    ratio = volume.abs() / qi.ma(volume.abs(), window=20).mask(qi.ma(volume.abs(), window=20) == 0)
+    return qi.ts_rank(ratio, window=20)
+
+
 def _alpha101_041(open_, close):
     product = qi.ts_sum(open_, window=5) * qi.ts_sum(close, window=5)
     delta = product - qi.ref(product, periods=10)
@@ -1575,6 +1617,62 @@ def _alpha101_041(open_, close):
 
 
 _QLIB_ALPHA_FACTORS = (
+    parameterized_spec(
+        name="alpha101_013",
+        function=_alpha101_013,
+        inputs={"close": "daily.close", "volume": "daily.volume"},
+        lookback=6,
+        category="alpha101",
+        aliases=("alpha013", "Alpha013"),
+    ),
+    parameterized_spec(
+        name="alpha101_014",
+        function=_alpha101_014,
+        inputs={"high": "daily.high", "volume": "daily.volume"},
+        lookback=18,
+        category="alpha101",
+        aliases=("alpha014", "Alpha014"),
+    ),
+    parameterized_spec(
+        name="alpha101_015",
+        function=_alpha101_015,
+        inputs={"close": "daily.close"},
+        lookback=96,
+        category="alpha101",
+        aliases=("alpha015", "Alpha015"),
+    ),
+    parameterized_spec(
+        name="alpha101_019",
+        function=_alpha101_019,
+        inputs={"close": "daily.close"},
+        lookback=42,
+        category="alpha101",
+        aliases=("alpha019", "Alpha019"),
+    ),
+    parameterized_spec(
+        name="alpha101_033",
+        function=_alpha101_033,
+        inputs={"open_": "daily.open", "close": "daily.close"},
+        lookback=20,
+        category="alpha101",
+        aliases=("alpha033", "Alpha033"),
+    ),
+    parameterized_spec(
+        name="alpha101_035",
+        function=_alpha101_035,
+        inputs={"open_": "daily.open", "close": "daily.close"},
+        lookback=20,
+        category="alpha101",
+        aliases=("alpha035", "Alpha035"),
+    ),
+    parameterized_spec(
+        name="alpha101_049",
+        function=_alpha101_049,
+        inputs={"volume": "daily.volume"},
+        lookback=20,
+        category="alpha101",
+        aliases=("alpha049", "Alpha049"),
+    ),
     parameterized_spec(
         name="alpha101_005",
         function=_alpha101_005,
