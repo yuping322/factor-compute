@@ -4855,7 +4855,7 @@
       "source_file": "analysis_v2/factors/guosheng.py",
       "source_line": 1344,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "corr_close_turnover",
@@ -4865,7 +4865,7 @@
       "source_file": "analysis_v2/factors/guosheng.py",
       "source_line": 1359,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "safexp_operrev",

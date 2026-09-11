@@ -153,6 +153,8 @@ MIGRATED_NAMES = {
     "amt_1m_3m",
     "ln_volume_mean_1m",
     "return_max_1m",
+    "turnover_mean_1m",
+    "corr_close_turnover",
     "sharpe_ratio_20",
     "sharpe_ratio_60",
     "sharpe_ratio_120",

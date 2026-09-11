@@ -441,6 +441,10 @@ def _gs_return_max_1m(close):
     returns = (close / qi.ref(close, periods=1).mask(qi.ref(close, periods=1) == 0) - 1.0).fillna(0.0)
     return qi.highest(returns, window=20)
 
+
+def _gs_corr_close_turnover(close, turnover):
+    return _strict_corr(close, turnover, window=20)
+
 _ADVANCED_VOLATILITY_FACTORS = (
     parameterized_spec(
         name="atr_norm",
@@ -521,6 +525,23 @@ _GUOSHENG_FACTORS = (
         lookback=20,
         category="guosheng",
         aliases=("return_max_1m",),
+    ),
+    parameterized_spec(
+        name="turnover_mean_1m",
+        function=qi.ma,
+        inputs={"series": "daily.turnover_rate"},
+        params={"window": 20},
+        lookback=20,
+        category="guosheng",
+        aliases=("turnover_mean_1m",),
+    ),
+    parameterized_spec(
+        name="corr_close_turnover",
+        function=_gs_corr_close_turnover,
+        inputs={"close": "daily.close", "turnover": "daily.turnover_rate"},
+        lookback=20,
+        category="guosheng",
+        aliases=("corr_close_turnover",),
     ),
 )
 

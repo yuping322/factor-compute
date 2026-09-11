@@ -70,6 +70,11 @@ def main() -> None:
         "amt_1m_3m": {"daily.volume": close * 100.0},
         "ln_volume_mean_1m": {"daily.volume": close * 100.0},
         "return_max_1m": {"daily.close": close},
+        "turnover_mean_1m": {"daily.turnover_rate": close / 100.0},
+        "corr_close_turnover": {
+            "daily.close": close,
+            "daily.turnover_rate": close / 100.0,
+        },
         "macdc": {"daily.close": close},
         "vwap": {"daily.close": close, "daily.volume": close * 100.0},
         "force_index": {"daily.close": close, "daily.volume": close * 100.0},
