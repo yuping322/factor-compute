@@ -14636,7 +14636,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 583,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "tvma_20",
@@ -14647,7 +14647,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 616,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "tvstd_6",
@@ -14658,7 +14658,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 649,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "tvstd_20",
@@ -14669,7 +14669,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 682,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "money_flow_20",
@@ -14680,7 +14680,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 715,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "money_flow_20_trend",
@@ -14691,7 +14691,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 748,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "volume_zscore_20",

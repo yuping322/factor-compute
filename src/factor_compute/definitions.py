@@ -2615,6 +2615,21 @@ def _breakout_strength(close, high, low, *, window: int = 20, atr_window: int = 
     return (close - previous_high).div(qi.atr(high, low, close, window=atr_window) + 1e-12)
 
 
+def _money_ma(amount, *, window: int):
+    return qi.ma(amount, window=window)
+
+
+def _money_std(amount, *, window: int):
+    return qi.ts_std(amount, window=window)
+
+
+def _money_flow_trend(close, amount):
+    total_money = qi.ts_sum(amount, window=20)
+    up_days = qi.ts_count(qi.ts_diff(close) > 0, window=5)
+    trend = (up_days / 5.0).where(up_days >= 2, 0.3)
+    return total_money * trend
+
+
 def _alpha101_002(open_, close, volume):
     log_volume = np.log(volume.mask(volume <= 0))
     x = _expanding_rank(qi.ts_diff(log_volume, periods=2))
@@ -4225,6 +4240,40 @@ _TECHNICAL_SINGLE_OUTPUT_COMPAT_FACTORS = (
 )
 
 
+_VOLUME_COMPAT_FACTORS = (
+    parameterized_spec(
+        name="tvma_6", function=_money_ma,
+        inputs={"amount": "daily.amount"}, params={"window": 6}, lookback=6,
+        category="volume", aliases=("TVMA6", "tvma6"),
+    ),
+    parameterized_spec(
+        name="tvma_20", function=_money_ma,
+        inputs={"amount": "daily.amount"}, params={"window": 20}, lookback=20,
+        category="volume", aliases=("TVMA20", "tvma20"),
+    ),
+    parameterized_spec(
+        name="tvstd_6", function=_money_std,
+        inputs={"amount": "daily.amount"}, params={"window": 6}, lookback=6,
+        category="volume", aliases=("TVSTD6", "tvstd6"),
+    ),
+    parameterized_spec(
+        name="tvstd_20", function=_money_std,
+        inputs={"amount": "daily.amount"}, params={"window": 20}, lookback=20,
+        category="volume", aliases=("TVSTD20", "tvstd20"),
+    ),
+    parameterized_spec(
+        name="money_flow_20", function=_money_ma,
+        inputs={"amount": "daily.amount"}, params={"window": 20}, lookback=20,
+        category="volume", aliases=("MONEYFLOW20", "moneyflow20"),
+    ),
+    parameterized_spec(
+        name="money_flow_20_trend", function=_money_flow_trend,
+        inputs={"close": "daily.close", "amount": "daily.amount"}, lookback=20,
+        category="volume", aliases=("MONEYFLOW20_TREND", "moneyflow20_trend"),
+    ),
+)
+
+
 _PRODUCTION_FACTORS = (
     parameterized_spec(
         name="prod_amt_std", function=_prod_amt_std,
@@ -4392,4 +4441,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS + _TECHNICAL_COMPAT_FACTORS + _MOMENTUM_COMPAT_FACTORS + _RETURN_DERIVED_COMPAT_FACTORS + _TECHNICAL_SINGLE_OUTPUT_COMPAT_FACTORS + _PRODUCTION_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS + _TECHNICAL_COMPAT_FACTORS + _MOMENTUM_COMPAT_FACTORS + _RETURN_DERIVED_COMPAT_FACTORS + _TECHNICAL_SINGLE_OUTPUT_COMPAT_FACTORS + _VOLUME_COMPAT_FACTORS + _PRODUCTION_FACTORS
