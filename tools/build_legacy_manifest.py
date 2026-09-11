@@ -53,6 +53,15 @@ MIGRATED_NAMES = {
     "bias_24",
     "bias_60",
     "atr_6",
+    "MAC5",
+    "MAC10",
+    "MAC20",
+    "MAC60",
+    "MAC120",
+    "boll_up",
+    "boll_down",
+    "boll_pct_b",
+    "distance_to_high_60",
 }
 
 

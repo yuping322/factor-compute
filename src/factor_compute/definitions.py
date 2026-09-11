@@ -156,6 +156,31 @@ def vol_ratio(volume):
     return qi.vol_ratio(volume, window=5)
 
 
+def _boll_component(close, component: int):
+    return qi.boll(close, window=20, num_std=2.0)[component]
+
+
+@factor(name="boll_up", inputs={"close": "daily.close"}, lookback=20, category="volatility", aliases=("BOLL_UP",))
+def boll_up(close):
+    return _boll_component(close, 0)
+
+
+@factor(name="boll_down", inputs={"close": "daily.close"}, lookback=20, category="volatility", aliases=("BOLL_DOWN",))
+def boll_down(close):
+    return _boll_component(close, 2)
+
+
+@factor(name="boll_pct_b", inputs={"close": "daily.close"}, lookback=20, category="volatility", aliases=("BOLL_PCT_B", "percent_b", "pct_b"))
+def boll_pct_b(close):
+    upper, _, lower = qi.boll(close, window=20, num_std=2.0)
+    return (close - lower) / (upper - lower)
+
+
+@factor(name="distance_to_high_60", inputs={"close": "daily.close"}, lookback=60, category="technical", aliases=("DTH_60",))
+def distance_to_high_60(close):
+    return qi.distance_to_high(close, window=60)
+
+
 @factor(name="realized_volatility_20", inputs={"returns": "daily.returns"}, lookback=20, category="volatility")
 def realized_volatility_20(returns):
     return qf.realized_volatility(returns, window=20, ddof=1, periods_per_year=252.0)
@@ -188,6 +213,46 @@ _EXPRESSION_FACTORS = (
         inputs={"close": "daily.close"},
         category="cross_sectional",
         aliases=("CLOSE_ZSCORE",),
+    ),
+    expression_spec(
+        name="MAC5",
+        expression="ma(close, window=5) / close",
+        inputs={"close": "daily.close"},
+        lookback=5,
+        category="technical",
+        aliases=("mac5",),
+    ),
+    expression_spec(
+        name="MAC10",
+        expression="ma(close, window=10) / close",
+        inputs={"close": "daily.close"},
+        lookback=10,
+        category="technical",
+        aliases=("mac10",),
+    ),
+    expression_spec(
+        name="MAC20",
+        expression="ma(close, window=20) / close",
+        inputs={"close": "daily.close"},
+        lookback=20,
+        category="technical",
+        aliases=("mac20",),
+    ),
+    expression_spec(
+        name="MAC60",
+        expression="ma(close, window=60) / close",
+        inputs={"close": "daily.close"},
+        lookback=60,
+        category="technical",
+        aliases=("mac60",),
+    ),
+    expression_spec(
+        name="MAC120",
+        expression="ma(close, window=120) / close",
+        inputs={"close": "daily.close"},
+        lookback=120,
+        category="technical",
+        aliases=("mac120",),
     ),
 )
 

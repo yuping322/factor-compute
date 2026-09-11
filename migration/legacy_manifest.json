@@ -13281,7 +13281,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 763,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "MAC10",
@@ -13291,7 +13291,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 810,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "MAC20",
@@ -13301,7 +13301,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 857,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "MAC60",
@@ -13311,7 +13311,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 904,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "MAC120",
@@ -13321,7 +13321,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 951,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "average_share_turnover_annual",
@@ -13351,7 +13351,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 1057,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "boll_down",
@@ -13361,7 +13361,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 1085,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "atr_6",
@@ -13646,7 +13646,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 2033,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "distance_to_high_60",
@@ -13656,7 +13656,7 @@
       "source_file": "analysis_v2/factors/technical.py",
       "source_line": 2087,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_SMA_5",

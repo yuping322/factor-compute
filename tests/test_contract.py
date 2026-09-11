@@ -70,6 +70,22 @@ def test_first_cohort_matches_quant_core() -> None:
     expected_cross.index.names = ["date", "symbol"]
     pd.testing.assert_series_equal(cross["close_cross_rank"], expected_cross, check_names=False)
 
+    technical = get_factors(
+        ["MAC5", "BOLL_UP", "BOLL_DOWN", "BOLL_PCT_B", "DTH_60"],
+        panels={"daily.close": close},
+    )
+    upper, _, lower = qi.boll(close, window=20, num_std=2.0)
+    expected_technical = {
+        "MAC5": (qi.ma(close, window=5) / close).stack(future_stack=True),
+        "boll_up": upper.stack(future_stack=True),
+        "boll_down": lower.stack(future_stack=True),
+        "boll_pct_b": ((close - lower) / (upper - lower)).stack(future_stack=True),
+        "distance_to_high_60": qi.distance_to_high(close, window=60).stack(future_stack=True),
+    }
+    for name, expected_value in expected_technical.items():
+        expected_value.index.names = ["date", "symbol"]
+        pd.testing.assert_series_equal(technical[name], expected_value, check_names=False)
+
 
 def test_manifest_and_alias_contract() -> None:
     entries = load_legacy_manifest()
