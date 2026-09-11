@@ -169,6 +169,9 @@ MIGRATED_NAMES = {
     "force_index_ma",
     "price_vwma_ratio",
     "obv_slope",
+    "davol_5",
+    "davol_10",
+    "davol_20",
 }
 
 

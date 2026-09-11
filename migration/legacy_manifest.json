@@ -14501,7 +14501,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 207,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "davol_10",
@@ -14512,7 +14512,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 239,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "davol_20",
@@ -14523,7 +14523,7 @@
       "source_file": "analysis_v2/factors/volume.py",
       "source_line": 271,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "a_vstd_10",

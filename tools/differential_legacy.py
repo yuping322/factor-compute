@@ -62,6 +62,9 @@ def main() -> None:
         "force_index_ma": {"daily.close": close, "daily.volume": close * 100.0},
         "price_vwma_ratio": {"daily.close": close, "daily.volume": close * 100.0},
         "obv_slope": {"daily.close": close, "daily.volume": close * 100.0},
+        "davol_5": {"daily.volume": close * 100.0},
+        "davol_10": {"daily.volume": close * 100.0},
+        "davol_20": {"daily.volume": close * 100.0},
     }
     for name in ("volatility_20", "volatility_60", "volatility_120", "volatility_250"):
         cases[name] = {"daily.close": close}

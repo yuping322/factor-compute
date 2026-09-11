@@ -578,6 +578,28 @@ _MONEY_FLOW_FACTORS = (
 )
 
 
+def _davol(volume, *, short_window: int):
+    return qf.value_ratio(
+        qi.ma(volume, window=short_window),
+        qi.ma(volume, window=120),
+        zero_denominator="nan",
+    )
+
+
+_DAVOL_FACTORS = tuple(
+    parameterized_spec(
+        name=f"davol_{window}",
+        function=_davol,
+        inputs={"volume": "daily.volume"},
+        params={"short_window": window},
+        lookback=120,
+        category="volume",
+        aliases=(f"DAVOL{window}", f"davol{window}"),
+    )
+    for window in (5, 10, 20)
+)
+
+
 _RISK_FACTORS = (
     *family_specs(
         prefix="sharpe_ratio",
@@ -824,4 +846,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _TECHNICAL_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _RISK_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _TECHNICAL_EXTRA_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _RISK_FACTORS
