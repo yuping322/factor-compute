@@ -56,6 +56,12 @@ def main() -> None:
             "daily.low": low,
             "daily.close": close,
         },
+        "yang_zhang_vol_20": {
+            "daily.open": open_,
+            "daily.high": high,
+            "daily.low": low,
+            "daily.close": close,
+        },
         "macdc": {"daily.close": close},
         "vwap": {"daily.close": close, "daily.volume": close * 100.0},
         "force_index": {"daily.close": close, "daily.volume": close * 100.0},
@@ -119,6 +125,15 @@ def main() -> None:
         "alpha101_040": {"daily.open": open_, "daily.close": close},
         "alpha101_052": {"daily.high": high, "daily.low": low},
         "alpha101_053": {"daily.open": open_, "daily.close": close},
+        "alpha101_038": {"daily.open": open_, "daily.close": close},
+        "alpha101_039": {"daily.close": close, "daily.volume": close * 100.0},
+        "alpha101_050": {"daily.close": close},
+        "alpha101_051": {"daily.open": open_, "daily.close": close},
+        "alpha101_055": {"daily.close": close},
+        "alpha101_058": {"daily.close": close},
+        "alpha101_060": {"daily.close": close, "daily.volume": close * 100.0},
+        "alpha101_061": {"daily.open": open_, "daily.close": close},
+        "alpha101_064": {"daily.close": close},
     }
     defense_turnover = close / 100.0
     defense_amount = close * 1000.0

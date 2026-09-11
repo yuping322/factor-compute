@@ -388,6 +388,23 @@ _MOMENTUM_FAMILY_FACTORS = family_specs(
     alias_template="CCI{window}",
 )
 
+
+def _yang_zhang_volatility(open_, high, low, close, *, window: int = 20):
+    previous_close = qi.ref(close, periods=1)
+    overnight = np.log((open_ / previous_close.mask(previous_close == 0)).clip(lower=1e-10))
+    open_to_close = np.log((close / open_.mask(open_ == 0)).clip(lower=1e-10))
+    h_o = np.log((high / open_.mask(open_ == 0)).clip(lower=1e-10))
+    h_c = np.log((high / close.mask(close == 0)).clip(lower=1e-10))
+    l_o = np.log((low / open_.mask(open_ == 0)).clip(lower=1e-10))
+    l_c = np.log((low / close.mask(close == 0)).clip(lower=1e-10))
+    rs = h_c * h_o + l_c * l_o
+    var_overnight = qi.ts_std(overnight, window=window) ** 2
+    var_open_close = qi.ts_std(open_to_close, window=window) ** 2
+    rs_mean = qi.ts_sum(rs, window=window) / window
+    k = 0.34 / (1.34 + (window + 1) / (window - 1))
+    variance = var_overnight + k * var_open_close + (1.0 - k) * rs_mean
+    return np.sqrt(variance.clip(lower=0)) * np.sqrt(252.0)
+
 _ADVANCED_VOLATILITY_FACTORS = (
     parameterized_spec(
         name="atr_norm",
@@ -415,6 +432,14 @@ _ADVANCED_VOLATILITY_FACTORS = (
         lookback=20,
         category="volatility",
         aliases=("GARMAN_KLASS_VOL_20",),
+    ),
+    parameterized_spec(
+        name="yang_zhang_vol_20",
+        function=_yang_zhang_volatility,
+        inputs={"open_": "daily.open", "high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        lookback=20,
+        category="volatility",
+        aliases=("YANG_ZHANG_VOL_20", "YZ_VOL_20"),
     ),
 )
 
@@ -1186,7 +1211,62 @@ def _alpha101_053(open_, close):
     return -qi.ts_diff(gap, periods=3)
 
 
+def _alpha101_038(open_, close):
+    return qi.ts_rank(open_, window=15) * (close - open_)
+
+
+def _alpha101_039(close, volume):
+    return qi.ts_rank(volume, window=19) * (1.0 - qi.ts_rank(close, window=19))
+
+
+def _alpha101_050(close):
+    delta = qi.ts_diff(close, periods=4)
+    return qi.ts_rank(delta.abs() / close.mask(close == 0), window=18)
+
+
+def _alpha101_051(open_, close):
+    return qi.ts_rank(close - open_, window=12)
+
+
+def _alpha101_055(close):
+    delta = qi.ts_diff(close, periods=12)
+    return qi.ts_rank(delta.abs() / close.mask(close == 0), window=12)
+
+
+def _alpha101_058(close):
+    return qi.ts_rank(qi.ts_diff(close, periods=5).abs(), window=7)
+
+
+def _alpha101_060(close, volume):
+    return -_strict_corr(qi.ts_rank(close, window=7), qi.ts_rank(volume, window=7), window=7)
+
+
+def _alpha101_061(open_, close):
+    return qi.ts_rank(open_, window=10) * qi.ts_rank(qi.ts_diff(close, periods=5).abs(), window=5)
+
+
+def _alpha101_064(close):
+    delta = qi.ts_diff(close, periods=7)
+    return np.sign(delta) * qi.ts_rank(delta.abs(), window=10)
+
+
 _QLIB_ALPHA_FACTORS = (
+    parameterized_spec(
+        name="alpha101_038",
+        function=_alpha101_038,
+        inputs={"open_": "daily.open", "close": "daily.close"},
+        lookback=15,
+        category="alpha101",
+        aliases=("alpha038", "Alpha038"),
+    ),
+    parameterized_spec(
+        name="alpha101_039",
+        function=_alpha101_039,
+        inputs={"close": "daily.close", "volume": "daily.volume"},
+        lookback=19,
+        category="alpha101",
+        aliases=("alpha039", "Alpha039"),
+    ),
     parameterized_spec(
         name="alpha101_006",
         function=lambda open_, volume: -_strict_corr(open_, volume, window=10),
@@ -1233,6 +1313,22 @@ _QLIB_ALPHA_FACTORS = (
         description="Alpha101 #040: rolling open-close correlation.",
     ),
     parameterized_spec(
+        name="alpha101_050",
+        function=_alpha101_050,
+        inputs={"close": "daily.close"},
+        lookback=18,
+        category="alpha101",
+        aliases=("alpha050", "Alpha050"),
+    ),
+    parameterized_spec(
+        name="alpha101_051",
+        function=_alpha101_051,
+        inputs={"open_": "daily.open", "close": "daily.close"},
+        lookback=12,
+        category="alpha101",
+        aliases=("alpha051", "Alpha051"),
+    ),
+    parameterized_spec(
         name="alpha101_052",
         function=lambda high, low: _alpha101_052(high, low),
         inputs={"high": "daily.high", "low": "daily.low"},
@@ -1249,6 +1345,46 @@ _QLIB_ALPHA_FACTORS = (
         category="alpha101",
         aliases=("alpha053", "Alpha053"),
         description="Alpha101 #053: negative three-day change in squared open-close gap.",
+    ),
+    parameterized_spec(
+        name="alpha101_055",
+        function=_alpha101_055,
+        inputs={"close": "daily.close"},
+        lookback=12,
+        category="alpha101",
+        aliases=("alpha055", "Alpha055"),
+    ),
+    parameterized_spec(
+        name="alpha101_058",
+        function=_alpha101_058,
+        inputs={"close": "daily.close"},
+        lookback=7,
+        category="alpha101",
+        aliases=("alpha058", "Alpha058"),
+    ),
+    parameterized_spec(
+        name="alpha101_060",
+        function=_alpha101_060,
+        inputs={"close": "daily.close", "volume": "daily.volume"},
+        lookback=7,
+        category="alpha101",
+        aliases=("alpha060", "Alpha060"),
+    ),
+    parameterized_spec(
+        name="alpha101_061",
+        function=_alpha101_061,
+        inputs={"open_": "daily.open", "close": "daily.close"},
+        lookback=10,
+        category="alpha101",
+        aliases=("alpha061", "Alpha061"),
+    ),
+    parameterized_spec(
+        name="alpha101_064",
+        function=_alpha101_064,
+        inputs={"close": "daily.close"},
+        lookback=10,
+        category="alpha101",
+        aliases=("alpha064", "Alpha064"),
     ),
 )
 

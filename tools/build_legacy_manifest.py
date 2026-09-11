@@ -147,6 +147,7 @@ MIGRATED_NAMES = {
     "atr_norm",
     "parkinson_vol_20",
     "garman_klass_vol_20",
+    "yang_zhang_vol_20",
     "sharpe_ratio_20",
     "sharpe_ratio_60",
     "sharpe_ratio_120",
@@ -222,6 +223,15 @@ MIGRATED_NAMES = {
     "alpha101_040",
     "alpha101_052",
     "alpha101_053",
+    "alpha101_038",
+    "alpha101_039",
+    "alpha101_050",
+    "alpha101_051",
+    "alpha101_055",
+    "alpha101_058",
+    "alpha101_060",
+    "alpha101_061",
+    "alpha101_064",
 }
 
 
