@@ -1,6 +1,7 @@
 """Independent factor computation package."""
 
 from .api import get_factors, list_factors
+from .bindings import bind_legacy_factors
 from .catalog import CATALOG, FactorCatalog, FactorSpec, factor
 from .compat import LegacyEntry, legacy_name_map, load_legacy_manifest, migration_status
 from .expression import compile_expression, expression_spec
@@ -27,6 +28,7 @@ __all__ = [
     "PanelLoader",
     "PanelProvider",
     "PendingFactorError",
+    "bind_legacy_factors",
     "compile_expression",
     "expression_spec",
     "factor",

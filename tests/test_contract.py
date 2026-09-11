@@ -10,6 +10,7 @@ from factor_compute import (
     CATALOG,
     FactorCatalog,
     FactorRunner,
+    bind_legacy_factors,
     get_factors,
     list_factors,
     load_legacy_manifest,
@@ -192,3 +193,20 @@ def test_legacy_batch_adapter_is_panel_bound() -> None:
     output = FactorRunner(frame).compute(["legacy_mean_2"], panels={"daily.close": _panel()})
     assert output.index.names == ["date", "symbol"]
     assert output["legacy_mean_2"].notna().any()
+
+    bound = bind_legacy_factors(
+        CATALOG,
+        {
+            "pe_ratio": LegacyBatchAdapter(
+                LegacyMean(),
+                name="pe_ratio",
+                inputs={"close": "daily.close"},
+                lookback=2,
+            )
+        },
+    )
+    assert bound.get("pe_ratio").status == "deprecated"
+    bound_output = FactorRunner(bound).compute(
+        ["pe_ratio"], panels={"daily.close": _panel()}
+    )
+    assert bound_output["pe_ratio"].notna().any()
