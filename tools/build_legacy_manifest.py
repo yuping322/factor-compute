@@ -215,6 +215,7 @@ MIGRATED_NAMES = {
     "defense_turnover_price_corr",
     "defense_amihud",
     "defense_amihud_ma20",
+    "alpha101_016",
 }
 
 

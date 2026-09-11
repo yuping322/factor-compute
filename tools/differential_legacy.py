@@ -134,10 +134,11 @@ def main() -> None:
                 "daily.close": close,
                 "daily.amount": defense_amount,
             },
-            "defense_amihud_ma20": {
+        "defense_amihud_ma20": {
                 "daily.close": close,
                 "daily.amount": defense_amount,
             },
+            "alpha101_016": {"daily.high": high, "daily.close": close},
         }
     )
     for direction in ("up", "down"):
