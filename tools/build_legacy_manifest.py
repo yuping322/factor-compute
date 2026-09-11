@@ -98,7 +98,6 @@ MIGRATED_NAMES = {
     "circulating_cap",
     "turnover_ratio",
     "natural_log_of_market_cap",
-    "cube_of_size",
 }
 
 

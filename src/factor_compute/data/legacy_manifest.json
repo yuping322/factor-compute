@@ -13043,7 +13043,7 @@
       "source_file": "analysis_v2/factors/style_value.py",
       "source_line": 865,
       "registration_kind": "registry",
-      "status": "migrated"
+      "status": "pending"
     },
     {
       "canonical_name": "ebit_to_ev",

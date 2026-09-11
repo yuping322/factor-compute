@@ -249,9 +249,6 @@ def _log_market_cap(market_cap):
     return np.log(market_cap.where(market_cap > 0))
 
 
-def _cube_log_market_cap(market_cap):
-    logged = _log_market_cap(market_cap)
-    return logged**3
 
 
 _VALUATION_FIELDS = (
@@ -303,13 +300,6 @@ _DERIVED_VALUATION_FACTORS = (
         inputs={"market_cap": "valuation.market_cap"},
         category="valuation",
         aliases=("ln_market_cap", "市值对数"),
-    ),
-    parameterized_spec(
-        name="cube_of_size",
-        function=_cube_log_market_cap,
-        inputs={"market_cap": "valuation.market_cap"},
-        category="valuation",
-        aliases=("cube_of_size", "规模立方"),
     ),
 )
 
