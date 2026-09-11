@@ -1,9 +1,10 @@
 """Independent factor computation package."""
 
-from .api import get_factors
+from .api import get_factors, list_factors
 from .catalog import CATALOG, FactorCatalog, FactorSpec, factor
 from .compat import LegacyEntry, legacy_name_map, load_legacy_manifest, migration_status
 from .expression import compile_expression, expression_spec
+from .family import family_specs
 from .legacy import LegacyFactorAdapter
 from .parametric import parameterized_spec
 from .pending import PendingFactorError
@@ -23,7 +24,9 @@ __all__ = [
     "factor",
     "compile_expression",
     "expression_spec",
+    "family_specs",
     "get_factors",
+    "list_factors",
     "legacy_name_map",
     "load_legacy_manifest",
     "migration_status",

@@ -25,3 +25,8 @@ def get_factors(
         names, panels=panels, start=start, end=end, symbols=symbols
     )
 
+
+def list_factors(*, category: str | None = None, status: str | None = "active") -> list[str]:
+    """List canonical names; active is the default business-facing view."""
+
+    return CATALOG.list(category=category, status=status)

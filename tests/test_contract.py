@@ -11,10 +11,12 @@ from factor_compute import (
     CATALOG,
     FactorCatalog,
     get_factors,
+    list_factors,
     load_legacy_manifest,
     migration_status,
     parameterized_spec,
 )
+from factor_compute.family import family_specs
 
 
 def _panel() -> pd.DataFrame:
@@ -73,6 +75,8 @@ def test_manifest_and_alias_contract() -> None:
     assert migration_status("MA5") == "migrated"
     assert migration_status("pe_ratio") == "pending"
     assert migration_status("definitely_not_a_factor") == "pending"
+    assert "ma_5" in list_factors()
+    assert "pe_ratio" not in list_factors()
 
     with pytest.raises(NotImplementedError, match="not migrated"):
         get_factors(["pe_ratio"], panels={})
@@ -88,3 +92,12 @@ def test_parameterized_family_is_data_not_a_class() -> None:
     )
     result = FactorCatalog((spec,))
     assert result.get("ma_7") is spec
+
+    family = family_specs(
+        prefix="roc",
+        windows=[3, 6],
+        function=qi.roc,
+        inputs={"close": "daily.close"},
+        alias_template="ROC{window}",
+    )
+    assert [item.name for item in family] == ["roc_3", "roc_6"]
