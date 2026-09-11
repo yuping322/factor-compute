@@ -2330,6 +2330,75 @@ def _alpha101_083(high, volume):
     return -_expanding_rank(_strict_cov(_expanding_rank(high), _expanding_rank(volume), window=5))
 
 
+def _talib_ad(high, low, close, volume):
+    spread = (high - low).mask((high - low) == 0)
+    money_flow = ((close - low) - (high - close)) / spread * volume
+    return money_flow.cumsum()
+
+
+def _talib_natr(high, low, close, *, window: int):
+    return _talib_atr(high, low, close, window=window) / close.mask(close == 0) * 100.0
+
+
+def _talib_atr(high, low, close, *, window: int):
+    result = qi.atr(high, low, close, window=window).copy()
+    result.iloc[:window] = np.nan
+    return result
+
+
+def _talib_obv(close, volume):
+    result = qi.obv(close, volume)
+    if isinstance(result, pd.DataFrame):
+        return result.add(volume.iloc[0], axis="columns")
+    return result + volume.iloc[0]
+
+
+def _talib_stddev(series, *, window: int):
+    return qi.ts_std(series, window=window, ddof=0)
+
+
+def _talib_var(series, *, window: int):
+    return _talib_stddev(series, window=window) ** 2
+
+
+def _talib_trange(high, low, close):
+    result = qi.true_range(high, low, close).copy()
+    result.iloc[0] = np.nan
+    return result
+
+
+def _talib_mfi(high, low, close, volume, *, window: int):
+    result = qi.mfi(high, low, close, volume, window=window).copy()
+    result.iloc[:window] = np.nan
+    return result
+
+
+def _talib_ppo(close, *, fast: int = 12, slow: int = 26):
+    fast_ma = qi.ema(close, span=fast)
+    slow_ma = qi.ema(close, span=slow)
+    return (fast_ma - slow_ma) / slow_ma.mask(slow_ma == 0) * 100.0
+
+
+def _talib_apo(close, *, fast: int = 12, slow: int = 26):
+    return qi.ema(close, span=fast) - qi.ema(close, span=slow)
+
+
+def _talib_typprice(high, low, close):
+    return (high + low + close) / 3.0
+
+
+def _talib_medprice(high, low):
+    return (high + low) / 2.0
+
+
+def _talib_wclprice(high, low, close):
+    return (high + low + 2.0 * close) / 4.0
+
+
+def _talib_avgprice(open_, high, low, close):
+    return (open_ + high + low + close) / 4.0
+
+
 def _alpha101_002(open_, close, volume):
     log_volume = np.log(volume.mask(volume <= 0))
     x = _expanding_rank(qi.ts_diff(log_volume, periods=2))
@@ -3693,6 +3762,111 @@ _PARAMETERIZED_FACTORS = (
 )
 
 
+_TALIB_FACTORS = (
+    *tuple(
+        parameterized_spec(
+            name=f"talib_SMA_{window}", function=qi.ma,
+            inputs={"series": "daily.close"}, params={"window": window},
+            lookback=window, category="talib", aliases=(f"SMA{window}",),
+        )
+        for window in (5, 10, 20, 60)
+    ),
+    *tuple(
+        parameterized_spec(
+            name=f"talib_RSI_{window}", function=qi.rsi,
+            inputs={"close": "daily.close"}, params={"window": window},
+            lookback=window, category="talib",
+        )
+        for window in (6, 14, 21)
+    ),
+    parameterized_spec(
+        name="talib_MOM_10", function=qi.momentum,
+        inputs={"close": "daily.close"}, params={"window": 10}, lookback=10,
+        category="talib", aliases=("MOM10_TALIB",),
+    ),
+    parameterized_spec(
+        name="talib_ROC_12", function=qi.roc,
+        inputs={"close": "daily.close"}, params={"window": 12}, lookback=12,
+        category="talib", aliases=("ROC12_TALIB",),
+    ),
+    parameterized_spec(
+        name="talib_CCI_20", function=qi.cci,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        params={"window": 20}, lookback=20, category="talib", aliases=("CCI20_TALIB",),
+    ),
+    parameterized_spec(
+        name="talib_WILLR_14", function=qi.wr,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        params={"window": 14}, lookback=14, category="talib", aliases=("WILLR14_TALIB",),
+    ),
+    *tuple(
+        parameterized_spec(
+            name=f"talib_ATR_{window}", function=_talib_atr,
+            inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+            params={"window": window}, lookback=window, category="talib",
+        )
+        for window in (14, 21)
+    ),
+    *tuple(
+        parameterized_spec(
+            name=f"talib_NATR_{window}", function=_talib_natr,
+            inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+            params={"window": window}, lookback=window, category="talib",
+            aliases=(f"NATR{window}_TALIB",),
+        )
+        for window in (14, 21)
+    ),
+    parameterized_spec(
+        name="talib_OBV", function=_talib_obv,
+        inputs={"close": "daily.close", "volume": "daily.volume"},
+        category="talib", aliases=("OBV_TALIB",),
+    ),
+    parameterized_spec(
+        name="talib_MFI_14", function=_talib_mfi,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        params={"window": 14}, lookback=14, category="talib", aliases=("MFI14_TALIB",),
+    ),
+    parameterized_spec(
+        name="talib_AD", function=_talib_ad,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        category="talib", aliases=("AD_TALIB",),
+    ),
+    *tuple(
+        parameterized_spec(
+            name=f"talib_STDDEV_{window}", function=_talib_stddev,
+            inputs={"series": "daily.close"}, params={"window": window},
+            lookback=window, category="talib", aliases=(f"STDDEV{window}_TALIB",),
+        )
+        for window in (20,)
+    ),
+    parameterized_spec(
+        name="talib_VAR_20", function=_talib_var,
+        inputs={"series": "daily.close"}, params={"window": 20}, lookback=20,
+        category="talib", aliases=("VAR20_TALIB",),
+    ),
+    parameterized_spec(
+        name="talib_MEDPRICE", function=_talib_medprice,
+        inputs={"high": "daily.high", "low": "daily.low"}, category="talib",
+    ),
+    parameterized_spec(
+        name="talib_TYPPRICE", function=_talib_typprice,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"}, category="talib",
+    ),
+    parameterized_spec(
+        name="talib_WCLPRICE", function=_talib_wclprice,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"}, category="talib",
+    ),
+    parameterized_spec(
+        name="talib_AVGPRICE", function=_talib_avgprice,
+        inputs={"open_": "daily.open", "high": "daily.high", "low": "daily.low", "close": "daily.close"}, category="talib",
+    ),
+    parameterized_spec(
+        name="talib_TRANGE", function=_talib_trange,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"}, category="talib",
+    ),
+)
+
+
 def _specs() -> tuple[FactorSpec, ...]:
     return tuple(
         value.factor_spec
@@ -3701,4 +3875,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS

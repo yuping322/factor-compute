@@ -13666,7 +13666,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 656,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_SMA_10",
@@ -13676,7 +13676,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 667,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_SMA_20",
@@ -13686,7 +13686,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 678,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_SMA_60",
@@ -13696,7 +13696,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 689,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_EMA_12",
@@ -13732,7 +13732,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 736,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_RSI_14",
@@ -13743,7 +13743,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 747,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_RSI_21",
@@ -13753,7 +13753,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 758,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_BBANDS_20",
@@ -13773,7 +13773,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 785,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_ATR_21",
@@ -13783,7 +13783,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 796,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_STOCH",
@@ -13839,7 +13839,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 868,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_ROC_12",
@@ -13849,7 +13849,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 879,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_CCI_20",
@@ -13859,7 +13859,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 890,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_WILLR_14",
@@ -13869,7 +13869,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 901,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_OBV",
@@ -13879,7 +13879,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 914,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_MFI_14",
@@ -13889,7 +13889,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 924,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_AD",
@@ -13899,7 +13899,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 935,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_AROON_14",
@@ -13927,7 +13927,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 971,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_VAR_20",
@@ -13935,7 +13935,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 982,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_LINEARREG_14",
@@ -13969,7 +13969,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 1025,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_TYPPRICE",
@@ -13977,7 +13977,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 1033,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_WCLPRICE",
@@ -13985,7 +13985,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 1041,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_AVGPRICE",
@@ -13993,7 +13993,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 1049,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_MAMA",
@@ -14033,7 +14033,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 1185,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_NATR_21",
@@ -14041,7 +14041,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 1194,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_TRANGE",
@@ -14049,7 +14049,7 @@
       "source_file": "analysis_v2/factors/technical_talib.py",
       "source_line": 1204,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "talib_PPO",
