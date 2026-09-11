@@ -62,6 +62,10 @@ class FactorCatalog:
             key = alias.lower()
             existing = self._aliases.get(key)
             if existing is not None and existing != spec.name:
+                if key == spec.name.lower():
+                    # Canonical names take precedence over aliases, matching the
+                    # legacy registry's direct-name lookup behavior.
+                    continue
                 raise ValueError(f"alias {alias!r} maps to both {existing!r} and {spec.name!r}")
             self._aliases[key] = spec.name
         return spec
@@ -78,7 +82,7 @@ class FactorCatalog:
 
     def get(self, name: str) -> FactorSpec:
         try:
-            return self._by_name[self._aliases.get(name.lower(), name)]
+            return self._by_name.get(name) or self._by_name[self._aliases.get(name.lower(), name)]
         except KeyError as exc:
             raise KeyError(f"unknown factor: {name}") from exc
 

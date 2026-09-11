@@ -136,7 +136,7 @@ def obv(close, volume):
     return qi.obv(close, volume)
 
 
-@factor(name="cmf_20", inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"}, lookback=20, category="volume", aliases=("CMF20",))
+@factor(name="cmf_20", inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"}, lookback=20, category="volume", aliases=("CMF20", "CMF_20", "cmf"))
 def cmf_20(high, low, close, volume):
     return qi.cmf(high, low, close, volume, window=20)
 

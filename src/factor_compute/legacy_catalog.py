@@ -19,14 +19,18 @@ def pending_specs(existing: set[str], existing_aliases: set[str] | None = None) 
     seen = set(existing)
     alias_owner: dict[str, str] = {}
     blocked_aliases = {item.lower() for item in (existing_aliases or set())}
+    grouped: dict[str, dict] = {}
     for record in payload["records"]:
+        name = record.get("canonical_name")
+        if isinstance(name, str):
+            grouped.setdefault(name, {**record, "aliases": []})["aliases"].extend(
+                alias for alias in record.get("aliases", ()) if isinstance(alias, str)
+            )
+    for record in grouped.values():
         name = record.get("canonical_name")
         if not isinstance(name, str) or name in seen:
             continue
-        if name.lower() in blocked_aliases:
-            # Preserve the first legacy alias owner, matching FactorRegistry.
-            continue
-        aliases = tuple(alias for alias in record.get("aliases", ()) if isinstance(alias, str))
+        aliases = tuple(dict.fromkeys(record.get("aliases", ())))
         aliases = tuple(
             alias
             for alias in aliases

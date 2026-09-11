@@ -91,6 +91,11 @@ def test_first_cohort_matches_quant_core() -> None:
 def test_manifest_and_alias_contract() -> None:
     entries = load_legacy_manifest()
     assert len(entries) > 1300
+    for entry in entries:
+        if entry.canonical_name is not None:
+            assert CATALOG.get(entry.canonical_name)
+        for alias in entry.aliases:
+            assert CATALOG.get(alias)
     assert CATALOG.get("MA5").name == "ma_5"
     assert CATALOG.get("ma5").name == "ma_5"
     assert CATALOG.get("ROC_10").name == "roc_10"
