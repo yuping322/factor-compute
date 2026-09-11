@@ -155,6 +155,7 @@ MIGRATED_NAMES = {
     "return_max_1m",
     "turnover_mean_1m",
     "corr_close_turnover",
+    "gs_ret_std_20",
     "sharpe_ratio_20",
     "sharpe_ratio_60",
     "sharpe_ratio_120",

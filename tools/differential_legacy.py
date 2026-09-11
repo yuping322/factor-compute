@@ -75,6 +75,7 @@ def main() -> None:
             "daily.close": close,
             "daily.turnover_rate": close / 100.0,
         },
+        "gs_ret_std_20": {"daily.close": close},
         "macdc": {"daily.close": close},
         "vwap": {"daily.close": close, "daily.volume": close * 100.0},
         "force_index": {"daily.close": close, "daily.volume": close * 100.0},
@@ -202,6 +203,8 @@ def main() -> None:
             panels = {key: value.tail(120) for key, value in panels.items()}
         elif name in {"ln_volume_mean_1m", "return_max_1m"}:
             panels = {key: value.tail(60) for key, value in panels.items()}
+        elif name == "gs_ret_std_20":
+            panels = {key: value.tail(40) for key, value in panels.items()}
         input_panels = {
             key.rsplit(".", 1)[-1]: value for key, value in panels.items()
         }

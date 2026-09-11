@@ -445,6 +445,10 @@ def _gs_return_max_1m(close):
 def _gs_corr_close_turnover(close, turnover):
     return _strict_corr(close, turnover, window=20)
 
+
+def _gs_ret_std(close, *, window: int = 20):
+    return qi.ts_std(_simple_returns(close), window=window)
+
 _ADVANCED_VOLATILITY_FACTORS = (
     parameterized_spec(
         name="atr_norm",
@@ -542,6 +546,15 @@ _GUOSHENG_FACTORS = (
         lookback=20,
         category="guosheng",
         aliases=("corr_close_turnover",),
+    ),
+    parameterized_spec(
+        name="gs_ret_std_20",
+        function=_gs_ret_std,
+        inputs={"close": "daily.close"},
+        params={"window": 20},
+        lookback=20,
+        category="guosheng",
+        aliases=("gs_ret_std_20", "GS_RET_STD_20", "ret_std_20"),
     ),
 )
 
