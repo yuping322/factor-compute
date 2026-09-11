@@ -1268,6 +1268,13 @@ def _alpha101_064(close):
     return np.sign(delta) * qi.ts_rank(delta.abs(), window=10)
 
 
+def _alpha101_041(open_, close):
+    product = qi.ts_sum(open_, window=5) * qi.ts_sum(close, window=5)
+    delta = product - qi.ref(product, periods=10)
+    total = delta.abs().fillna(0.0).cumsum().mask(delta.abs().fillna(0.0).cumsum() == 0)
+    return -delta * 10.0 / total
+
+
 _QLIB_ALPHA_FACTORS = (
     parameterized_spec(
         name="alpha101_038",
@@ -1329,6 +1336,14 @@ _QLIB_ALPHA_FACTORS = (
         category="alpha101",
         aliases=("alpha040", "Alpha040"),
         description="Alpha101 #040: rolling open-close correlation.",
+    ),
+    parameterized_spec(
+        name="alpha101_041",
+        function=_alpha101_041,
+        inputs={"open_": "daily.open", "close": "daily.close"},
+        lookback=15,
+        category="alpha101",
+        aliases=("alpha041", "Alpha041"),
     ),
     parameterized_spec(
         name="alpha101_050",

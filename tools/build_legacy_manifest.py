@@ -222,6 +222,7 @@ MIGRATED_NAMES = {
     "alpha101_009",
     "alpha101_034",
     "alpha101_040",
+    "alpha101_041",
     "alpha101_052",
     "alpha101_053",
     "alpha101_038",
