@@ -177,6 +177,14 @@ def main() -> None:
             },
         "alpha101_016": {"daily.high": high, "daily.close": close},
         "alpha101_005": {"daily.close": close},
+        "alpha101_002": {
+            "daily.open": open_,
+            "daily.close": close,
+            "daily.volume": close * 100.0,
+        },
+        "alpha101_003": {"daily.open": open_, "daily.volume": close * 100.0},
+        "alpha101_004": {"daily.low": low},
+        "alpha101_007": {"daily.open": open_, "daily.close": close},
         "alpha101_008": {
             "daily.high": high,
             "daily.low": low,

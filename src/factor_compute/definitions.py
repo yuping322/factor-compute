@@ -1609,6 +1609,33 @@ def _alpha101_049(volume):
     return qi.ts_rank(ratio, window=20)
 
 
+def _alpha101_002(open_, close, volume):
+    log_volume = np.log(volume.mask(volume <= 0))
+    x = _expanding_rank(qi.ts_diff(log_volume, periods=2))
+    y = _expanding_rank((close - open_) / open_.mask(open_ == 0))
+    result = -_strict_corr(x, y, window=6)
+    # Delta(volume, 2) contributes two leading NaNs before correlation.
+    result.iloc[:7] = np.nan
+    return result
+
+
+def _alpha101_003(open_, volume):
+    return -_strict_corr(_expanding_rank(open_), _expanding_rank(volume), window=10)
+
+
+def _alpha101_004(low):
+    return -qi.ts_rank(_expanding_rank(low), window=9)
+
+
+def _alpha101_007(open_, close):
+    return (
+        2.21 * _expanding_rank(close)
+        - 0.51 * _expanding_rank(qi.ts_rank(close, window=9))
+        - 1.6 * _expanding_rank(qi.ts_diff(close, periods=6))
+        - 1.2 * _expanding_rank(qi.ts_rank(open_, window=9))
+    )
+
+
 def _alpha101_041(open_, close):
     product = qi.ts_sum(open_, window=5) * qi.ts_sum(close, window=5)
     delta = product - qi.ref(product, periods=10)
@@ -1617,6 +1644,38 @@ def _alpha101_041(open_, close):
 
 
 _QLIB_ALPHA_FACTORS = (
+    parameterized_spec(
+        name="alpha101_002",
+        function=_alpha101_002,
+        inputs={"open_": "daily.open", "close": "daily.close", "volume": "daily.volume"},
+        lookback=10,
+        category="alpha101",
+        aliases=("alpha002", "Alpha002"),
+    ),
+    parameterized_spec(
+        name="alpha101_003",
+        function=_alpha101_003,
+        inputs={"open_": "daily.open", "volume": "daily.volume"},
+        lookback=10,
+        category="alpha101",
+        aliases=("alpha003", "Alpha003"),
+    ),
+    parameterized_spec(
+        name="alpha101_004",
+        function=_alpha101_004,
+        inputs={"low": "daily.low"},
+        lookback=9,
+        category="alpha101",
+        aliases=("alpha004", "Alpha004"),
+    ),
+    parameterized_spec(
+        name="alpha101_007",
+        function=_alpha101_007,
+        inputs={"open_": "daily.open", "close": "daily.close"},
+        lookback=9,
+        category="alpha101",
+        aliases=("alpha007", "Alpha007"),
+    ),
     parameterized_spec(
         name="alpha101_013",
         function=_alpha101_013,
