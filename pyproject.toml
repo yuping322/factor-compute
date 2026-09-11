@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "factor-compute"
+version = "0.1.0.dev0"
+description = "Independent panel-native factor computation shell backed by quant-core"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=1.26,<2.5",
+  "pandas>=2.2,<3",
+  "quant-core @ git+https://github.com/yuping322/quant-core.git@78f9f45",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/factor_compute"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"

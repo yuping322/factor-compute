@@ -1,0 +1,32 @@
+# analysis_v2 migration ledger
+
+`legacy_manifest.json` is a syntax-only snapshot of every literal
+`FactorRegistry.register(...)` call found in the source repository. It freezes the
+legacy canonical names, aliases, source locations, and unresolved dynamic names
+before implementation changes begin. The copy under
+`src/factor_compute/data/` is shipped with the package so compatibility tooling does
+not import or depend on `analysis_v2`.
+
+Migration status is tracked per record:
+
+- `migrated`: implemented as a pure `FactorSpec` and backed by quant-core;
+- `pending`: implementation still needs to move;
+- `duplicate-registration`: the old registry registered the same name more than once;
+- `unresolved`: the old name was constructed dynamically and needs an explicit review.
+
+The first cohort (`ma_*`, `ema_*`, `rsi_*`, momentum/reversal, realized volatility,
+and value ratio) is executable in the new catalog. New code should call only
+`factor_compute.get_factors(...)`; the provider/loader is the sole data and PIT
+boundary. Parameterized families use `parameterized_spec(...)` so parameters are
+data rather than one Python class per window.
+
+## Required migration gates
+
+1. Freeze names, aliases, cache column names, and golden values.
+2. Pin quant-core and the NumPy/pandas compatibility range.
+3. Add a pure `FactorSpec` and differential test for each migrated output.
+4. Migrate parameterized families using data-driven specs.
+5. Keep expression, cross-sectional, financial, and PIT semantics in explicit
+   provider inputs; no factor function may perform I/O.
+6. Run `python tools/check_architecture.py` in CI to reject new `FactorBase` or
+   `compute_batch` implementations.

@@ -1,0 +1,134 @@
+"""Canonical factor definition protocol.
+
+Factor definitions are pure panel functions.  I/O, cache, PIT and scheduling stay in
+the runner/provider layer and never enter a factor function.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any, TypeAlias
+
+import pandas as pd
+
+Panel: TypeAlias = pd.Series | pd.DataFrame
+PanelFunction: TypeAlias = Callable[..., Panel]
+
+
+@dataclass(frozen=True, slots=True)
+class FactorSpec:
+    """Immutable metadata and pure computation function for one factor output."""
+
+    name: str
+    compute: PanelFunction
+    inputs: Mapping[str, str]
+    lookback: int = 0
+    category: str = ""
+    aliases: tuple[str, ...] = ()
+    description: str = ""
+    status: str = "active"
+
+    def __post_init__(self) -> None:
+        if not self.name or not self.name.strip():
+            raise ValueError("factor name must be non-empty")
+        if self.lookback < 0:
+            raise ValueError("lookback must be non-negative")
+        if self.status not in {"active", "deprecated", "retired"}:
+            raise ValueError("status must be active, deprecated, or retired")
+        if not callable(self.compute):
+            raise TypeError("compute must be callable")
+        object.__setattr__(self, "inputs", dict(self.inputs))
+        object.__setattr__(self, "aliases", tuple(self.aliases))
+
+
+class FactorCatalog:
+    """Deterministic name/alias lookup for immutable factor specifications."""
+
+    def __init__(self, specs: tuple[FactorSpec, ...] = ()) -> None:
+        self._by_name: dict[str, FactorSpec] = {}
+        self._aliases: dict[str, str] = {}
+        self._frozen = False
+        for spec in specs:
+            self.add(spec)
+
+    def add(self, spec: FactorSpec) -> FactorSpec:
+        if self._frozen:
+            raise RuntimeError("factor catalog is frozen")
+        if spec.name in self._by_name:
+            raise ValueError(f"duplicate factor name: {spec.name}")
+        self._by_name[spec.name] = spec
+        for alias in (spec.name, *spec.aliases):
+            key = alias.lower()
+            existing = self._aliases.get(key)
+            if existing is not None and existing != spec.name:
+                raise ValueError(f"alias {alias!r} maps to both {existing!r} and {spec.name!r}")
+            self._aliases[key] = spec.name
+        return spec
+
+    def freeze(self) -> "FactorCatalog":
+        """Prevent accidental runtime registration after application startup."""
+
+        self._frozen = True
+        return self
+
+    @property
+    def is_frozen(self) -> bool:
+        return self._frozen
+
+    def get(self, name: str) -> FactorSpec:
+        try:
+            return self._by_name[self._aliases.get(name.lower(), name)]
+        except KeyError as exc:
+            raise KeyError(f"unknown factor: {name}") from exc
+
+    def list(self, *, category: str | None = None, status: str | None = "active") -> list[str]:
+        return [
+            spec.name
+            for spec in self._by_name.values()
+            if (category is None or spec.category == category)
+            and (status is None or spec.status == status)
+        ]
+
+    def values(self) -> tuple[FactorSpec, ...]:
+        return tuple(self._by_name.values())
+
+
+def factor(
+    *,
+    name: str,
+    inputs: Mapping[str, str],
+    lookback: int = 0,
+    category: str = "",
+    aliases: tuple[str, ...] = (),
+    description: str = "",
+    status: str = "active",
+) -> Callable[[PanelFunction], PanelFunction]:
+    """Decorator attaching canonical metadata to a pure panel function."""
+
+    def decorate(fn: PanelFunction) -> PanelFunction:
+        spec = FactorSpec(
+            name=name,
+            compute=fn,
+            inputs=inputs,
+            lookback=lookback,
+            category=category,
+            aliases=aliases,
+            description=description,
+            status=status,
+        )
+        setattr(fn, "factor_spec", spec)
+        return fn
+
+    return decorate
+
+
+def specs_from_module(module: Any) -> tuple[FactorSpec, ...]:
+    """Collect decorated functions from a definitions module."""
+
+    specs = []
+    for value in vars(module).values():
+        spec = getattr(value, "factor_spec", None)
+        if isinstance(spec, FactorSpec):
+            specs.append(spec)
+    return tuple(specs)

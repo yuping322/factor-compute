@@ -1,0 +1,167 @@
+"""Build a deterministic inventory of analysis_v2 factor registrations.
+
+The new repository keeps this manifest as the migration contract.  It is produced
+from syntax only: importing analysis_v2 would execute registries and potentially
+perform data access, which is deliberately forbidden during migration.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import json
+from pathlib import Path
+
+
+MIGRATED_NAMES = {
+    "ma_5",
+    "ma_10",
+    "ma_20",
+    "ma_60",
+    "ema_5",
+    "ema_12",
+    "ema_20",
+    "rsi_6",
+    "rsi_14",
+    "momentum_20",
+    "reversal_20",
+    "realized_volatility_20",
+    "value_ratio",
+    "ma_120",
+    "ema_10",
+    "ema_26",
+    "momentum_10",
+    "roc_6",
+    "roc_12",
+    "roc_20",
+    "bias_5",
+    "bias_20",
+    "boll_width",
+    "atr_14",
+    "wr_14",
+    "cci_14",
+    "obv",
+    "cmf_20",
+    "mfi_14",
+    "vwma_20",
+    "vol_ratio",
+}
+
+
+def _literal(node: ast.AST):
+    try:
+        return ast.literal_eval(node)
+    except (ValueError, TypeError):
+        return None
+
+
+def _call_name(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Attribute):
+        parent = _call_name(node.value)
+        return f"{parent}.{node.attr}" if parent else node.attr
+    if isinstance(node, ast.Name):
+        return node.id
+    return None
+
+
+def _registration(call: ast.Call, *, path: Path, kind: str) -> dict[str, object] | None:
+    if not call.args:
+        return None
+    name = _literal(call.args[0])
+    if not isinstance(name, str):
+        return {
+            "canonical_name": None,
+            "aliases": [],
+            "source_file": path.as_posix(),
+            "source_line": call.lineno,
+            "registration_kind": kind,
+            "status": "unresolved",
+        }
+    aliases: list[str] = []
+    for kw in call.keywords:
+        if kw.arg != "aliases":
+            continue
+        value = _literal(kw.value)
+        if isinstance(value, (list, tuple)):
+            aliases = [item for item in value if isinstance(item, str)]
+    return {
+        "canonical_name": name,
+        "aliases": aliases,
+        "source_file": path.as_posix(),
+        "source_line": call.lineno,
+        "registration_kind": kind,
+        "status": "migrated" if name in MIGRATED_NAMES else "pending",
+    }
+
+
+def build(source: Path) -> dict[str, object]:
+    root = source / "analysis_v2" / "factors"
+    records: list[dict[str, object]] = []
+    factor_classes = 0
+    compute_methods = 0
+    compute_batch_methods = 0
+    for path in sorted(root.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ClassDef) and any(
+                isinstance(base, ast.Name)
+                and base.id in {"FactorBase", "VectorizedFactorBase", "ExpressionFactor"}
+                for base in node.bases
+            ):
+                factor_classes += 1
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                compute_methods += node.name == "compute"
+                compute_batch_methods += node.name == "compute_batch"
+            if isinstance(node, ast.Call) and _call_name(node.func) == "FactorRegistry.register":
+                record = _registration(node, path=path.relative_to(source), kind="registry")
+                if record:
+                    records.append(record)
+            elif isinstance(node, ast.Call) and _call_name(node.func) == "register_factor":
+                record = _registration(node, path=path.relative_to(source), kind="helper")
+                if record:
+                    records.append(record)
+
+    # Keep first occurrence ordering for compatibility while making duplicate
+    # registrations explicit rather than silently collapsing them.
+    by_name: dict[str, int] = {}
+    for record in records:
+        name = record["canonical_name"]
+        if isinstance(name, str):
+            by_name[name] = by_name.get(name, 0) + 1
+    for record in records:
+        name = record["canonical_name"]
+        if isinstance(name, str) and by_name[name] > 1:
+            record["status"] = "duplicate-registration"
+
+    aliases = sum(len(record["aliases"]) for record in records)
+    return {
+        "schema_version": 1,
+        "source": "analysis_v2/analysis_v2/factors",
+        "records": records,
+        "summary": {
+            "registration_records": len(records),
+            "literal_canonical_names": sum(
+                record["canonical_name"] is not None for record in records
+            ),
+            "alias_entries": aliases,
+            "unresolved_names": sum(record["canonical_name"] is None for record in records),
+            "factor_classes": factor_classes,
+            "compute_methods": compute_methods,
+            "compute_batch_methods": compute_batch_methods,
+        },
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("source", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    payload = build(args.source)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(payload["summary"], ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,174 @@
+"""First migrated factor cohort backed entirely by quant-core."""
+
+from __future__ import annotations
+
+import quant_core.factors as qf
+import quant_core.indicators as qi
+
+from .spec import FactorSpec, factor
+
+
+@factor(name="ma_5", inputs={"close": "daily.close"}, lookback=5, category="technical", aliases=("MA5", "ma5"))
+def ma_5(close):
+    return qi.ma(close, window=5)
+
+
+@factor(name="ma_10", inputs={"close": "daily.close"}, lookback=10, category="technical", aliases=("MA10", "ma10"))
+def ma_10(close):
+    return qi.ma(close, window=10)
+
+
+@factor(name="ma_20", inputs={"close": "daily.close"}, lookback=20, category="technical", aliases=("MA20", "ma20"))
+def ma_20(close):
+    return qi.ma(close, window=20)
+
+
+@factor(name="ma_60", inputs={"close": "daily.close"}, lookback=60, category="technical", aliases=("MA60", "ma60"))
+def ma_60(close):
+    return qi.ma(close, window=60)
+
+
+@factor(name="ma_120", inputs={"close": "daily.close"}, lookback=120, category="technical", aliases=("MA120", "ma120"))
+def ma_120(close):
+    return qi.ma(close, window=120)
+
+
+@factor(name="ema_5", inputs={"close": "daily.close"}, lookback=5, category="technical", aliases=("EMA5", "ema5"))
+def ema_5(close):
+    return qi.ema(close, span=5)
+
+
+@factor(name="ema_12", inputs={"close": "daily.close"}, lookback=12, category="technical", aliases=("EMA12", "ema12"))
+def ema_12(close):
+    return qi.ema(close, span=12)
+
+
+@factor(name="ema_20", inputs={"close": "daily.close"}, lookback=20, category="technical", aliases=("EMA20", "ema20"))
+def ema_20(close):
+    return qi.ema(close, span=20)
+
+
+@factor(name="ema_10", inputs={"close": "daily.close"}, lookback=10, category="technical", aliases=("EMA10", "ema10"))
+def ema_10(close):
+    return qi.ema(close, span=10)
+
+
+@factor(name="ema_26", inputs={"close": "daily.close"}, lookback=26, category="technical", aliases=("EMA26", "ema26"))
+def ema_26(close):
+    return qi.ema(close, span=26)
+
+
+@factor(name="rsi_6", inputs={"close": "daily.close"}, lookback=6, category="technical", aliases=("RSI6", "rsi6"))
+def rsi_6(close):
+    return qi.rsi(close, window=6)
+
+
+@factor(name="rsi_14", inputs={"close": "daily.close"}, lookback=14, category="technical", aliases=("RSI14", "rsi14"))
+def rsi_14(close):
+    return qi.rsi(close, window=14)
+
+
+@factor(name="momentum_20", inputs={"close": "daily.close"}, lookback=20, category="momentum", aliases=("MOM20",))
+def momentum_20(close):
+    return qf.momentum(close, window=20)
+
+
+@factor(name="reversal_20", inputs={"close": "daily.close"}, lookback=20, category="momentum", aliases=("REV20",))
+def reversal_20(close):
+    return qf.reversal(close, window=20)
+
+
+@factor(name="momentum_10", inputs={"close": "daily.close"}, lookback=10, category="momentum", aliases=("MOMENTUM10",))
+def momentum_10(close):
+    return qf.momentum(close, window=10)
+
+
+@factor(name="roc_6", inputs={"close": "daily.close"}, lookback=6, category="momentum", aliases=("ROC6",))
+def roc_6(close):
+    return qi.roc(close, window=6)
+
+
+@factor(name="roc_12", inputs={"close": "daily.close"}, lookback=12, category="momentum", aliases=("ROC12",))
+def roc_12(close):
+    return qi.roc(close, window=12)
+
+
+@factor(name="roc_20", inputs={"close": "daily.close"}, lookback=20, category="momentum", aliases=("ROC20",))
+def roc_20(close):
+    return qi.roc(close, window=20)
+
+
+@factor(name="bias_5", inputs={"close": "daily.close"}, lookback=5, category="momentum", aliases=("BIAS5",))
+def bias_5(close):
+    return qi.bias(close, window=5)
+
+
+@factor(name="bias_20", inputs={"close": "daily.close"}, lookback=20, category="momentum", aliases=("BIAS20",))
+def bias_20(close):
+    return qi.bias(close, window=20)
+
+
+@factor(name="boll_width", inputs={"close": "daily.close"}, lookback=20, category="volatility", aliases=("BOLL_WIDTH",))
+def boll_width(close):
+    return qi.boll_width(close, window=20, num_std=2.0, relative=False)
+
+
+@factor(name="atr_14", inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"}, lookback=14, category="volatility", aliases=("ATR14", "atr14"))
+def atr_14(high, low, close):
+    return qi.atr(high, low, close, window=14)
+
+
+@factor(name="wr_14", inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"}, lookback=14, category="technical", aliases=("WR14",))
+def wr_14(high, low, close):
+    return qi.wr(high, low, close, window=14)
+
+
+@factor(name="cci_14", inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"}, lookback=14, category="technical", aliases=("CCI14",))
+def cci_14(high, low, close):
+    return qi.cci(high, low, close, window=14)
+
+
+@factor(name="obv", inputs={"close": "daily.close", "volume": "daily.volume"}, category="volume")
+def obv(close, volume):
+    return qi.obv(close, volume)
+
+
+@factor(name="cmf_20", inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"}, lookback=20, category="volume", aliases=("CMF20",))
+def cmf_20(high, low, close, volume):
+    return qi.cmf(high, low, close, volume, window=20)
+
+
+@factor(name="mfi_14", inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"}, lookback=14, category="volume", aliases=("MFI14",))
+def mfi_14(high, low, close, volume):
+    return qi.mfi(high, low, close, volume, window=14)
+
+
+@factor(name="vwma_20", inputs={"close": "daily.close", "volume": "daily.volume"}, lookback=20, category="volume", aliases=("VWMA20",))
+def vwma_20(close, volume):
+    return qi.vwma(close, volume, window=20)
+
+
+@factor(name="vol_ratio", inputs={"volume": "daily.volume"}, lookback=5, category="volume", aliases=("VOL_RATIO",))
+def vol_ratio(volume):
+    return qi.vol_ratio(volume, window=5)
+
+
+@factor(name="realized_volatility_20", inputs={"returns": "daily.returns"}, lookback=20, category="volatility")
+def realized_volatility_20(returns):
+    return qf.realized_volatility(returns, window=20, ddof=1, periods_per_year=252.0)
+
+
+@factor(name="value_ratio", inputs={"numerator": "fundamental.numerator", "denominator": "fundamental.denominator"}, category="valuation")
+def value_ratio(numerator, denominator):
+    return qf.value_ratio(numerator, denominator, zero_denominator="nan")
+
+
+def _specs() -> tuple[FactorSpec, ...]:
+    return tuple(
+        value.factor_spec
+        for value in globals().values()
+        if hasattr(value, "factor_spec")
+    )
+
+
+FACTORS = _specs()

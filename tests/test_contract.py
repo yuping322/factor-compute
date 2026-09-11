@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+import quant_core.factors as qf
+import quant_core.indicators as qi
+
+from factor_compute import (
+    CATALOG,
+    FactorCatalog,
+    get_factors,
+    load_legacy_manifest,
+    migration_status,
+    parameterized_spec,
+)
+
+
+def _panel() -> pd.DataFrame:
+    dates = pd.date_range("2024-01-01", periods=40, freq="D")
+    return pd.DataFrame(
+        {
+            "AAA": np.linspace(10.0, 20.0, len(dates)),
+            "BBB": np.linspace(20.0, 10.0, len(dates)),
+        },
+        index=dates,
+    )
+
+
+def test_first_cohort_matches_quant_core() -> None:
+    close = _panel()
+    returns = close.pct_change()
+    result = get_factors(
+        ["MA5", "ema_12", "RSI14", "momentum_20", "reversal_20", "realized_volatility_20"],
+        panels={"daily.close": close, "daily.returns": returns},
+    )
+    assert result.index.names == ["date", "symbol"]
+    assert list(result.columns) == [
+        "ma_5",
+        "ema_12",
+        "rsi_14",
+        "momentum_20",
+        "reversal_20",
+        "realized_volatility_20",
+    ]
+    expected = pd.DataFrame(
+        {
+            "ma_5": qi.ma(close, window=5).stack(future_stack=True),
+            "ema_12": qi.ema(close, span=12).stack(future_stack=True),
+            "rsi_14": qi.rsi(close, window=14).stack(future_stack=True),
+            "momentum_20": qf.momentum(close, window=20).stack(future_stack=True),
+            "reversal_20": qf.reversal(close, window=20).stack(future_stack=True),
+            "realized_volatility_20": qf.realized_volatility(
+                returns, window=20, ddof=1, periods_per_year=252.0
+            ).stack(future_stack=True),
+        }
+    )
+    expected.index.names = ["date", "symbol"]
+    pd.testing.assert_frame_equal(result, expected)
+
+
+def test_manifest_and_alias_contract() -> None:
+    entries = load_legacy_manifest()
+    assert len(entries) > 1300
+    assert CATALOG.get("MA5").name == "ma_5"
+    assert CATALOG.get("ma5").name == "ma_5"
+    assert migration_status("MA5") == "migrated"
+    assert migration_status("definitely_not_a_factor") == "pending"
+
+
+def test_parameterized_family_is_data_not_a_class() -> None:
+    spec = parameterized_spec(
+        name="ma_7",
+        function=qi.ma,
+        inputs={"series": "daily.close"},
+        params={"window": 7},
+        lookback=7,
+    )
+    result = FactorCatalog((spec,))
+    assert result.get("ma_7") is spec

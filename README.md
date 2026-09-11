@@ -1,0 +1,47 @@
+# factor-compute
+
+独立的、面板原生的因子计算仓库。原 `analysis_v2` 不作为运行时依赖，也不被修改。
+
+## 边界
+
+- `quant-core`：无状态指标、因子算子和统计计算。
+- `factor-compute`：因子清单、输入字段映射、PIT/复权/缓存适配和业务入口。
+- 数据源、Parquet/数据库和策略仍由调用方提供。
+
+## 唯一因子写法
+
+每个正式因子都是一个 `FactorSpec`，计算函数只接收对齐好的宽面板并返回一个宽面板：
+
+```python
+from factor_compute.catalog import factor
+from quant_core.factors import momentum
+
+
+@factor(
+    name="momentum_20",
+    inputs={"close": "daily.close"},
+    lookback=20,
+    category="momentum",
+)
+def momentum_20(close):
+    return momentum(close, window=20)
+```
+
+业务调用统一为：
+
+```python
+from factor_compute import get_factors
+
+frame = get_factors(
+    ["momentum_20", "rsi_14"],
+    panels={"daily.close": close_panel},
+)
+```
+
+返回值是 `MultiIndex(date, symbol)`、列为因子名的 DataFrame。
+
+## 状态
+
+当前仓库包含统一运行时和第一批技术/动量/波动率样板。剩余因子按迁移清单逐批加入，旧
+名称、别名和缓存列名由 manifest/契约测试锁定。
+

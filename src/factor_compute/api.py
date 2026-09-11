@@ -1,0 +1,27 @@
+"""Small business-facing API."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+
+import pandas as pd
+
+from .catalog import CATALOG
+from .runner import FactorRunner, PanelLoader
+
+
+def get_factors(
+    names: Sequence[str],
+    *,
+    panels: Mapping[str, pd.DataFrame] | None = None,
+    loader: PanelLoader | None = None,
+    start: str | None = None,
+    end: str | None = None,
+    symbols: Sequence[str] | None = None,
+) -> pd.DataFrame:
+    """Compute named factors into a MultiIndex(date, symbol) DataFrame."""
+
+    return FactorRunner(CATALOG, loader=loader).compute(
+        names, panels=panels, start=start, end=end, symbols=symbols
+    )
+
