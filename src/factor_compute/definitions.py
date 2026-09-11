@@ -1650,6 +1650,50 @@ def _alpha191_029(close):
     return (close - mean) / mean.mask(mean == 0) * 100.0
 
 
+def _alpha191_002(high, low, close):
+    x = ((close - low) - (high - close)) / (high - low).mask(high == low)
+    return -qi.ts_diff(x, periods=1)
+
+
+def _alpha191_004(close, volume):
+    mean8 = qi.ma(close, window=8)
+    mean2 = qi.ma(close, window=2)
+    std8 = qi.ts_std(close, window=8)
+    vol_ratio = volume / qi.ma(volume, window=20).mask(qi.ma(volume, window=20) == 0)
+    cond1 = (mean8 + std8) < mean2
+    cond2 = mean2 < (mean8 - std8)
+    cond3 = vol_ratio >= 1.0
+    # Legacy ternary semantics: cond1 -> -1, then cond2/cond3 -> +1, else -1.
+    result = pd.DataFrame(-1.0, index=cond1.index, columns=cond1.columns)
+    result = result.mask((~cond1) & (cond2 | cond3), 1.0)
+    return result
+
+
+def _alpha191_005(high, volume):
+    corr = _strict_corr(qi.ts_rank(volume, window=5), qi.ts_rank(high, window=5), window=5)
+    return -corr.where(corr >= 3.0, 3.0)
+
+
+def _alpha191_006(open_, high):
+    return -_expanding_rank(np.sign(qi.ts_diff(open_ * 0.85 + high * 0.15, periods=4)))
+
+
+def _alpha191_008(high, low, close):
+    vw = (high + low + close) / 3.0
+    return -_expanding_rank(qi.ts_diff((high + low) / 2.0 * 0.2 + vw * 0.8, periods=4))
+
+
+def _alpha191_010(close):
+    returns = close / qi.ref(close, periods=1).mask(qi.ref(close, periods=1) == 0) - 1.0
+    # The positive branch uses the raw close (not the return), matching the
+    # legacy expression ``(RET < 0) ? Std(RET,20) : Close``.
+    # ``Series.where(ret < 0, close)`` treats the first NaN return as the
+    # false branch (close), matching the legacy ternary helper.
+    x = qi.ts_std(returns, window=20).where(returns < 0, close)
+    x = x**2
+    return _expanding_rank(qi.highest(x, window=5))
+
+
 def _alpha101_002(open_, close, volume):
     log_volume = np.log(volume.mask(volume <= 0))
     x = _expanding_rank(qi.ts_diff(log_volume, periods=2))
@@ -1685,6 +1729,54 @@ def _alpha101_041(open_, close):
 
 
 _QLIB_ALPHA_FACTORS = (
+    parameterized_spec(
+        name="alpha191_002",
+        function=_alpha191_002,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        lookback=1,
+        category="alpha191",
+        aliases=("alpha191_002", "Alpha191_002"),
+    ),
+    parameterized_spec(
+        name="alpha191_004",
+        function=_alpha191_004,
+        inputs={"close": "daily.close", "volume": "daily.volume"},
+        lookback=20,
+        category="alpha191",
+        aliases=("alpha191_004", "Alpha191_004"),
+    ),
+    parameterized_spec(
+        name="alpha191_005",
+        function=_alpha191_005,
+        inputs={"high": "daily.high", "volume": "daily.volume"},
+        lookback=5,
+        category="alpha191",
+        aliases=("alpha191_005", "Alpha191_005"),
+    ),
+    parameterized_spec(
+        name="alpha191_006",
+        function=_alpha191_006,
+        inputs={"open_": "daily.open", "high": "daily.high"},
+        lookback=5,
+        category="alpha191",
+        aliases=("alpha191_006", "Alpha191_006"),
+    ),
+    parameterized_spec(
+        name="alpha191_008",
+        function=_alpha191_008,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        lookback=5,
+        category="alpha191",
+        aliases=("alpha191_008", "Alpha191_008"),
+    ),
+    parameterized_spec(
+        name="alpha191_010",
+        function=_alpha191_010,
+        inputs={"close": "daily.close"},
+        lookback=20,
+        category="alpha191",
+        aliases=("alpha191_010", "Alpha191_010"),
+    ),
     parameterized_spec(
         name="alpha191_012",
         function=_alpha191_012,
