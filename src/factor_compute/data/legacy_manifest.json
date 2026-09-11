@@ -7743,7 +7743,7 @@
       "source_file": "analysis_v2/factors/production.py",
       "source_line": 121,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "prod_pv_anomaly_std",
@@ -7773,7 +7773,7 @@
       "source_file": "analysis_v2/factors/production.py",
       "source_line": 177,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "prod_amp_vol_std",
@@ -7813,7 +7813,7 @@
       "source_file": "analysis_v2/factors/production.py",
       "source_line": 257,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "prod_ret_amt_std",
@@ -7823,7 +7823,7 @@
       "source_file": "analysis_v2/factors/production.py",
       "source_line": 274,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "prod_vwap_price_std",
@@ -7853,7 +7853,7 @@
       "source_file": "analysis_v2/factors/production.py",
       "source_line": 335,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "prod_delta_pv_neg_corr",
@@ -7863,7 +7863,7 @@
       "source_file": "analysis_v2/factors/production.py",
       "source_line": 352,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "prod_indneut_pv_neg_corr",
@@ -7883,7 +7883,7 @@
       "source_file": "analysis_v2/factors/production.py",
       "source_line": 388,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "prod_indneut_price_momentum_pos",
@@ -7893,7 +7893,7 @@
       "source_file": "analysis_v2/factors/production.py",
       "source_line": 405,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "prod_indneut_ret_vol",
@@ -7903,7 +7903,7 @@
       "source_file": "analysis_v2/factors/production.py",
       "source_line": 429,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "prod_ret_vol_combo",
@@ -7913,7 +7913,7 @@
       "source_file": "analysis_v2/factors/production.py",
       "source_line": 448,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "prod_rel_volume_momentum",
@@ -8013,7 +8013,7 @@
       "source_file": "analysis_v2/factors/production.py",
       "source_line": 635,
       "registration_kind": "registry",
-      "status": "pending"
+      "status": "migrated"
     },
     {
       "canonical_name": "prod_low_turnover_20d",

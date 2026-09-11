@@ -2405,6 +2405,52 @@ def _aroon_down(low, *, window: int = 25):
     return result
 
 
+def _prod_rank(panel):
+    return qf.cross_rank(panel).fillna(0.5)
+
+
+def _prod_amt_std(amount):
+    return -_prod_rank(qi.ts_std(amount, window=10, min_periods=1))
+
+
+def _prod_close_rank_std(close):
+    return -_prod_rank(qi.ts_std(_prod_rank(close), window=15, min_periods=1))
+
+
+def _prod_close_std(close):
+    return -_prod_rank(qi.ts_std(close, window=15, min_periods=1))
+
+
+def _prod_ret_amt_std(close, amount):
+    return -_prod_rank(qi.ts_std(close.pct_change(fill_method=None) * amount, window=10, min_periods=1))
+
+
+def _prod_pv_neg_corr(close, volume):
+    return _prod_rank(-qi.ts_corr(close, volume, window=10))
+
+
+def _prod_delta_pv_neg_corr(close, volume):
+    return _prod_rank(-qi.ts_corr(qi.ts_diff(close, periods=5), qi.ts_diff(volume, periods=5), window=15))
+
+
+def _prod_price_momentum(close, *, positive: bool = False):
+    value = qi.ts_diff(close, periods=20)
+    return _prod_rank(value if positive else -value)
+
+
+def _prod_ret_vol(close):
+    return _prod_rank(-qi.ts_std(close.pct_change(fill_method=None), window=15, min_periods=1))
+
+
+def _prod_ret_vol_combo(close, volume):
+    ret = close.pct_change(fill_method=None)
+    return _prod_rank(-qi.ts_std(ret * volume, window=15, min_periods=1))
+
+
+def _prod_reversal_5d(close):
+    return -qi.roc(close, window=5)
+
+
 def _alpha101_002(open_, close, volume):
     log_volume = np.log(volume.mask(volume <= 0))
     x = _expanding_rank(qi.ts_diff(log_volume, periods=2))
@@ -3897,6 +3943,65 @@ _TECHNICAL_COMPAT_FACTORS = (
 )
 
 
+_PRODUCTION_FACTORS = (
+    parameterized_spec(
+        name="prod_amt_std", function=_prod_amt_std,
+        inputs={"amount": "daily.amount"}, lookback=10, category="production",
+        aliases=("PROD_AMT_STD",),
+    ),
+    parameterized_spec(
+        name="prod_close_rank_std", function=_prod_close_rank_std,
+        inputs={"close": "daily.close"}, lookback=15, category="production",
+        aliases=("PROD_CLOSE_RANK_STD",),
+    ),
+    parameterized_spec(
+        name="prod_close_std", function=_prod_close_std,
+        inputs={"close": "daily.close"}, lookback=15, category="production",
+        aliases=("PROD_CLOSE_STD",),
+    ),
+    parameterized_spec(
+        name="prod_ret_amt_std", function=_prod_ret_amt_std,
+        inputs={"close": "daily.close", "amount": "daily.amount"}, lookback=10,
+        category="production", aliases=("PROD_RET_AMT_STD",),
+    ),
+    parameterized_spec(
+        name="prod_pv_neg_corr_10d", function=_prod_pv_neg_corr,
+        inputs={"close": "daily.close", "volume": "daily.volume"}, lookback=10,
+        category="production", aliases=("PROD_PV_NEG_CORR_10D",),
+    ),
+    parameterized_spec(
+        name="prod_delta_pv_neg_corr", function=_prod_delta_pv_neg_corr,
+        inputs={"close": "daily.close", "volume": "daily.volume"}, lookback=20,
+        category="production", aliases=("PROD_DELTA_PV_NEG_CORR",),
+    ),
+    parameterized_spec(
+        name="prod_indneut_price_momentum", function=_prod_price_momentum,
+        inputs={"close": "daily.close"}, params={"positive": False}, lookback=20,
+        category="production", aliases=("PROD_INDNEUT_PRICE_MOMENTUM",),
+    ),
+    parameterized_spec(
+        name="prod_indneut_price_momentum_pos", function=_prod_price_momentum,
+        inputs={"close": "daily.close"}, params={"positive": True}, lookback=20,
+        category="production", aliases=("PROD_INDNEUT_PRICE_MOMENTUM_POS",),
+    ),
+    parameterized_spec(
+        name="prod_indneut_ret_vol", function=_prod_ret_vol,
+        inputs={"close": "daily.close"}, lookback=15, category="production",
+        aliases=("PROD_INDNEUT_RET_VOL",),
+    ),
+    parameterized_spec(
+        name="prod_ret_vol_combo", function=_prod_ret_vol_combo,
+        inputs={"close": "daily.close", "volume": "daily.volume"}, lookback=15,
+        category="production", aliases=("PROD_RET_VOL_COMBO",),
+    ),
+    parameterized_spec(
+        name="prod_reversal_5d", function=_prod_reversal_5d,
+        inputs={"close": "daily.close"}, lookback=5, category="production",
+        aliases=("PROD_REVERSAL_5D",),
+    ),
+)
+
+
 def _specs() -> tuple[FactorSpec, ...]:
     return tuple(
         value.factor_spec
@@ -3905,4 +4010,4 @@ def _specs() -> tuple[FactorSpec, ...]:
     )
 
 
-FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS + _TECHNICAL_COMPAT_FACTORS
+FACTORS = _specs() + _EXPRESSION_FACTORS + _FINANCIAL_FACTORS + _PIT_FINANCIAL_FIELD_FACTORS + _VALUATION_FACTORS + _DERIVED_VALUATION_FACTORS + _PARAMETERIZED_FACTORS + _EMAC_FACTORS + _VOLUME_FACTORS + _MOMENTUM_FAMILY_FACTORS + _MOMENTUM_EXTRA_FACTORS + _ADVANCED_VOLATILITY_FACTORS + _GUOSHENG_FACTORS + _VOLATILITY_EXTRA_FACTORS + _TECHNICAL_EXTRA_FACTORS + _CANDLESTICK_EXTRA_FACTORS + _BUY_PRESSURE_FACTORS + _HISTORICAL_VOLATILITY_FACTORS + _MONEY_FLOW_FACTORS + _DAVOL_FACTORS + _SENTIMENT_FACTORS + _ARBR_FACTORS + _VOLUME_SENTIMENT_FACTORS + _DEFENSE_SENTIMENT_FACTORS + _QLIB_ALPHA_FACTORS + _RISK_FACTORS + _TALIB_FACTORS + _TECHNICAL_COMPAT_FACTORS + _PRODUCTION_FACTORS
