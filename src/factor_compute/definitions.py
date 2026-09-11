@@ -1809,6 +1809,32 @@ def _alpha191_010(close):
     return _expanding_rank(qi.highest(x, window=5))
 
 
+def _alpha191_022(close):
+    delta = qi.ts_diff(close, periods=5)
+    # Chinese SMA(X, N, 1) is the recurrence alpha=1/N, equivalent to an
+    # adjust=False EMA with span=2N-1.
+    return qi.ema(delta, span=9)
+
+
+def _alpha191_033(close):
+    return qi.ma(close, window=12) / close.mask(close == 0)
+
+
+def _alpha191_039(close, volume):
+    previous = qi.ref(close, periods=1)
+    up_volume = volume.where(close > previous, 0.0)
+    down_volume = volume.where(close <= previous, 0.0)
+    return qi.ts_sum(up_volume, window=26) / qi.ts_sum(down_volume, window=26).mask(
+        qi.ts_sum(down_volume, window=26) == 0
+    ) * 100.0
+
+
+def _alpha191_040(high, low, close):
+    # Legacy vwap() falls back to the typical price when amount is absent.
+    vw = (high + low + close) / 3.0
+    return -_expanding_rank(qi.highest(qi.ts_diff(vw, periods=3), window=5))
+
+
 def _alpha101_002(open_, close, volume):
     log_volume = np.log(volume.mask(volume <= 0))
     x = _expanding_rank(qi.ts_diff(log_volume, periods=2))
@@ -1844,6 +1870,38 @@ def _alpha101_041(open_, close):
 
 
 _QLIB_ALPHA_FACTORS = (
+    parameterized_spec(
+        name="alpha191_022",
+        function=_alpha191_022,
+        inputs={"close": "daily.close"},
+        lookback=9,
+        category="alpha191",
+        aliases=("alpha191_022", "Alpha191_022"),
+    ),
+    parameterized_spec(
+        name="alpha191_033",
+        function=_alpha191_033,
+        inputs={"close": "daily.close"},
+        lookback=12,
+        category="alpha191",
+        aliases=("alpha191_033", "Alpha191_033"),
+    ),
+    parameterized_spec(
+        name="alpha191_039",
+        function=_alpha191_039,
+        inputs={"close": "daily.close", "volume": "daily.volume"},
+        lookback=26,
+        category="alpha191",
+        aliases=("alpha191_039", "Alpha191_039"),
+    ),
+    parameterized_spec(
+        name="alpha191_040",
+        function=_alpha191_040,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        lookback=8,
+        category="alpha191",
+        aliases=("alpha191_040", "Alpha191_040"),
+    ),
     parameterized_spec(
         name="alpha191_002",
         function=_alpha191_002,
