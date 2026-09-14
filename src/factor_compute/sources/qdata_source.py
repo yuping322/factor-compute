@@ -35,10 +35,14 @@ def _slice(frame: pd.DataFrame, start: str | None, end: str | None) -> pd.DataFr
 class QdataPanelLoader:
     """Adapts a ``qdata.DataClient`` to the factor_compute ``PanelLoader`` protocol.
 
-    Caches each fetched ``daily.*`` field panel and reuses/slices it for later
-    calls that fit within the already-fetched window, so a batch of hundreds
-    of factors that share ``daily.close`` (etc.) issues one query per field
-    per distinct window rather than one per factor.
+    Caches each fetched ``daily.*`` field panel by its exact ``(field, start,
+    end)`` window, so a batch of hundreds of factors that share the same
+    lookback for ``daily.close`` (etc.) issues one query per field per
+    distinct window rather than one per factor. The cache key is exact
+    (never "a wider already-fetched window contains this one") because two
+    fields fetched for the same window are guaranteed the same symbol
+    (column) universe, while slicing a wider cached frame down would not be
+    — see the comment on ``_load_field``.
     """
 
     def __init__(
@@ -51,7 +55,7 @@ class QdataPanelLoader:
         self._client = client
         self._calendar_dataset = calendar_dataset
         self._adjustment = adjustment
-        self._field_cache: dict[str, tuple[str | None, str | None, pd.DataFrame]] = {}
+        self._field_cache: dict[tuple[str, str | None, str | None], pd.DataFrame] = {}
         self._calendar_cache: pd.DatetimeIndex | None = None
 
     def _calendar(self) -> pd.DatetimeIndex:
@@ -83,22 +87,25 @@ class QdataPanelLoader:
         return str(prior[-lookback].date())
 
     def _load_field(self, field: str, start: str | None, end: str | None) -> pd.DataFrame:
-        cached = self._field_cache.get(field)
+        # Cache key is the exact (field, start, end) window, not a "wider window
+        # contains this one" match. Two fields fetched for the *same* window are
+        # guaranteed the same symbol (column) universe, because both pivots come
+        # from the same underlying (date, symbol) row set. Slicing a wider cached
+        # frame down to a narrower window would keep that wider fetch's full
+        # column set (e.g. a symbol only listed/traded near the wider window's
+        # start) even though a fresh fetch of the narrower window alone would
+        # never have included it — breaking column alignment against a sibling
+        # field (e.g. high/low/close for the same factor) fetched fresh for
+        # that narrower window. See quant_core.exceptions.AlignmentError.
+        cache_key = (field, start, end)
+        cached = self._field_cache.get(cache_key)
         if cached is not None:
-            cached_start, cached_end, frame = cached
-            start_ok = start is None or (
-                cached_start is not None and pd.Timestamp(start) >= pd.Timestamp(cached_start)
-            )
-            end_ok = end is None or (
-                cached_end is not None and pd.Timestamp(end) <= pd.Timestamp(cached_end)
-            )
-            if start_ok and end_ok:
-                return _slice(frame, start, end)
+            return cached
         panels = self._client.panel(
             "stock_daily", (field,), start=start, end=end, adjustment=self._adjustment
         )
         frame = panels[field]
-        self._field_cache[field] = (start, end, frame)
+        self._field_cache[cache_key] = frame
         return frame
 
     def __call__(

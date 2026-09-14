@@ -32,6 +32,10 @@ class _FakeClient:
             out = out.loc[out.index >= pd.Timestamp(start)]
         if end is not None:
             out = out.loc[out.index <= pd.Timestamp(end)]
+        # Mirror real DataClient.panel(): a symbol with zero rows in the
+        # requested window has no column at all (not an all-NaN column) —
+        # this is what makes the window-mismatch bug reproducible below.
+        out = out.dropna(axis=1, how="all")
         return {field: out}
 
 
@@ -43,6 +47,23 @@ def _make_client(n_days: int = 30) -> _FakeClient:
     return _FakeClient(calendar, {"close": close, "volume": volume})
 
 
+def _make_client_with_late_listing(n_days: int = 30, listed_from: int = 25) -> _FakeClient:
+    """Symbol C only trades from day ``listed_from`` onward (a late IPO), so a
+    wide window's pivot includes it but a narrow window entirely before day
+    ``listed_from`` legitimately would not."""
+    calendar = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2025-01-01", periods=n_days)]
+    index = pd.DatetimeIndex(calendar)
+    panels: dict[str, pd.DataFrame] = {}
+    for field, base in (("close", 1.0), ("high", 1.1), ("low", 0.9)):
+        c_col = pd.Series([float("nan")] * n_days, index=index)
+        c_col.iloc[listed_from:] = base * 5
+        panels[field] = pd.DataFrame(
+            {"A": [base + i for i in range(n_days)], "B": [base + 2 + i for i in range(n_days)], "C": c_col},
+            index=index,
+        )
+    return _FakeClient(calendar, panels)
+
+
 def test_loads_daily_field_and_extends_start_for_lookback():
     client = _make_client()
     loader = QdataPanelLoader(client)
@@ -51,13 +72,41 @@ def test_loads_daily_field_and_extends_start_for_lookback():
     assert frame.index.max() == pd.Timestamp("2025-01-20")
 
 
-def test_second_call_with_narrower_window_reuses_cache_without_requery():
+def test_repeated_call_with_identical_window_reuses_cache_without_requery():
     client = _make_client()
     loader = QdataPanelLoader(client)
     loader("daily.close", "2025-01-05", "2025-01-25", 10)
     calls_after_first = len(client.panel_calls)
-    loader("daily.close", "2025-01-10", "2025-01-20", 2)
+    loader("daily.close", "2025-01-05", "2025-01-25", 10)  # identical window
     assert len(client.panel_calls) == calls_after_first  # served from cache, no new query
+
+
+def test_narrower_window_does_not_reuse_a_wider_cached_frame():
+    # Regression: caching-by-containment previously served a narrower request
+    # by slicing rows out of a wider cached frame while keeping that wider
+    # frame's *columns* (symbol universe). A symbol only present near the
+    # wider window's start (e.g. delisted before the narrower window) then
+    # leaked into the narrower result as an all-NaN column that a sibling
+    # field's fresh fetch for the same narrow window never had — breaking
+    # quant_core's require_aligned check for multi-input factors like atr_14
+    # (high/low/close). The fix requires an exact (field, start, end) match.
+    client = _make_client_with_late_listing(n_days=30, listed_from=25)
+    loader = QdataPanelLoader(client)
+
+    # A wide-window factor (e.g. a long moving average) runs first and
+    # populates the cache for "close" with C included.
+    wide_close = loader("daily.close", "2025-01-01", "2025-02-10", 0)
+    assert "C" in wide_close.columns
+
+    # A later, narrower multi-input factor (like atr_14) needs high/low/close
+    # for a window entirely before C's first trade — C must be absent from
+    # all three, not just high/low.
+    narrow_start, narrow_end = "2025-01-06", "2025-01-10"
+    high = loader("daily.high", narrow_start, narrow_end, 0)
+    low = loader("daily.low", narrow_start, narrow_end, 0)
+    close = loader("daily.close", narrow_start, narrow_end, 0)
+    assert "C" not in close.columns
+    assert list(high.columns) == list(low.columns) == list(close.columns)
 
 
 def test_returns_is_derived_from_close_pct_change():
