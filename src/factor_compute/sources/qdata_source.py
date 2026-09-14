@@ -1,0 +1,127 @@
+"""Optional ``qdata``-backed :data:`~factor_compute.provider.PanelLoader`.
+
+This module is the imperative I/O boundary the ``provider.py`` protocol is
+meant for: it is not a substitute for pure factor code, and never enters
+``spec.py``/``definitions.py``. It has no hard dependency on the ``qdata``
+package at import time — only a live ``qdata.DataClient`` instance handed to
+the constructor is required at call time — so installing factor-compute alone
+still works without qdata present.
+
+Only ``daily.*`` references are wired up (``open``/``high``/``low``/``close``/
+``volume``/``amount``/``turnover_rate``, plus ``returns`` derived from
+``close``). ``valuation.*``/``fundamental.*`` need point-in-time financial
+statement alignment and are out of scope here; ``provider.*`` is out of scope
+by design (see ``docs/provider-factor-contract.md``) and always raises.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pandas as pd
+
+_DAILY_QDATA_FIELDS = {"open", "high", "low", "close", "volume", "amount", "turnover_rate"}
+
+
+def _slice(frame: pd.DataFrame, start: str | None, end: str | None) -> pd.DataFrame:
+    out = frame
+    if start is not None:
+        out = out.loc[out.index >= pd.Timestamp(start)]
+    if end is not None:
+        out = out.loc[out.index <= pd.Timestamp(end)]
+    return out
+
+
+class QdataPanelLoader:
+    """Adapts a ``qdata.DataClient`` to the factor_compute ``PanelLoader`` protocol.
+
+    Caches each fetched ``daily.*`` field panel and reuses/slices it for later
+    calls that fit within the already-fetched window, so a batch of hundreds
+    of factors that share ``daily.close`` (etc.) issues one query per field
+    per distinct window rather than one per factor.
+    """
+
+    def __init__(
+        self,
+        client: Any,
+        *,
+        calendar_dataset: str = "trading_calendar",
+        adjustment: str = "none",
+    ) -> None:
+        self._client = client
+        self._calendar_dataset = calendar_dataset
+        self._adjustment = adjustment
+        self._field_cache: dict[str, tuple[str | None, str | None, pd.DataFrame]] = {}
+        self._calendar_cache: pd.DatetimeIndex | None = None
+
+    def _calendar(self) -> pd.DatetimeIndex:
+        if self._calendar_cache is None:
+            # Local import: qdata is optional and only needed at call time.
+            from qdata import DataQuery
+
+            result = self._client.query(DataQuery(dataset=self._calendar_dataset))
+            if result.data.empty:
+                self._calendar_cache = pd.DatetimeIndex([])
+            else:
+                days = pd.to_datetime(result.data["date"]).sort_values().unique()
+                self._calendar_cache = pd.DatetimeIndex(days)
+        return self._calendar_cache
+
+    def _extend_start(self, start: str | None, lookback: int) -> str | None:
+        """Push ``start`` back by ``lookback`` trading days so a factor's warmup
+        window (e.g. a 120-day moving average) has data before its first
+        reported date, instead of returning ``lookback`` leading NaN rows."""
+        if start is None or lookback <= 0:
+            return start
+        cal = self._calendar()
+        if cal.empty:
+            return start
+        cutoff = pd.Timestamp(start)
+        prior = cal[cal < cutoff]
+        if len(prior) < lookback:
+            return str(cal.min().date())
+        return str(prior[-lookback].date())
+
+    def _load_field(self, field: str, start: str | None, end: str | None) -> pd.DataFrame:
+        cached = self._field_cache.get(field)
+        if cached is not None:
+            cached_start, cached_end, frame = cached
+            start_ok = start is None or (
+                cached_start is not None and pd.Timestamp(start) >= pd.Timestamp(cached_start)
+            )
+            end_ok = end is None or (
+                cached_end is not None and pd.Timestamp(end) <= pd.Timestamp(cached_end)
+            )
+            if start_ok and end_ok:
+                return _slice(frame, start, end)
+        panels = self._client.panel(
+            "stock_daily", (field,), start=start, end=end, adjustment=self._adjustment
+        )
+        frame = panels[field]
+        self._field_cache[field] = (start, end, frame)
+        return frame
+
+    def __call__(
+        self, reference: str, start: str | None, end: str | None, lookback: int
+    ) -> pd.DataFrame:
+        namespace, _, field = reference.partition(".")
+        if namespace != "daily":
+            raise NotImplementedError(
+                f"QdataPanelLoader does not implement {namespace!r} inputs "
+                f"(reference={reference!r}); only daily.* is wired up"
+            )
+        extended_start = self._extend_start(start, lookback)
+        if field == "returns":
+            # One extra warmup day: pct_change() turns the first row of any
+            # window into NaN, so without it the oldest requested date would
+            # be missing its return.
+            close_start = self._extend_start(extended_start, 1) if extended_start else extended_start
+            close = self._load_field("close", close_start, end)
+            returns = close.pct_change()
+            return _slice(returns, extended_start, end)
+        if field not in _DAILY_QDATA_FIELDS:
+            raise KeyError(f"unknown daily field: {field!r} (reference={reference!r})")
+        return self._load_field(field, extended_start, end)
+
+
+__all__ = ["QdataPanelLoader"]
