@@ -22,9 +22,9 @@ class _FakeClient:
     def query(self, query):
         return _FakeResult(pd.DataFrame({"date": self._calendar}))
 
-    def panel(self, dataset, fields, *, start=None, end=None, adjustment="none"):
+    def panel(self, dataset, fields, *, start=None, end=None, adjustment="none", instruments=()):
         assert dataset == "stock_daily"
-        self.panel_calls.append((fields, start, end))
+        self.panel_calls.append((fields, start, end, instruments))
         (field,) = fields
         frame = self._panels_by_field[field]
         out = frame
@@ -132,3 +132,10 @@ def test_provider_namespace_raises_not_implemented():
     loader = QdataPanelLoader(client)
     with pytest.raises(NotImplementedError):
         loader("provider.news_sentiment", None, None, 0)
+
+
+def test_instruments_are_passed_through_to_the_client():
+    client = _make_client()
+    loader = QdataPanelLoader(client, instruments=("A",))
+    loader("daily.close", "2025-01-10", "2025-01-15", 0)
+    assert client.panel_calls[0][3] == ("A",)

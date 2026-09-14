@@ -43,6 +43,12 @@ class QdataPanelLoader:
     fields fetched for the same window are guaranteed the same symbol
     (column) universe, while slicing a wider cached frame down would not be
     — see the comment on ``_load_field``.
+
+    ``instruments`` optionally restricts every fetched panel to a fixed
+    symbol subset — useful to bound memory when computing many factors over
+    a large universe, since ``FactorRunner.compute`` materializes a
+    ``(factor, symbol)``-wide frame for every requested factor before
+    reshaping it. Leave empty for the full available universe.
     """
 
     def __init__(
@@ -51,10 +57,12 @@ class QdataPanelLoader:
         *,
         calendar_dataset: str = "trading_calendar",
         adjustment: str = "none",
+        instruments: tuple[str, ...] = (),
     ) -> None:
         self._client = client
         self._calendar_dataset = calendar_dataset
         self._adjustment = adjustment
+        self._instruments = tuple(instruments)
         self._field_cache: dict[tuple[str, str | None, str | None], pd.DataFrame] = {}
         self._calendar_cache: pd.DatetimeIndex | None = None
 
@@ -102,7 +110,8 @@ class QdataPanelLoader:
         if cached is not None:
             return cached
         panels = self._client.panel(
-            "stock_daily", (field,), start=start, end=end, adjustment=self._adjustment
+            "stock_daily", (field,), start=start, end=end, adjustment=self._adjustment,
+            instruments=self._instruments,
         )
         frame = panels[field]
         self._field_cache[cache_key] = frame
