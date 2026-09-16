@@ -75,6 +75,33 @@ class FactorCatalog:
             self._aliases[key] = spec.name
         return spec
 
+    def get_direct(self, name: str) -> FactorSpec | None:
+        """Return the spec registered under ``name`` as a canonical name.
+
+        Unlike ``get()``, this never follows an alias redirect -- used by the
+        catalog compiler to check what a canonical-name slot currently holds
+        without triggering alias resolution.
+        """
+
+        return self._by_name.get(name)
+
+    def has_canonical(self, name: str) -> bool:
+        return name in self._by_name
+
+    def set_alias(self, alias: str, target: str) -> None:
+        """Explicitly (re)point an alias at an already-registered canonical name.
+
+        The only supported way to override an alias decided by ``add()``'s
+        insertion-order arbitration; used by the catalog compiler to apply a
+        resolved alias-precedence decision before the catalog is frozen.
+        """
+
+        if self._frozen:
+            raise RuntimeError("factor catalog is frozen")
+        if target not in self._by_name:
+            raise KeyError(f"unknown canonical name: {target}")
+        self._aliases[alias.lower()] = target
+
     def freeze(self) -> FactorCatalog:
         """Prevent accidental runtime registration after application startup."""
 
