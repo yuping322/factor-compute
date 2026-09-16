@@ -15,7 +15,7 @@ from importlib.resources import files
 
 import pandas as pd
 
-from .spec import FactorSpec
+from .model import FactorSpec
 
 PROVIDER_BACKED_PREFIXES = (
     "analysis_v2/runtime_registry",

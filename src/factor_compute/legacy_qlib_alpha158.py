@@ -40,7 +40,7 @@ import numpy as np
 import quant_core.indicators as qi
 
 from .parametric import parameterized_spec
-from .spec import FactorSpec
+from .model import FactorSpec
 
 _WINDOWS = (5, 10, 20, 30, 60)
 _C = {"close": "daily.close"}

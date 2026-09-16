@@ -50,7 +50,7 @@ import pandas as pd
 import quant_core.indicators as qi
 
 from .parametric import parameterized_spec
-from .spec import FactorSpec
+from .model import FactorSpec
 
 # ---------------------------------------------------------------------------
 # Directional movement family: PLUS_DM/MINUS_DM/PLUS_DI/MINUS_DI/DX/ADX/ADXR

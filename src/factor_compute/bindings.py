@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from .legacy import LegacyBatchAdapter, LegacyFactorAdapter
-from .spec import FactorCatalog
+from .model import FactorCatalog
 
 
 def bind_legacy_factors(

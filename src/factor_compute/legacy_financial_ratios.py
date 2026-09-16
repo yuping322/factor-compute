@@ -40,7 +40,7 @@ import quant_core.factors as qf
 import quant_core.indicators as qi
 
 from .parametric import parameterized_spec
-from .spec import FactorSpec
+from .model import FactorSpec
 
 _CAPE_YEARS = 10
 _CAPE_TRADING_DAYS_PER_YEAR = 252

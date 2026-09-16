@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from .spec import FactorSpec, Panel, PanelFunction
+from .model import FactorSpec, Panel, PanelFunction
 
 
 def parameterized_spec(

@@ -6,7 +6,7 @@ import json
 from importlib.resources import files
 
 from .pending import pending_spec
-from .spec import FactorSpec
+from .model import FactorSpec
 
 
 def pending_specs(existing: set[str], existing_aliases: set[str] | None = None) -> tuple[FactorSpec, ...]:

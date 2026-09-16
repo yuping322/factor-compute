@@ -10,7 +10,7 @@ from .legacy_raw import RAW_FACTORS
 from .legacy_talib import TALIB_FACTORS
 from .manifest import legacy_alias_targets, legacy_aliases_for
 from .provider_specs import provider_specs
-from .spec import FactorCatalog, FactorSpec, factor
+from .model import FactorCatalog, FactorSpec, factor
 
 _ALL_FACTORS = FACTORS + RAW_FACTORS + TALIB_FACTORS + QLIB_ALPHA158_FACTORS + FINANCIAL_RATIO_FACTORS
 _legacy_alias_targets = legacy_alias_targets()

@@ -6,7 +6,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from .parametric import parameterized_spec
-from .spec import FactorSpec, PanelFunction
+from .model import FactorSpec, PanelFunction
 
 
 def family_specs(

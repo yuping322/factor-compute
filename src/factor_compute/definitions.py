@@ -11,7 +11,7 @@ from .expression import expression_spec
 from .family import family_specs
 from .manifest import legacy_aliases_for
 from .parametric import parameterized_spec
-from .spec import FactorSpec, factor
+from .model import FactorSpec, factor
 
 
 @factor(name="ma_5", inputs={"close": "daily.close"}, lookback=5, category="technical", aliases=("MA5", "ma5"))

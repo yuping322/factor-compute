@@ -8,7 +8,7 @@ import pandas as pd
 
 from .catalog import CATALOG
 from .runner import FactorRunner, PanelLoader
-from .spec import FactorCatalog
+from .model import FactorCatalog
 
 
 def get_factors(
