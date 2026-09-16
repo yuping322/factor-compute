@@ -33,7 +33,8 @@ _SNAPSHOT_PATH = _ROOT / "tests" / "data" / "factor_values_snapshot.json"
 
 def _load_dumper():
     spec = importlib.util.spec_from_file_location(
-        "dump_factor_values_snapshot", _ROOT / "tools" / "dump_factor_values_snapshot.py"
+        "dump_factor_values_snapshot",
+        _ROOT / "tools" / "dump_factor_values_snapshot.py",
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -59,9 +60,13 @@ def _snapshotted_specs():
 
 
 @pytest.mark.parametrize("spec", _snapshotted_specs(), ids=lambda spec: spec.name)
-def test_pure_spec_output_matches_frozen_fingerprint(spec, value_panels, frozen_snapshot) -> None:
+def test_pure_spec_output_matches_frozen_fingerprint(
+    spec, value_panels, frozen_snapshot
+) -> None:
     inputs = {arg: value_panels.get(ref) for arg, ref in spec.inputs.items()}
     result = spec.compute(**inputs)
     current = _DUMPER._fingerprint(result)
-    assert spec.name in frozen_snapshot, f"{spec.name} is missing from the frozen snapshot"
+    assert spec.name in frozen_snapshot, (
+        f"{spec.name} is missing from the frozen snapshot"
+    )
     assert current == frozen_snapshot[spec.name]

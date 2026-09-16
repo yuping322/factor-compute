@@ -39,7 +39,9 @@ def _synthetic_panels() -> dict[str, pd.DataFrame]:
     n, k = len(dates), len(_SYMBOLS)
 
     log_returns = rng.normal(0.0002, 0.02, size=(n, k))
-    close = pd.DataFrame(100.0 * np.exp(np.cumsum(log_returns, axis=0)), index=dates, columns=_SYMBOLS)
+    close = pd.DataFrame(
+        100.0 * np.exp(np.cumsum(log_returns, axis=0)), index=dates, columns=_SYMBOLS
+    )
     open_ = close.shift(1).bfill() * (1 + rng.normal(0, 0.003, size=(n, k)))
     intraday_range = close.abs() * rng.uniform(0.005, 0.02, size=(n, k))
     high = pd.DataFrame(
@@ -52,9 +54,13 @@ def _synthetic_panels() -> dict[str, pd.DataFrame]:
         index=dates,
         columns=_SYMBOLS,
     )
-    volume = pd.DataFrame(rng.lognormal(14, 0.5, size=(n, k)), index=dates, columns=_SYMBOLS)
+    volume = pd.DataFrame(
+        rng.lognormal(14, 0.5, size=(n, k)), index=dates, columns=_SYMBOLS
+    )
     amount = volume * close
-    turnover_rate = pd.DataFrame(rng.uniform(0.5, 8.0, size=(n, k)), index=dates, columns=_SYMBOLS)
+    turnover_rate = pd.DataFrame(
+        rng.uniform(0.5, 8.0, size=(n, k)), index=dates, columns=_SYMBOLS
+    )
     returns = close.pct_change()
     pre_close = close.shift(1).bfill()
     change = close - pre_close
@@ -62,8 +68,12 @@ def _synthetic_panels() -> dict[str, pd.DataFrame]:
 
     market_cap = close * rng.uniform(5e7, 5e9, size=(1, k))
     circulating_market_cap = market_cap * rng.uniform(0.4, 1.0, size=(1, k))
-    positive = pd.DataFrame(rng.uniform(1.0, 50.0, size=(n, k)), index=dates, columns=_SYMBOLS)
-    net_inflow = pd.DataFrame(rng.normal(0, 1e6, size=(n, k)), index=dates, columns=_SYMBOLS)
+    positive = pd.DataFrame(
+        rng.uniform(1.0, 50.0, size=(n, k)), index=dates, columns=_SYMBOLS
+    )
+    net_inflow = pd.DataFrame(
+        rng.normal(0, 1e6, size=(n, k)), index=dates, columns=_SYMBOLS
+    )
 
     panels: dict[str, pd.DataFrame] = {
         "daily.close": close,
@@ -84,7 +94,13 @@ def _synthetic_panels() -> dict[str, pd.DataFrame]:
         "money_flow.large_net_inflow": net_inflow * 0.3,
     }
     for field in (
-        "pe_ratio", "pe_ttm", "pb_ratio", "ps_ratio", "pcf_ratio", "dv_ratio", "dv_ttm",
+        "pe_ratio",
+        "pe_ttm",
+        "pb_ratio",
+        "ps_ratio",
+        "pcf_ratio",
+        "dv_ratio",
+        "dv_ttm",
     ):
         panels[f"valuation.{field}"] = positive.copy()
     return panels
@@ -108,7 +124,9 @@ def _generic_panel(ref: str, *, index: pd.DatetimeIndex) -> pd.DataFrame:
 class _PanelRegistry:
     """Wraps the realistic fixture panels with a lazily-synthesised fallback."""
 
-    def __init__(self, panels: dict[str, pd.DataFrame], index: pd.DatetimeIndex) -> None:
+    def __init__(
+        self, panels: dict[str, pd.DataFrame], index: pd.DatetimeIndex
+    ) -> None:
         self._panels = dict(panels)
         self._index = index
 
@@ -125,15 +143,27 @@ def panels() -> _PanelRegistry:
 
 
 def _pure_specs():
-    return [spec for spec in CATALOG.values() if spec.status == "active" and spec.category != "provider"]
+    return [
+        spec
+        for spec in CATALOG.values()
+        if spec.status == "active" and spec.category != "provider"
+    ]
 
 
 @pytest.mark.parametrize("spec", _pure_specs(), ids=lambda spec: spec.name)
 def test_pure_spec_computes_on_synthetic_panel(spec, panels: _PanelRegistry) -> None:
     inputs = {arg: panels.get(ref) for arg, ref in spec.inputs.items()}
     result = spec.compute(**inputs)
-    assert isinstance(result, (pd.Series, pd.DataFrame)), f"{spec.name} returned {type(result)!r}"
+    assert isinstance(result, (pd.Series, pd.DataFrame)), (
+        f"{spec.name} returned {type(result)!r}"
+    )
     if spec.name in _KNOWN_DEGENERATE:
         return
-    values = result.to_numpy(dtype=float, na_value=np.nan) if hasattr(result, "to_numpy") else np.asarray(result)
-    assert np.isfinite(values).any(), f"{spec.name} produced an all-NaN/inf result on a well-formed panel"
+    values = (
+        result.to_numpy(dtype=float, na_value=np.nan)
+        if hasattr(result, "to_numpy")
+        else np.asarray(result)
+    )
+    assert np.isfinite(values).any(), (
+        f"{spec.name} produced an all-NaN/inf result on a well-formed panel"
+    )
