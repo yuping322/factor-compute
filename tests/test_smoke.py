@@ -7,6 +7,8 @@ returns an all-NaN result, is caught here without needing per-factor fixtures.
 
 from __future__ import annotations
 
+import zlib
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -97,7 +99,7 @@ def _generic_panel(ref: str, *, index: pd.DatetimeIndex) -> pd.DataFrame:
     values" smoke test; a stable per-ref seed keeps the fixture reproducible.
     """
 
-    seed = abs(hash(ref)) % (2**32)
+    seed = zlib.crc32(ref.encode("utf-8"))
     rng = np.random.default_rng(seed)
     values = rng.uniform(1.0, 100.0, size=(len(index), len(_SYMBOLS)))
     return pd.DataFrame(values, index=index, columns=_SYMBOLS)
