@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any, TypeAlias
+from typing import TypeAlias
 
 import pandas as pd
 
@@ -162,14 +162,3 @@ def factor(
         return fn
 
     return decorate
-
-
-def specs_from_module(module: Any) -> tuple[FactorSpec, ...]:
-    """Collect decorated functions from a definitions module."""
-
-    specs = []
-    for value in vars(module).values():
-        spec = getattr(value, "factor_spec", None)
-        if isinstance(spec, FactorSpec):
-            specs.append(spec)
-    return tuple(specs)
