@@ -7,8 +7,8 @@ from collections.abc import Mapping, Sequence
 import pandas as pd
 
 from .catalog import CATALOG
-from .runner import FactorRunner, PanelLoader
 from .model import FactorCatalog
+from .runner import FactorRunner, PanelLoader
 
 
 def get_factors(

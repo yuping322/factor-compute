@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from .parametric import parameterized_spec
 from .model import FactorSpec, PanelFunction
+from .parametric import parameterized_spec
 
 
 def family_specs(

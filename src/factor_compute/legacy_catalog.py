@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from . import legacy_inventory
-from .pending import pending_spec
 from .model import FactorSpec
+from .pending import pending_spec
 
 
 def pending_specs(existing: set[str], existing_aliases: set[str] | None = None) -> tuple[FactorSpec, ...]:

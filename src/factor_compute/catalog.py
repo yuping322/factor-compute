@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .catalog_compiler import CatalogCompiler
-from .definitions import FACTORS
+from .factors import FACTORS
 from .legacy_catalog import pending_specs
 from .legacy_financial_ratios import FINANCIAL_RATIO_FACTORS
 from .legacy_qlib_alpha158 import QLIB_ALPHA158_FACTORS

@@ -22,7 +22,9 @@ def load_payload() -> dict[str, Any]:
     """Parse and cache the legacy registry snapshot."""
 
     return json.loads(
-        files("factor_compute.data").joinpath("legacy_manifest.json").read_text(encoding="utf-8")
+        files("factor_compute.data")
+        .joinpath("legacy_manifest.json")
+        .read_text(encoding="utf-8")
     )
 
 
