@@ -8,12 +8,25 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import TypeAlias
+from typing import Protocol, TypeAlias, cast
 
 import pandas as pd
 
 Panel: TypeAlias = pd.Series | pd.DataFrame
 PanelFunction: TypeAlias = Callable[..., Panel]
+
+
+class FactorFunction(Protocol):
+    """A panel function carrying the ``FactorSpec`` that ``@factor`` attached.
+
+    The factor family modules collect their specs by reading ``.factor_spec``
+    off the decorated functions, so the decorator's return type has to declare
+    that attribute -- a plain ``Callable`` does not have it.
+    """
+
+    factor_spec: FactorSpec
+
+    def __call__(self, *args: Panel, **kwargs: Panel) -> Panel: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,10 +157,10 @@ def factor(
     aliases: tuple[str, ...] = (),
     description: str = "",
     status: str = "active",
-) -> Callable[[PanelFunction], PanelFunction]:
+) -> Callable[[PanelFunction], FactorFunction]:
     """Decorator attaching canonical metadata to a pure panel function."""
 
-    def decorate(fn: PanelFunction) -> PanelFunction:
+    def decorate(fn: PanelFunction) -> FactorFunction:
         spec = FactorSpec(
             name=name,
             compute=fn,
@@ -158,7 +171,11 @@ def factor(
             description=description,
             status=status,
         )
-        fn.factor_spec = spec
-        return fn
+        # cast is a runtime no-op: this is the same function object, now
+        # carrying the attribute the FactorFunction protocol declares, so
+        # `fn.factor_spec` type-checks at the collection sites in factors/.
+        decorated = cast(FactorFunction, fn)
+        decorated.factor_spec = spec
+        return decorated
 
     return decorate
