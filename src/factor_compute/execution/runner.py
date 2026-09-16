@@ -89,10 +89,7 @@ class FactorRunner:
                 index=pd.MultiIndex.from_arrays([[], []], names=["date", "symbol"]),
                 columns=list(outputs),
             )
-        try:
-            result = wide.stack(level="symbol", future_stack=True)
-        except TypeError:  # pandas 2.1 compatibility
-            result = wide.stack(level="symbol", dropna=False)
+        result = wide.stack(level="symbol", future_stack=True)
         result.index.names = ["date", "symbol"]
         result = result.reindex(columns=list(outputs))
         result.columns.name = None
