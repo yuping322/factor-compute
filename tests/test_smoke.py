@@ -19,7 +19,16 @@ _SYMBOLS = ["AAA", "BBB", "CCC"]
 # Factors whose formula is legitimately all-NaN or requires more history than
 # any reasonable synthetic fixture provides; listed explicitly so a future
 # all-NaN regression in an unrelated factor still fails the test.
-_KNOWN_DEGENERATE = frozenset({"reversal_5y", "reversal_2y"})
+_KNOWN_DEGENERATE = frozenset(
+    {
+        "reversal_5y",
+        "reversal_2y",
+        # T3's sextuple EMA cascade needs ~6x its window of history
+        # (lookback=720 for window=120); the fixture's 520 bars legitimately
+        # never produce a finite value for this one name.
+        "talib_t3_120",
+    }
+)
 
 
 def _synthetic_panels() -> dict[str, pd.DataFrame]:
