@@ -62,9 +62,23 @@ CATALOG = FactorCatalog(_all_specs)
 # Preserve the legacy registry's resolved alias table exactly where its target
 # canonical name is present.  This is needed for historical aliases that shadow
 # a later canonical registration (for example ``roa`` -> ``roa_ttm``).
+#
+# Guard: an alias key can itself collide with the *canonical* name of a real,
+# independently-authored spec (for example ``ema_5``, which is a genuine
+# hand-written FactorSpec, not a manifest-derived placeholder, yet the legacy
+# runtime snapshot also lists ``ema_5`` as an alias of ``a_ema_5``). Direct-name
+# lookup must take precedence over any alias redirect for such specs -- the
+# same precedence rule ``FactorCatalog.add()`` already applies while specs are
+# being added -- so only redirect when the entry that would be shadowed is
+# itself a manifest-derived placeholder (a ``provider`` identity stub or a
+# ``pending`` NotImplementedError stub), never a real computed spec.
 for alias, target in _legacy_alias_targets.items():
-    if target in CATALOG._by_name:
-        CATALOG._aliases[alias] = target
+    if target not in CATALOG._by_name:
+        continue
+    shadowed = CATALOG._by_name.get(alias)
+    if shadowed is not None and shadowed.name != target and shadowed.category != "provider" and shadowed.status == "active":
+        continue
+    CATALOG._aliases[alias] = target
 CATALOG.freeze()
 
 __all__ = ["CATALOG", "FactorCatalog", "FactorSpec", "factor"]

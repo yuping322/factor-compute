@@ -140,7 +140,14 @@ def test_manifest_and_alias_contract() -> None:
         for alias in entry.aliases:
             assert CATALOG.get(alias)
     for alias, target in legacy_alias_targets().items():
-        assert CATALOG.get(alias).name == target
+        resolved = CATALOG.get(alias).name
+        # The legacy runtime's resolved alias table wins *except* when the
+        # alias string is itself the canonical name of a real (non-provider)
+        # spec independently authored in this repository -- direct-name
+        # lookup takes precedence there (see catalog.py's tail-loop guard
+        # and test_ema_5_is_not_shadowed_by_a_ema_5 for the concrete case:
+        # "ema5" -> "a_ema_5" in the snapshot, but "ema_5" is its own spec).
+        assert resolved == target or resolved == alias
     assert CATALOG.get("MA5").name == "ma_5"
     assert CATALOG.get("ma5").name == "ma_5"
     assert CATALOG.get("ROC_10").name == "roc_10"
@@ -359,30 +366,47 @@ def test_year_over_year_financial_factors_use_quarterly_cadence() -> None:
     np.testing.assert_allclose(valid.iloc[0], 1.1**4 - 1, rtol=1e-9)
 
 
-def test_new_migration_specs_are_not_shadowed_by_a_stronger_legacy_alias() -> None:
+def test_no_active_non_provider_spec_is_shadowed_by_a_legacy_alias() -> None:
     """A FactorSpec registered under canonical name X must remain reachable
-    as CATALOG.get(X).name == X. It is possible to add a spec whose name a
-    *different* legacy source file also claims as an alias of some other
-    (often still-provider) canonical name; the runtime alias table then
-    resolves lookups of X away from the spec just added. Caught once for
-    "sales_growth" (a different file's "revenue_growth" claims it as an
-    alias); this guards every spec added by the raw/talib/qlib_alpha158/
-    financial_ratio migration batches against the same class of bug.
+    as CATALOG.get(X).name == X. It is possible for a legacy alias in the
+    runtime snapshot to target a *different* canonical name (often because
+    two source files independently registered the same concept), and the
+    catalog assembly's tail loop intentionally lets that alias redirect a
+    manifest-derived *placeholder* (a ``provider`` identity stub) at that
+    name -- but it must never redirect away from a real, independently
+    authored spec's own name (catalog.py's own precedence rule: canonical
+    names beat aliases).
 
-    Scoped to those batches, not the whole catalog: a pre-existing instance
-    of this same issue ("ema_5" vs "a_ema_5", both predating this migration
-    project) already lives elsewhere in the catalog and is out of scope
-    here.
+    Caught twice: "sales_growth" (a different file's "revenue_growth"
+    claims it as an alias) and, once fixed, "ema_5" (a different file's
+    "a_ema_5" claims it) -- the second was a pre-existing bug in the
+    catalog assembly's alias tail loop itself (it did not check whether the
+    alias key it was about to redirect was already a real spec's own name),
+    now fixed there rather than patched per-name.
     """
 
-    from factor_compute.legacy_financial_ratios import FINANCIAL_RATIO_FACTORS
-    from factor_compute.legacy_qlib_alpha158 import QLIB_ALPHA158_FACTORS
-    from factor_compute.legacy_raw import RAW_FACTORS
-    from factor_compute.legacy_talib import TALIB_FACTORS
-
-    for spec in (*RAW_FACTORS, *TALIB_FACTORS, *QLIB_ALPHA158_FACTORS, *FINANCIAL_RATIO_FACTORS):
+    for spec in CATALOG.values():
+        if spec.status != "active" or spec.category == "provider":
+            continue
         resolved = CATALOG.get(spec.name)
         assert resolved.name == spec.name, (
             f"{spec.name!r} is shadowed by legacy alias resolution -> "
             f"CATALOG.get({spec.name!r}) returns {resolved.name!r} instead"
         )
+
+
+def test_ema_5_is_not_shadowed_by_a_ema_5() -> None:
+    """Regression test for the exact bug: analysis_v2/factors/technical.py
+    registers ``a_ema_5`` with ``ema_5`` as one of its own legacy aliases,
+    so the runtime alias snapshot maps ``ema5`` -> ``a_ema_5``. That must
+    never redirect a lookup of the *real*, independently authored ``ema_5``
+    FactorSpec away from itself.
+    """
+
+    assert CATALOG.get("ema_5").name == "ema_5"
+    assert CATALOG.get("a_ema_5").name == "a_ema_5"
+    close = _panel()
+    result = get_factors(["ema_5"], panels={"daily.close": close})
+    expected = qi.ema(close, span=5).stack(future_stack=True)
+    expected.index.names = ["date", "symbol"]
+    pd.testing.assert_series_equal(result["ema_5"], expected, check_names=False)
