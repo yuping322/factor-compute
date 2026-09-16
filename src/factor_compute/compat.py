@@ -7,11 +7,9 @@ while implementations move to pure ``FactorSpec`` functions.
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
-from importlib.resources import files
-from typing import Any
 
+from . import legacy_inventory
 from .catalog import CATALOG
 
 
@@ -28,9 +26,7 @@ class LegacyEntry:
 def load_legacy_manifest() -> tuple[LegacyEntry, ...]:
     """Return the frozen legacy registry inventory."""
 
-    resource = files("factor_compute.data").joinpath("legacy_manifest.json")
-    payload: dict[str, Any] = json.loads(resource.read_text(encoding="utf-8"))
-    return tuple(LegacyEntry(**record) for record in payload["records"])
+    return tuple(LegacyEntry(**record) for record in legacy_inventory.records())
 
 
 def legacy_name_map() -> dict[str, str]:

@@ -2,25 +2,18 @@
 
 from __future__ import annotations
 
-import json
-from importlib.resources import files
-
+from . import legacy_inventory
 from .pending import pending_spec
 from .model import FactorSpec
 
 
 def pending_specs(existing: set[str], existing_aliases: set[str] | None = None) -> tuple[FactorSpec, ...]:
-    payload = json.loads(
-        files("factor_compute.data")
-        .joinpath("legacy_manifest.json")
-        .read_text(encoding="utf-8")
-    )
     result: list[FactorSpec] = []
     seen = set(existing)
     alias_owner: dict[str, str] = {}
     blocked_aliases = {item.lower() for item in (existing_aliases or set())}
     grouped: dict[str, dict] = {}
-    for record in payload["records"]:
+    for record in legacy_inventory.records():
         name = record.get("canonical_name")
         if isinstance(name, str):
             grouped.setdefault(name, {**record, "aliases": []})["aliases"].extend(

@@ -9,12 +9,11 @@ the factor layer pure and I/O-free.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable
-from importlib.resources import files
 
 import pandas as pd
 
+from . import legacy_inventory
 from .model import FactorSpec
 
 PROVIDER_BACKED_PREFIXES = (
@@ -158,11 +157,8 @@ def provider_reason(name: str) -> str:
     migration batch).
     """
 
-    payload = json.loads(
-        files("factor_compute.data").joinpath("legacy_manifest.json").read_text(encoding="utf-8")
-    )
     source = ""
-    for record in payload["records"]:
+    for record in legacy_inventory.records():
         if record.get("canonical_name") == name:
             source = record.get("source_file", "")
             break
@@ -180,15 +176,10 @@ def provider_reason(name: str) -> str:
 def provider_specs(existing: Iterable[str] = ()) -> tuple[FactorSpec, ...]:
     """Build active specs for provider-owned legacy names not yet canonicalized."""
 
-    payload = json.loads(
-        files("factor_compute.data").joinpath("legacy_manifest.json").read_text(encoding="utf-8")
-    )
-    alias_targets = payload.get("legacy_alias_targets", {})
-    if not isinstance(alias_targets, dict):
-        alias_targets = {}
+    alias_targets = legacy_inventory.alias_targets()
     existing_names = set(existing)
     grouped: dict[str, dict[str, object]] = {}
-    for record in payload["records"]:
+    for record in legacy_inventory.records():
         name = record.get("canonical_name")
         source = record.get("source_file", "")
         if not isinstance(name, str) or not isinstance(source, str):
