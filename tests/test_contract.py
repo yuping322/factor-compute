@@ -140,7 +140,14 @@ def test_manifest_and_alias_contract() -> None:
         for alias in entry.aliases:
             assert CATALOG.get(alias)
     for alias, target in legacy_alias_targets().items():
-        assert CATALOG.get(alias).name == target
+        resolved = CATALOG.get(alias).name
+        # The legacy runtime's resolved alias table wins *except* when the
+        # alias string is itself the canonical name of a real (non-provider)
+        # spec independently authored in this repository -- direct-name
+        # lookup takes precedence there (see catalog.py's tail-loop guard
+        # and test_ema_5_is_not_shadowed_by_a_ema_5 for the concrete case:
+        # "ema5" -> "a_ema_5" in the snapshot, but "ema_5" is its own spec).
+        assert resolved == target or resolved == alias
     assert CATALOG.get("MA5").name == "ma_5"
     assert CATALOG.get("ma5").name == "ma_5"
     assert CATALOG.get("ROC_10").name == "roc_10"
@@ -251,3 +258,155 @@ def test_legacy_batch_adapter_is_panel_bound() -> None:
         ["pe_ratio"], catalog=bound, panels={"daily.close": _panel()}
     )
     pd.testing.assert_frame_equal(bound_output, api_output)
+
+
+def test_raw_lag_family_matches_shift_semantics() -> None:
+    """raw_<table>_<field>_lag<N> mirrors analysis_v2 batch_compute/raw_formatter.py:
+    ``row[f"raw_{prefix}_{field}_lag{lag}"] = data[n - 1 - lag, j]``, i.e. plain
+    ``series.shift(lag)`` with lag0 the current bar.
+    """
+
+    close = _panel()
+    result = get_factors(
+        ["raw_daily_close_lag0", "raw_daily_close_lag1", "raw_daily_close_lag5"],
+        panels={"daily.close": close},
+    )
+    for lag, name in [(0, "raw_daily_close_lag0"), (1, "raw_daily_close_lag1"), (5, "raw_daily_close_lag5")]:
+        expected = close.shift(lag).stack(future_stack=True)
+        expected.index.names = ["date", "symbol"]
+        pd.testing.assert_series_equal(result[name], expected, check_names=False)
+
+    market_cap = close * 3.0
+    valuation_result = get_factors(
+        ["raw_valuation_market_cap_lag2"], panels={"valuation.market_cap": market_cap}
+    )
+    expected_valuation = market_cap.shift(2).stack(future_stack=True)
+    expected_valuation.index.names = ["date", "symbol"]
+    pd.testing.assert_series_equal(
+        valuation_result["raw_valuation_market_cap_lag2"], expected_valuation, check_names=False
+    )
+
+    # turnover_ratio reuses the daily.turnover_rate ref, matching the plain
+    # ``turnover_ratio`` factor rather than a separate valuation panel.
+    assert CATALOG.get("raw_valuation_turnover_ratio_lag0").inputs == {"series": "daily.turnover_rate"}
+
+    # Bare OHLCV pass-throughs are now pure identities over daily.* panels,
+    # not separate provider.<name> stubs.
+    for name in ("close", "open", "high", "low", "volume", "amount"):
+        spec = CATALOG.get(name)
+        assert spec.category != "provider", f"{name} should be a pure identity spec"
+        assert spec.inputs == {"value": f"daily.{name}"}
+
+
+def test_migration_report_and_provider_breakdown_are_consistent() -> None:
+    from factor_compute.report import provider_breakdown
+
+    report = migration_report()
+    assert report["pure_specs"] + report["provider_specs"] == report["active_specs"]
+    assert report["pure_specs"] >= 1476  # batch 1 (raw lag family) floor
+
+    breakdown = provider_breakdown()
+    assert sum(breakdown.values()) == report["provider_specs"]
+
+
+def test_financial_ratio_factors_match_hand_computed_values() -> None:
+    close = _panel()
+    numerator = close
+    denominator = close + 1.0
+
+    ratios = get_factors(
+        ["non_current_asset_ratio", "tobin_q", "cash_earnings_to_price_ratio"],
+        panels={
+            "fundamental.non_current_assets": numerator,
+            "fundamental.total_assets": denominator,
+            "valuation.market_cap": numerator * 3.0,
+            "fundamental.operating_cash_flow": numerator * 0.5,
+        },
+    )
+    expected_ratio = (numerator / denominator.mask(denominator == 0)).stack(future_stack=True)
+    expected_ratio.index.names = ["date", "symbol"]
+    pd.testing.assert_series_equal(
+        ratios["non_current_asset_ratio"], expected_ratio, check_names=False
+    )
+    expected_tobin_q = ((numerator * 3.0) / denominator.mask(denominator == 0)).stack(future_stack=True)
+    expected_tobin_q.index.names = ["date", "symbol"]
+    pd.testing.assert_series_equal(ratios["tobin_q"], expected_tobin_q, check_names=False)
+
+    # cape_ratio: market_cap / mean of net_profit_ttm sampled every 252 trading
+    # days for 10 years, ignoring missing points -- with a constant net_profit_ttm
+    # panel every sampled point is identical, so the average degenerates to the
+    # panel itself and cape_ratio reduces to a plain market_cap/net_profit_ttm ratio.
+    dates = pd.date_range("2015-01-05", periods=2400, freq="B")
+    constant_profit = pd.DataFrame({"AAA": 5.0, "BBB": 5.0}, index=dates)
+    market_cap = pd.DataFrame({"AAA": 50.0, "BBB": 100.0}, index=dates)
+    cape = get_factors(
+        ["cape_ratio"],
+        panels={"fundamental.net_profit_ttm": constant_profit, "valuation.market_cap": market_cap},
+    )
+    tail = cape["cape_ratio"].dropna()
+    assert not tail.empty
+    assert (tail.xs("AAA", level="symbol") == 10.0).all()
+    assert (tail.xs("BBB", level="symbol") == 20.0).all()
+
+
+def test_year_over_year_financial_factors_use_quarterly_cadence() -> None:
+    quarterly_dates = pd.date_range("2020-03-31", periods=12, freq="QE")
+    values = pd.DataFrame({"AAA": [100 * (1.1**i) for i in range(12)]}, index=quarterly_dates)
+    # Requested via the legacy alias "sales_growth"; the canonical spec is
+    # "revenue_growth" (see legacy_financial_ratios.py for why), so the
+    # output column is keyed by the canonical name, not the alias.
+    result = get_factors(
+        ["sales_growth"],
+        panels={"fundamental.revenue_quarterly": values},
+    )
+    series = result["revenue_growth"].xs("AAA", level="symbol")
+    # 4 quarters = 1 year later, growth should be exactly the compounded 10%^4 ratio - 1
+    valid = series.dropna()
+    assert not valid.empty
+    np.testing.assert_allclose(valid.iloc[0], 1.1**4 - 1, rtol=1e-9)
+
+
+def test_no_active_non_provider_spec_is_shadowed_by_a_legacy_alias() -> None:
+    """A FactorSpec registered under canonical name X must remain reachable
+    as CATALOG.get(X).name == X. It is possible for a legacy alias in the
+    runtime snapshot to target a *different* canonical name (often because
+    two source files independently registered the same concept), and the
+    catalog assembly's tail loop intentionally lets that alias redirect a
+    manifest-derived *placeholder* (a ``provider`` identity stub) at that
+    name -- but it must never redirect away from a real, independently
+    authored spec's own name (catalog.py's own precedence rule: canonical
+    names beat aliases).
+
+    Caught twice: "sales_growth" (a different file's "revenue_growth"
+    claims it as an alias) and, once fixed, "ema_5" (a different file's
+    "a_ema_5" claims it) -- the second was a pre-existing bug in the
+    catalog assembly's alias tail loop itself (it did not check whether the
+    alias key it was about to redirect was already a real spec's own name),
+    now fixed there rather than patched per-name.
+    """
+
+    for spec in CATALOG.values():
+        if spec.status != "active" or spec.category == "provider":
+            continue
+        resolved = CATALOG.get(spec.name)
+        assert resolved.name == spec.name, (
+            f"{spec.name!r} is shadowed by legacy alias resolution -> "
+            f"CATALOG.get({spec.name!r}) returns {resolved.name!r} instead"
+        )
+
+
+def test_ema_5_is_not_shadowed_by_a_ema_5() -> None:
+    """Regression test for the exact bug: analysis_v2/factors/technical.py
+    registers ``a_ema_5`` with ``ema_5`` as one of its own legacy aliases,
+    so the runtime alias snapshot maps ``ema5`` -> ``a_ema_5``. That must
+    never redirect a lookup of the *real*, independently authored ``ema_5``
+    FactorSpec away from itself.
+    """
+
+    assert CATALOG.get("ema_5").name == "ema_5"
+    assert CATALOG.get("a_ema_5").name == "a_ema_5"
+    close = _panel()
+    result = get_factors(["ema_5"], panels={"daily.close": close})
+    expected = qi.ema(close, span=5).stack(future_stack=True)
+    expected.index.names = ["date", "symbol"]
+    pd.testing.assert_series_equal(result["ema_5"], expected, check_names=False)

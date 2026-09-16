@@ -20,12 +20,19 @@ def get_factors(
     end: str | None = None,
     symbols: Sequence[str] | None = None,
     catalog: FactorCatalog | None = None,
+    output: str = "long",
 ) -> pd.DataFrame:
-    """Compute named factors into a MultiIndex(date, symbol) DataFrame."""
+    """Compute named factors into a business-facing frame.
+
+    ``output="long"`` (default): MultiIndex(date, symbol) rows, one column
+    per factor. ``output="wide"``: date-indexed rows with a two-level
+    ``(factor, symbol)`` column index, skipping the long-format reshape --
+    see ``FactorRunner.compute``.
+    """
 
     requested = [names] if isinstance(names, str) else names
     return FactorRunner(catalog or CATALOG, loader=loader).compute(
-        requested, panels=panels, start=start, end=end, symbols=symbols
+        requested, panels=panels, start=start, end=end, symbols=symbols, output=output
     )
 
 

@@ -55,9 +55,21 @@ frame = get_factors_from_qdata(
 更完整的字段、来源和缺口见 quant-data-platform 项目的
 `docs/design/factor_data_source_mapping_v1_20260916.md`。
 
+若下游本身要的是宽面板（`date` 索引、`(factor, symbol)` 两级列），传
+`output="wide"` 可以跳过 `long` 格式的 `stack()` 重塑；这一步在批量计算
+一组低成本因子时能占到调用总耗时的一半以上：
+
+```python
+wide = get_factors(
+    ["momentum_20", "rsi_14"],
+    panels={"daily.close": close_panel},
+    output="wide",
+)
+```
+
 ## 状态
 
-当前仓库包含统一运行时和 2911 个 active factors（其中 548 个由 quant-core 纯函数计算、2363 个为明确输入契约的 provider-backed factors）。legacy manifest 已覆盖 2891 个唯一 canonical 名称；其中 2861 个来自旧运行时的动态注册快照，另有 56 个重复注册被显式归并，41 个无法静态命名的注册点保留在审计记录中。覆盖技术、动量、波动率、风险、成交量、情绪、财务/PIT、生产组合、新闻/宏观、事件、风格与 Alpha 家族。
+当前仓库包含统一运行时和 2911 个 active factors。用 `factor_compute.report.migration_report()` 拿精确数字，不要依赖本段文字里的整数——其中 `pure_specs` 由 quant-core 纯函数计算，`provider_specs` 仍是明确输入契约的 provider 直通。`report.provider_breakdown()` 把 provider 部分按数据依赖拆成 `pit_field`（披露时点财务/审计字段直通）、`intraday`（分钟频）、`external`（新闻/宏观/analyst/ESG/LLM 等真正外部数据源）和 `unclassified`（尚未归类、是后续迁移批次的候选）四类。legacy manifest 已覆盖 2891 个唯一 canonical 名称；其中 2861 个来自旧运行时的动态注册快照，另有 56 个重复注册被显式归并，41 个无法静态命名的注册点保留在审计记录中。覆盖技术、动量、波动率、风险、成交量、情绪、财务/PIT、生产组合、新闻/宏观、事件、风格与 Alpha 家族。
 目录同时暴露清单中的未迁移名称为 `pending` spec；调用它会明确抛出
 `PendingFactorError`，不会偷偷回退到旧实现。剩余因子按迁移清单逐批加入，旧名称、别名
 和缓存列名由 manifest/契约测试锁定。迁移过程中的每一批都通过旧实现数值差分；旧
