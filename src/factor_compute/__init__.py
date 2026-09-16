@@ -4,19 +4,19 @@ from .api import get_factors, list_factors
 from .bindings import bind_legacy_factors
 from .catalog import CATALOG, FactorCatalog, FactorSpec, factor
 from .compat import LegacyEntry, legacy_name_map, load_legacy_manifest, migration_status
-from .expression import compile_expression, expression_spec
-from .family import family_specs
-from .legacy import LegacyFactorAdapter
-from .parametric import parameterized_spec
-from .pending import PendingFactorError
-from .provider import (
+from .execution import (
+    FactorRunner,
     PanelLoader,
     PanelProvider,
     loader_from_provider,
     validate_point_in_time,
 )
+from .expression import compile_expression, expression_spec
+from .family import family_specs
+from .legacy import LegacyFactorAdapter
+from .parametric import parameterized_spec
+from .pending import PendingFactorError
 from .report import migration_report
-from .runner import FactorRunner
 
 __all__ = [
     "CATALOG",
