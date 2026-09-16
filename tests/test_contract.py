@@ -300,3 +300,89 @@ def test_migration_report_and_provider_breakdown_are_consistent() -> None:
 
     breakdown = provider_breakdown()
     assert sum(breakdown.values()) == report["provider_specs"]
+
+
+def test_financial_ratio_factors_match_hand_computed_values() -> None:
+    close = _panel()
+    numerator = close
+    denominator = close + 1.0
+
+    ratios = get_factors(
+        ["non_current_asset_ratio", "tobin_q", "cash_earnings_to_price_ratio"],
+        panels={
+            "fundamental.non_current_assets": numerator,
+            "fundamental.total_assets": denominator,
+            "valuation.market_cap": numerator * 3.0,
+            "fundamental.operating_cash_flow": numerator * 0.5,
+        },
+    )
+    expected_ratio = (numerator / denominator.mask(denominator == 0)).stack(future_stack=True)
+    expected_ratio.index.names = ["date", "symbol"]
+    pd.testing.assert_series_equal(
+        ratios["non_current_asset_ratio"], expected_ratio, check_names=False
+    )
+    expected_tobin_q = ((numerator * 3.0) / denominator.mask(denominator == 0)).stack(future_stack=True)
+    expected_tobin_q.index.names = ["date", "symbol"]
+    pd.testing.assert_series_equal(ratios["tobin_q"], expected_tobin_q, check_names=False)
+
+    # cape_ratio: market_cap / mean of net_profit_ttm sampled every 252 trading
+    # days for 10 years, ignoring missing points -- with a constant net_profit_ttm
+    # panel every sampled point is identical, so the average degenerates to the
+    # panel itself and cape_ratio reduces to a plain market_cap/net_profit_ttm ratio.
+    dates = pd.date_range("2015-01-05", periods=2400, freq="B")
+    constant_profit = pd.DataFrame({"AAA": 5.0, "BBB": 5.0}, index=dates)
+    market_cap = pd.DataFrame({"AAA": 50.0, "BBB": 100.0}, index=dates)
+    cape = get_factors(
+        ["cape_ratio"],
+        panels={"fundamental.net_profit_ttm": constant_profit, "valuation.market_cap": market_cap},
+    )
+    tail = cape["cape_ratio"].dropna()
+    assert not tail.empty
+    assert (tail.xs("AAA", level="symbol") == 10.0).all()
+    assert (tail.xs("BBB", level="symbol") == 20.0).all()
+
+
+def test_year_over_year_financial_factors_use_quarterly_cadence() -> None:
+    quarterly_dates = pd.date_range("2020-03-31", periods=12, freq="QE")
+    values = pd.DataFrame({"AAA": [100 * (1.1**i) for i in range(12)]}, index=quarterly_dates)
+    # Requested via the legacy alias "sales_growth"; the canonical spec is
+    # "revenue_growth" (see legacy_financial_ratios.py for why), so the
+    # output column is keyed by the canonical name, not the alias.
+    result = get_factors(
+        ["sales_growth"],
+        panels={"fundamental.revenue_quarterly": values},
+    )
+    series = result["revenue_growth"].xs("AAA", level="symbol")
+    # 4 quarters = 1 year later, growth should be exactly the compounded 10%^4 ratio - 1
+    valid = series.dropna()
+    assert not valid.empty
+    np.testing.assert_allclose(valid.iloc[0], 1.1**4 - 1, rtol=1e-9)
+
+
+def test_new_migration_specs_are_not_shadowed_by_a_stronger_legacy_alias() -> None:
+    """A FactorSpec registered under canonical name X must remain reachable
+    as CATALOG.get(X).name == X. It is possible to add a spec whose name a
+    *different* legacy source file also claims as an alias of some other
+    (often still-provider) canonical name; the runtime alias table then
+    resolves lookups of X away from the spec just added. Caught once for
+    "sales_growth" (a different file's "revenue_growth" claims it as an
+    alias); this guards every spec added by the raw/talib/qlib_alpha158/
+    financial_ratio migration batches against the same class of bug.
+
+    Scoped to those batches, not the whole catalog: a pre-existing instance
+    of this same issue ("ema_5" vs "a_ema_5", both predating this migration
+    project) already lives elsewhere in the catalog and is out of scope
+    here.
+    """
+
+    from factor_compute.legacy_financial_ratios import FINANCIAL_RATIO_FACTORS
+    from factor_compute.legacy_qlib_alpha158 import QLIB_ALPHA158_FACTORS
+    from factor_compute.legacy_raw import RAW_FACTORS
+    from factor_compute.legacy_talib import TALIB_FACTORS
+
+    for spec in (*RAW_FACTORS, *TALIB_FACTORS, *QLIB_ALPHA158_FACTORS, *FINANCIAL_RATIO_FACTORS):
+        resolved = CATALOG.get(spec.name)
+        assert resolved.name == spec.name, (
+            f"{spec.name!r} is shadowed by legacy alias resolution -> "
+            f"CATALOG.get({spec.name!r}) returns {resolved.name!r} instead"
+        )

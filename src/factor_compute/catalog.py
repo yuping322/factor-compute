@@ -4,6 +4,7 @@ from dataclasses import replace
 
 from .definitions import FACTORS
 from .legacy_catalog import pending_specs
+from .legacy_financial_ratios import FINANCIAL_RATIO_FACTORS
 from .legacy_qlib_alpha158 import QLIB_ALPHA158_FACTORS
 from .legacy_raw import RAW_FACTORS
 from .legacy_talib import TALIB_FACTORS
@@ -11,7 +12,7 @@ from .manifest import legacy_alias_targets, legacy_aliases_for
 from .provider_specs import provider_specs
 from .spec import FactorCatalog, FactorSpec, factor
 
-_ALL_FACTORS = FACTORS + RAW_FACTORS + TALIB_FACTORS + QLIB_ALPHA158_FACTORS
+_ALL_FACTORS = FACTORS + RAW_FACTORS + TALIB_FACTORS + QLIB_ALPHA158_FACTORS + FINANCIAL_RATIO_FACTORS
 _legacy_alias_targets = legacy_alias_targets()
 _claimed_aliases = {
     alias.lower(): spec.name
