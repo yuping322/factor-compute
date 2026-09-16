@@ -99,6 +99,84 @@ def _is_provider_source(source_file: str) -> bool:
     return any(source_file.startswith(prefix) for prefix in PROVIDER_BACKED_PREFIXES)
 
 
+# Classification used only for the human-facing migration report
+# (``report.provider_breakdown``). It does not affect which names become
+# provider specs -- that is governed entirely by ``PROVIDER_BACKED_PREFIXES``
+# and ``existing_names`` in ``provider_specs`` below.
+_EXTERNAL_SOURCE_MARKERS = (
+    "news_",
+    "sector_news_factors.py",
+    "macro.py",
+    "macro_beta.py",
+    "northbound.py",
+    "analyst",
+    "consensus_revision.py",
+    "esg.py",
+    "llm_factors.py",
+    "dragon_tiger.py",
+    "shareholder_structure.py",
+    "chip_distribution.py",
+    "events.py",
+    "equity_issuance.py",
+    "defense_macro.py",
+    "defense_fund_flow.py",
+    "investor_attention.py",
+    "cb_factors.py",
+    "commercial/analyst",
+    "gs_quant_factors.py",
+    "etf_timing/",
+    "etf_alpha_layer.py",
+)
+_MACRO_NAMES = {
+    "cpi_mom", "cpi_ppi_gap", "cpi_yoy", "gdp_yoy", "m1_m2_gap", "m1_yoy", "m2_yoy",
+    "ppi_yoy", "export_yoy", "import_yoy", "trade_balance", "pmi_manufacturing",
+    "pmi_non_manufacturing", "social_financing_yoy", "usd_cny", "yield_spread_10y_1y",
+    "shibor_1w", "shibor_3m", "shibor_overnight", "shibor_ts_momentum",
+    "bond_yield_10y", "bond_yield_1y", "bond_vol", "bond_price_momentum",
+    "crude_oil_change_pct", "gold_change_pct", "gold_ts_momentum", "gold_vol",
+    "oil_ts_momentum", "oil_vol", "fx_ts_momentum", "fx_vol", "qvix_300etf",
+}
+_INDUSTRY_RETURN_NAMES = {
+    "agriculture_forestry_fishery", "automobile", "banking", "building_decoration",
+    "building_materials", "chemical", "communications", "computer",
+    "electronics", "environmental_protection", "food_beverage",
+    "household_appliances", "light_manufacturing", "machinery", "media",
+    "mining", "national_defense", "nonbank_finance", "nonferrous_metals",
+    "pharmaceutical_biotech", "power_equipment", "real_estate", "retail_trade",
+    "social_services", "steel", "textile_apparel", "transportation",
+    "utilities",
+}
+
+
+def provider_reason(name: str) -> str:
+    """Classify an active provider spec's data dependency for reporting.
+
+    Returns one of ``"pit_field"`` (disclosure-timed fundamental/PIT field
+    passthrough), ``"intraday"`` (minute-bar dependent), ``"external"``
+    (news/macro/analyst/ESG/LLM/... upstream dataset) or ``"unclassified"``
+    (still provider-backed but not yet bucketed -- a candidate for a future
+    migration batch).
+    """
+
+    payload = json.loads(
+        files("factor_compute.data").joinpath("legacy_manifest.json").read_text(encoding="utf-8")
+    )
+    source = ""
+    for record in payload["records"]:
+        if record.get("canonical_name") == name:
+            source = record.get("source_file", "")
+            break
+    if name.startswith("ai_") or name in _MACRO_NAMES or name in _INDUSTRY_RETURN_NAMES:
+        return "external"
+    if any(marker in source for marker in _EXTERNAL_SOURCE_MARKERS):
+        return "external"
+    if "intraday" in source or "intraday" in name:
+        return "intraday"
+    if name.startswith("raw_"):
+        return "pit_field"
+    return "unclassified"
+
+
 def provider_specs(existing: Iterable[str] = ()) -> tuple[FactorSpec, ...]:
     """Build active specs for provider-owned legacy names not yet canonicalized."""
 
@@ -161,4 +239,4 @@ def provider_specs(existing: Iterable[str] = ()) -> tuple[FactorSpec, ...]:
     return tuple(result)
 
 
-__all__ = ["PROVIDER_BACKED_PREFIXES", "provider_specs"]
+__all__ = ["PROVIDER_BACKED_PREFIXES", "provider_reason", "provider_specs"]
