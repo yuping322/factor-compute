@@ -24,7 +24,13 @@ import pandas as pd
 _ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(_ROOT / "tests"))
 
-from test_smoke import _KNOWN_DEGENERATE, _PanelRegistry, _pure_specs, _synthetic_panels, _PERIODS  # noqa: E402
+from test_smoke import (
+    _KNOWN_DEGENERATE,
+    _PERIODS,
+    _PanelRegistry,
+    _pure_specs,
+    _synthetic_panels,
+)
 
 _OUT = _ROOT / "tests" / "data" / "factor_values_snapshot.json"
 

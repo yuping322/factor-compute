@@ -17,9 +17,15 @@ import importlib.util
 import json
 from pathlib import Path
 
-from test_smoke import _KNOWN_DEGENERATE, _PanelRegistry, _pure_specs, _synthetic_panels, _PERIODS
 import pandas as pd
 import pytest
+from test_smoke import (
+    _KNOWN_DEGENERATE,
+    _PERIODS,
+    _PanelRegistry,
+    _pure_specs,
+    _synthetic_panels,
+)
 
 _ROOT = Path(__file__).parents[1]
 _SNAPSHOT_PATH = _ROOT / "tests" / "data" / "factor_values_snapshot.json"

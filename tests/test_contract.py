@@ -20,8 +20,8 @@ from factor_compute import (
     validate_point_in_time,
 )
 from factor_compute.family import family_specs
-from factor_compute.legacy import LegacyBatchAdapter
 from factor_compute.manifest import legacy_alias_targets
+from factor_compute.migration import LegacyBatchAdapter
 
 
 def _panel() -> pd.DataFrame:
@@ -39,7 +39,14 @@ def test_first_cohort_matches_quant_core() -> None:
     close = _panel()
     returns = close.pct_change()
     result = get_factors(
-        ["MA5", "ema_12", "RSI14", "momentum_20", "reversal_20", "realized_volatility_20"],
+        [
+            "MA5",
+            "ema_12",
+            "RSI14",
+            "momentum_20",
+            "reversal_20",
+            "realized_volatility_20",
+        ],
         panels={"daily.close": close, "daily.returns": returns},
     )
     single = get_factors("MA5", panels={"daily.close": close})
@@ -71,12 +78,16 @@ def test_first_cohort_matches_quant_core() -> None:
     expression = get_factors(["CLOSE_MA20"], panels={"daily.close": close})
     expected_expression = (close / qi.ma(close, window=20)).stack(future_stack=True)
     expected_expression.index.names = ["date", "symbol"]
-    pd.testing.assert_series_equal(expression["close_over_ma_20"], expected_expression, check_names=False)
+    pd.testing.assert_series_equal(
+        expression["close_over_ma_20"], expected_expression, check_names=False
+    )
 
     cross = get_factors(["CLOSE_RANK"], panels={"daily.close": close})
     expected_cross = qf.cross_rank(close).stack(future_stack=True)
     expected_cross.index.names = ["date", "symbol"]
-    pd.testing.assert_series_equal(cross["close_cross_rank"], expected_cross, check_names=False)
+    pd.testing.assert_series_equal(
+        cross["close_cross_rank"], expected_cross, check_names=False
+    )
 
     technical = get_factors(
         ["MAC5", "BOLL_UP", "BOLL_DOWN", "BOLL_PCT_B", "DTH_60"],
@@ -88,11 +99,15 @@ def test_first_cohort_matches_quant_core() -> None:
         "boll_up": upper.stack(future_stack=True),
         "boll_down": lower.stack(future_stack=True),
         "boll_pct_b": ((close - lower) / (upper - lower)).stack(future_stack=True),
-        "distance_to_high_60": qi.distance_to_high(close, window=60).stack(future_stack=True),
+        "distance_to_high_60": qi.distance_to_high(close, window=60).stack(
+            future_stack=True
+        ),
     }
     for name, expected_value in expected_technical.items():
         expected_value.index.names = ["date", "symbol"]
-        pd.testing.assert_series_equal(technical[name], expected_value, check_names=False)
+        pd.testing.assert_series_equal(
+            technical[name], expected_value, check_names=False
+        )
 
     volume = close * 100
     volume_result = get_factors(
@@ -102,11 +117,19 @@ def test_first_cohort_matches_quant_core() -> None:
         "vol_5": qi.ma(volume, window=5).stack(future_stack=True),
         "vema_5": qi.ema(volume, span=5).stack(future_stack=True),
         "a_vstd_10": qi.ts_std(volume, window=10).stack(future_stack=True),
-        "a_vroc_6": ((volume - qi.ref(volume, periods=5)) / qi.ref(volume, periods=5) * 100).stack(future_stack=True),
-        "vosc": ((qi.ema(volume, span=12) - qi.ema(volume, span=26)) / qi.ema(volume, span=26) * 100).stack(future_stack=True),
+        "a_vroc_6": (
+            (volume - qi.ref(volume, periods=5)) / qi.ref(volume, periods=5) * 100
+        ).stack(future_stack=True),
+        "vosc": (
+            (qi.ema(volume, span=12) - qi.ema(volume, span=26))
+            / qi.ema(volume, span=26)
+            * 100
+        ).stack(future_stack=True),
     }.items():
         expected_value.index.names = ["date", "symbol"]
-        pd.testing.assert_series_equal(volume_result[name], expected_value, check_names=False)
+        pd.testing.assert_series_equal(
+            volume_result[name], expected_value, check_names=False
+        )
 
     high = close + 1.0
     low = close - 1.0
@@ -124,7 +147,9 @@ def test_first_cohort_matches_quant_core() -> None:
         "body_ratio": qi.body_ratio(open_, high, low, close).stack(future_stack=True),
         "high_low_ratio": qi.high_low_ratio(high, low).stack(future_stack=True),
         "close_open_ratio": qi.close_open_ratio(close, open_).stack(future_stack=True),
-        "close_location_value": qi.close_location_value(high, low, close).stack(future_stack=True),
+        "close_location_value": qi.close_location_value(high, low, close).stack(
+            future_stack=True
+        ),
     }
     for name, expected_value in expected_candle.items():
         expected_value.index.names = ["date", "symbol"]
@@ -195,9 +220,7 @@ def test_manifest_and_alias_contract() -> None:
     assert financial["eps_ttm"].notna().any()
     assert financial["financial_assets"].notna().any()
 
-    provider_result = get_factors(
-        ["altman_z"], panels={"provider.altman_z": valuation}
-    )
+    provider_result = get_factors(["altman_z"], panels={"provider.altman_z": valuation})
     assert provider_result["altman_z"].notna().any()
 
 
@@ -225,7 +248,11 @@ def test_parameterized_family_is_data_not_a_class() -> None:
 def test_legacy_batch_adapter_is_panel_bound() -> None:
     class LegacyMean:
         def compute(self, symbol, end_date=None):
-            return self.data_source.get_stock_daily(symbol, end_date=end_date)["close"].rolling(2).mean()
+            return (
+                self.data_source.get_stock_daily(symbol, end_date=end_date)["close"]
+                .rolling(2)
+                .mean()
+            )
 
     spec = LegacyBatchAdapter(
         LegacyMean(),
@@ -234,7 +261,9 @@ def test_legacy_batch_adapter_is_panel_bound() -> None:
         lookback=2,
     ).to_spec()
     frame = FactorCatalog((spec,))
-    output = FactorRunner(frame).compute(["legacy_mean_2"], panels={"daily.close": _panel()})
+    output = FactorRunner(frame).compute(
+        ["legacy_mean_2"], panels={"daily.close": _panel()}
+    )
     assert output.index.names == ["date", "symbol"]
     assert output["legacy_mean_2"].notna().any()
 
@@ -271,7 +300,11 @@ def test_raw_lag_family_matches_shift_semantics() -> None:
         ["raw_daily_close_lag0", "raw_daily_close_lag1", "raw_daily_close_lag5"],
         panels={"daily.close": close},
     )
-    for lag, name in [(0, "raw_daily_close_lag0"), (1, "raw_daily_close_lag1"), (5, "raw_daily_close_lag5")]:
+    for lag, name in [
+        (0, "raw_daily_close_lag0"),
+        (1, "raw_daily_close_lag1"),
+        (5, "raw_daily_close_lag5"),
+    ]:
         expected = close.shift(lag).stack(future_stack=True)
         expected.index.names = ["date", "symbol"]
         pd.testing.assert_series_equal(result[name], expected, check_names=False)
@@ -283,12 +316,16 @@ def test_raw_lag_family_matches_shift_semantics() -> None:
     expected_valuation = market_cap.shift(2).stack(future_stack=True)
     expected_valuation.index.names = ["date", "symbol"]
     pd.testing.assert_series_equal(
-        valuation_result["raw_valuation_market_cap_lag2"], expected_valuation, check_names=False
+        valuation_result["raw_valuation_market_cap_lag2"],
+        expected_valuation,
+        check_names=False,
     )
 
     # turnover_ratio reuses the daily.turnover_rate ref, matching the plain
     # ``turnover_ratio`` factor rather than a separate valuation panel.
-    assert CATALOG.get("raw_valuation_turnover_ratio_lag0").inputs == {"series": "daily.turnover_rate"}
+    assert CATALOG.get("raw_valuation_turnover_ratio_lag0").inputs == {
+        "series": "daily.turnover_rate"
+    }
 
     # Bare OHLCV pass-throughs are now pure identities over daily.* panels,
     # not separate provider.<name> stubs.
@@ -299,7 +336,7 @@ def test_raw_lag_family_matches_shift_semantics() -> None:
 
 
 def test_migration_report_and_provider_breakdown_are_consistent() -> None:
-    from factor_compute.report import provider_breakdown
+    from factor_compute.migration.report import provider_breakdown
 
     report = migration_report()
     assert report["pure_specs"] + report["provider_specs"] == report["active_specs"]
@@ -323,14 +360,20 @@ def test_financial_ratio_factors_match_hand_computed_values() -> None:
             "fundamental.operating_cash_flow": numerator * 0.5,
         },
     )
-    expected_ratio = (numerator / denominator.mask(denominator == 0)).stack(future_stack=True)
+    expected_ratio = (numerator / denominator.mask(denominator == 0)).stack(
+        future_stack=True
+    )
     expected_ratio.index.names = ["date", "symbol"]
     pd.testing.assert_series_equal(
         ratios["non_current_asset_ratio"], expected_ratio, check_names=False
     )
-    expected_tobin_q = ((numerator * 3.0) / denominator.mask(denominator == 0)).stack(future_stack=True)
+    expected_tobin_q = ((numerator * 3.0) / denominator.mask(denominator == 0)).stack(
+        future_stack=True
+    )
     expected_tobin_q.index.names = ["date", "symbol"]
-    pd.testing.assert_series_equal(ratios["tobin_q"], expected_tobin_q, check_names=False)
+    pd.testing.assert_series_equal(
+        ratios["tobin_q"], expected_tobin_q, check_names=False
+    )
 
     # cape_ratio: market_cap / mean of net_profit_ttm sampled every 252 trading
     # days for 10 years, ignoring missing points -- with a constant net_profit_ttm
@@ -341,7 +384,10 @@ def test_financial_ratio_factors_match_hand_computed_values() -> None:
     market_cap = pd.DataFrame({"AAA": 50.0, "BBB": 100.0}, index=dates)
     cape = get_factors(
         ["cape_ratio"],
-        panels={"fundamental.net_profit_ttm": constant_profit, "valuation.market_cap": market_cap},
+        panels={
+            "fundamental.net_profit_ttm": constant_profit,
+            "valuation.market_cap": market_cap,
+        },
     )
     tail = cape["cape_ratio"].dropna()
     assert not tail.empty
@@ -351,7 +397,9 @@ def test_financial_ratio_factors_match_hand_computed_values() -> None:
 
 def test_year_over_year_financial_factors_use_quarterly_cadence() -> None:
     quarterly_dates = pd.date_range("2020-03-31", periods=12, freq="QE")
-    values = pd.DataFrame({"AAA": [100 * (1.1**i) for i in range(12)]}, index=quarterly_dates)
+    values = pd.DataFrame(
+        {"AAA": [100 * (1.1**i) for i in range(12)]}, index=quarterly_dates
+    )
     # Requested via the legacy alias "sales_growth"; the canonical spec is
     # "revenue_growth" (see legacy_financial_ratios.py for why), so the
     # output column is keyed by the canonical name, not the alias.

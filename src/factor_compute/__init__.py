@@ -1,9 +1,7 @@
 """Independent factor computation package."""
 
 from .api import get_factors, list_factors
-from .bindings import bind_legacy_factors
 from .catalog import CATALOG, FactorCatalog, FactorSpec, factor
-from .compat import LegacyEntry, legacy_name_map, load_legacy_manifest, migration_status
 from .execution import (
     FactorRunner,
     PanelLoader,
@@ -13,10 +11,17 @@ from .execution import (
 )
 from .expression import compile_expression, expression_spec
 from .family import family_specs
-from .legacy import LegacyFactorAdapter
+from .migration import (
+    LegacyEntry,
+    LegacyFactorAdapter,
+    PendingFactorError,
+    bind_legacy_factors,
+    legacy_name_map,
+    load_legacy_manifest,
+    migration_report,
+    migration_status,
+)
 from .parametric import parameterized_spec
-from .pending import PendingFactorError
-from .report import migration_report
 
 __all__ = [
     "CATALOG",

@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 from factor_compute.catalog import CATALOG
-from factor_compute.report import migration_report, provider_breakdown
+from factor_compute.migration.report import migration_report, provider_breakdown
 
 _OUT = Path(__file__).parents[1] / "tests" / "data" / "catalog_snapshot.json"
 
@@ -44,8 +44,13 @@ def build_snapshot() -> dict:
 
 def main() -> None:
     snapshot = build_snapshot()
-    _OUT.write_text(json.dumps(snapshot, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"wrote {_OUT} ({len(snapshot['specs'])} specs, {len(snapshot['lookup'])} lookup keys)")
+    _OUT.write_text(
+        json.dumps(snapshot, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    print(
+        f"wrote {_OUT} ({len(snapshot['specs'])} specs, {len(snapshot['lookup'])} lookup keys)"
+    )
 
 
 if __name__ == "__main__":

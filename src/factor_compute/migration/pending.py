@@ -1,13 +1,43 @@
-"""Build pending specs from the frozen legacy registry snapshot."""
+"""Explicit placeholders for legacy factors not migrated yet."""
 
 from __future__ import annotations
 
-from . import legacy_inventory
-from .model import FactorSpec
-from .pending import pending_spec
+from typing import Any
+
+from .. import legacy_inventory
+from ..model import FactorSpec
 
 
-def pending_specs(existing: set[str], existing_aliases: set[str] | None = None) -> tuple[FactorSpec, ...]:
+class PendingFactorError(NotImplementedError):
+    """Raised when a legacy name has not passed the pure-factor migration gate."""
+
+
+def pending_spec(
+    name: str, *, aliases: tuple[str, ...] = (), source: str = ""
+) -> FactorSpec:
+    def compute(**_: Any):
+        detail = f" (source: {source})" if source else ""
+        raise PendingFactorError(
+            f"factor {name!r} is inventoried but not migrated to quant-core{detail}"
+        )
+
+    compute.__name__ = name
+    return FactorSpec(
+        name=name,
+        compute=compute,
+        inputs={},
+        status="pending",
+        aliases=aliases,
+        category="legacy",
+        description="Inventory placeholder; migrate before production use.",
+    )
+
+
+def pending_specs(
+    existing: set[str], existing_aliases: set[str] | None = None
+) -> tuple[FactorSpec, ...]:
+    """Build pending specs for every manifest canonical name not already covered."""
+
     result: list[FactorSpec] = []
     seen = set(existing)
     alias_owner: dict[str, str] = {}
@@ -38,4 +68,4 @@ def pending_specs(existing: set[str], existing_aliases: set[str] | None = None) 
     return tuple(result)
 
 
-__all__ = ["pending_specs"]
+__all__ = ["PendingFactorError", "pending_spec", "pending_specs"]

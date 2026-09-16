@@ -8,6 +8,28 @@
 - `factor-compute`：因子清单、输入字段映射、PIT/复权/缓存适配和业务入口。
 - 数据源、Parquet/数据库和策略仍由调用方提供。
 
+## 模块地图
+
+```
+factor_compute/
+├── api.py              # get_factors / list_factors，稳定业务入口
+├── model.py             # FactorSpec / FactorCatalog 核心模型；不 import 包内任何其它模块
+├── legacy_inventory.py  # legacy_manifest.json 唯一解析入口（其余模块只读它，不重新解析文件）
+├── manifest.py          # 基于 legacy_inventory 的 alias 查询封装
+├── catalog_compiler.py  # CatalogCompiler：alias 归属解析 + 冻结 catalog
+├── catalog.py           # 默认 CATALOG 组装（active -> provider -> pending 三段）
+├── execution/           # runner（执行入口）/ inputs（panels·loader 适配 + 加载缓存）/ validation
+├── factors/             # 因子公式：technical / momentum / volatility / volume / sentiment /
+│                         # financial / alpha / risk / production / parameterized / expression_factors
+│                         # （只依赖 model + quant-core，不 import manifest/catalog/migration）
+├── migration/           # legacy adapter（compute_batch 兼容）/ pending 占位符 / 迁移状态与报告
+│                         # （可以依赖 model 和 catalog，model/catalog/execution/factors 不得反向依赖它）
+├── family.py / parametric.py / expression.py  # 因子声明的通用能力（族参数化、表达式因子）
+└── provider_specs.py    # provider-backed（外部数据直通）因子契约
+```
+
+依赖方向由 `tools/check_architecture.py` 强制检查（`uv run python tools/check_architecture.py`）。
+
 ## 唯一因子写法
 
 每个正式因子都是一个 `FactorSpec`，计算函数只接收对齐好的宽面板并返回一个宽面板：
@@ -54,7 +76,7 @@ wide = get_factors(
 
 ## 状态
 
-当前仓库包含统一运行时和 2911 个 active factors。用 `factor_compute.report.migration_report()` 拿精确数字，不要依赖本段文字里的整数——其中 `pure_specs` 由 quant-core 纯函数计算，`provider_specs` 仍是明确输入契约的 provider 直通。`report.provider_breakdown()` 把 provider 部分按数据依赖拆成 `pit_field`（披露时点财务/审计字段直通）、`intraday`（分钟频）、`external`（新闻/宏观/analyst/ESG/LLM 等真正外部数据源）和 `unclassified`（尚未归类、是后续迁移批次的候选）四类。legacy manifest 已覆盖 2891 个唯一 canonical 名称；其中 2861 个来自旧运行时的动态注册快照，另有 56 个重复注册被显式归并，41 个无法静态命名的注册点保留在审计记录中。覆盖技术、动量、波动率、风险、成交量、情绪、财务/PIT、生产组合、新闻/宏观、事件、风格与 Alpha 家族。
+当前仓库包含统一运行时和 2911 个 active factors。用 `factor_compute.migration_report()`（`migration/report.py`）拿精确数字，不要依赖本段文字里的整数——其中 `pure_specs` 由 quant-core 纯函数计算，`provider_specs` 仍是明确输入契约的 provider 直通。`migration.report.provider_breakdown()` 把 provider 部分按数据依赖拆成 `pit_field`（披露时点财务/审计字段直通）、`intraday`（分钟频）、`external`（新闻/宏观/analyst/ESG/LLM 等真正外部数据源）和 `unclassified`（尚未归类、是后续迁移批次的候选）四类。legacy manifest 已覆盖 2891 个唯一 canonical 名称；其中 2861 个来自旧运行时的动态注册快照，另有 56 个重复注册被显式归并，41 个无法静态命名的注册点保留在审计记录中。覆盖技术、动量、波动率、风险、成交量、情绪、财务/PIT、生产组合、新闻/宏观、事件、风格与 Alpha 家族。
 目录同时暴露清单中的未迁移名称为 `pending` spec；调用它会明确抛出
 `PendingFactorError`，不会偷偷回退到旧实现。剩余因子按迁移清单逐批加入，旧名称、别名
 和缓存列名由 manifest/契约测试锁定。迁移过程中的每一批都通过旧实现数值差分；旧

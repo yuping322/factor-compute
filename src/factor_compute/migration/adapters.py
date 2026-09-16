@@ -14,7 +14,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Any
 
-from .model import FactorSpec, Panel
+from ..model import FactorCatalog, FactorSpec, Panel
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,21 +113,33 @@ class LegacyBatchAdapter:
             import pandas as pd
 
             data_source = PanelDataSource(panels)
+
             def run():
-                frames = [panel for panel in panels.values() if isinstance(panel, pd.DataFrame)]
+                frames = [
+                    panel
+                    for panel in panels.values()
+                    if isinstance(panel, pd.DataFrame)
+                ]
                 symbols = list(frames[0].columns) if frames else []
                 if callable(method):
                     values = {}
-                    end_date = max((panel.index.max() for panel in frames), default=None)
+                    end_date = max(
+                        (panel.index.max() for panel in frames), default=None
+                    )
                     for symbol in symbols:
                         value = method(symbol, end_date=end_date)
                         if isinstance(value, pd.Series):
                             values[symbol] = value
                     return pd.DataFrame(values)
-                result = batch_method(symbols, end_date=max((panel.index.max() for panel in frames), default=None))
+                result = batch_method(
+                    symbols,
+                    end_date=max((panel.index.max() for panel in frames), default=None),
+                )
                 if isinstance(result, pd.DataFrame):
                     return result
-                raise TypeError(f"legacy factor {self.name!r} returned a non-panel result")
+                raise TypeError(
+                    f"legacy factor {self.name!r} returned a non-panel result"
+                )
 
             if self.data_source_binder is not None:
                 context = self.data_source_binder(data_source)
@@ -166,4 +178,38 @@ class LegacyBatchAdapter:
         )
 
 
-__all__ = ["LegacyBatchAdapter", "LegacyFactorAdapter", "PanelDataSource"]
+def bind_legacy_factors(
+    catalog: FactorCatalog,
+    bindings: Mapping[str, LegacyBatchAdapter | LegacyFactorAdapter],
+) -> FactorCatalog:
+    """Return a frozen catalog replacing selected pending specs with adapters.
+
+    The global catalog remains immutable. Applications can create a bound catalog
+    during their compatibility window and pass it to ``FactorRunner``.
+    """
+
+    replacements = {}
+    for key, adapter in bindings.items():
+        old = catalog.get(key)
+        replacement = adapter.to_spec()
+        aliases = tuple(dict.fromkeys((*old.aliases, *replacement.aliases)))
+        replacements[old.name] = replacement.__class__(
+            name=old.name,
+            compute=replacement.compute,
+            inputs=replacement.inputs,
+            lookback=replacement.lookback,
+            category=replacement.category,
+            aliases=aliases,
+            description=replacement.description,
+            status=replacement.status,
+        )
+    specs = tuple(replacements.get(spec.name, spec) for spec in catalog.values())
+    return FactorCatalog(specs).freeze()
+
+
+__all__ = [
+    "LegacyBatchAdapter",
+    "LegacyFactorAdapter",
+    "PanelDataSource",
+    "bind_legacy_factors",
+]

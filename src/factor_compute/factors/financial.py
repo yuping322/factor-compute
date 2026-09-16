@@ -6,7 +6,6 @@ import numpy as np
 import quant_core.factors as qf
 import quant_core.indicators as qi
 
-from ..manifest import legacy_aliases_for
 from ..parametric import parameterized_spec
 from ._shared import _identity_panel
 
@@ -243,7 +242,6 @@ _PIT_FINANCIAL_FIELD_FACTORS = tuple(
         function=_identity_panel,
         inputs={"value": f"fundamental.{name}"},
         category="financial",
-        aliases=legacy_aliases_for(name),
         description="Provider-owned point-in-time field; calculation stays outside the factor.",
     )
     for name in _FINANCIAL_FIELD_NAMES
@@ -274,7 +272,6 @@ _FINANCIAL_DIRECT_FIELD_FACTORS = tuple(
         function=_identity_panel,
         inputs={"value": f"fundamental.{field}"},
         category="financial",
-        aliases=legacy_aliases_for(name),
         description="Provider-owned point-in-time financial field.",
     )
     for name, field in _FINANCIAL_DIRECT_FIELD_MAP.items()

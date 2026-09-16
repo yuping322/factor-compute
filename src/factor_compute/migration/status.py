@@ -9,8 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from . import legacy_inventory
-from .catalog import CATALOG
+from .. import legacy_inventory
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +42,10 @@ def legacy_name_map() -> dict[str, str]:
 
 def migration_status(name: str) -> str:
     """Return ``migrated`` when a legacy name resolves to a new pure factor."""
+
+    # Deferred for the same reason as migration.report: catalog.py imports
+    # migration.pending, so an eager top-level import here would be circular.
+    from ..catalog import CATALOG
 
     try:
         spec = CATALOG.get(name)

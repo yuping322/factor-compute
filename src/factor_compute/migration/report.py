@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from collections import Counter
 
-from .catalog import CATALOG
-from .compat import load_legacy_manifest
+from .status import load_legacy_manifest
 
 
 def migration_report() -> dict[str, int]:
+    # Deferred: catalog.py imports migration.pending, so importing this module
+    # eagerly at package-init time (via migration/__init__.py) before catalog.py
+    # has finished defining CATALOG would be circular.
+    from ..catalog import CATALOG
+
     entries = load_legacy_manifest()
     statuses = Counter(entry.status for entry in entries)
     active = tuple(spec for spec in CATALOG.values() if spec.status == "active")
@@ -16,7 +20,9 @@ def migration_report() -> dict[str, int]:
     provider = tuple(spec for spec in active if spec.category == "provider")
     return {
         "legacy_registration_records": len(entries),
-        "legacy_literal_names": sum(entry.canonical_name is not None for entry in entries),
+        "legacy_literal_names": sum(
+            entry.canonical_name is not None for entry in entries
+        ),
         "legacy_alias_entries": sum(len(entry.aliases) for entry in entries),
         "manifest_migrated": statuses.get("migrated", 0),
         "manifest_pending": statuses.get("pending", 0),
@@ -39,7 +45,8 @@ def provider_breakdown() -> dict[str, int]:
     ``docs/provider-factor-contract.md`` for the category definitions.
     """
 
-    from .provider_specs import provider_reason
+    from ..catalog import CATALOG
+    from ..provider_specs import provider_reason
 
     counts: Counter[str] = Counter()
     for spec in CATALOG.values():
