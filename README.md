@@ -40,6 +40,18 @@ frame = get_factors(
 
 返回值是 `MultiIndex(date, symbol)`、列为因子名的 DataFrame。
 
+若下游本身要的是宽面板（`date` 索引、`(factor, symbol)` 两级列），传
+`output="wide"` 可以跳过 `long` 格式的 `stack()` 重塑；这一步在批量计算
+一组低成本因子时能占到调用总耗时的一半以上：
+
+```python
+wide = get_factors(
+    ["momentum_20", "rsi_14"],
+    panels={"daily.close": close_panel},
+    output="wide",
+)
+```
+
 ## 状态
 
 当前仓库包含统一运行时和 2911 个 active factors（其中 548 个由 quant-core 纯函数计算、2363 个为明确输入契约的 provider-backed factors）。legacy manifest 已覆盖 2891 个唯一 canonical 名称；其中 2861 个来自旧运行时的动态注册快照，另有 56 个重复注册被显式归并，41 个无法静态命名的注册点保留在审计记录中。覆盖技术、动量、波动率、风险、成交量、情绪、财务/PIT、生产组合、新闻/宏观、事件、风格与 Alpha 家族。

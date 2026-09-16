@@ -62,9 +62,22 @@ class FactorRunner:
         start: str | None = None,
         end: str | None = None,
         symbols: Sequence[str] | None = None,
+        output: str = "long",
     ) -> pd.DataFrame:
-        """Compute factors and return one long business-facing frame."""
+        """Compute factors and return one business-facing frame.
 
+        ``output="long"`` (default): rows are a ``MultiIndex(date, symbol)``,
+        one column per factor.
+
+        ``output="wide"``: skip the ``stack()`` reshape and return the
+        date-indexed frame with a two-level ``(factor, symbol)`` column
+        index instead. For a caller that wants a wide panel anyway, this
+        avoids reshape/assembly work that is otherwise the majority of a
+        batched call's wall time for cheap factors.
+        """
+
+        if output not in ("long", "wide"):
+            raise ValueError(f"output must be 'long' or 'wide', got {output!r}")
         if not names:
             raise ValueError("at least one factor is required")
         source = panels or {}
@@ -95,6 +108,8 @@ class FactorRunner:
         if symbols is not None:
             wanted = list(dict.fromkeys(symbols))
             wide = wide.loc[:, wide.columns.get_level_values("symbol").isin(wanted)]
+        if output == "wide":
+            return wide
         if wide.empty:
             return pd.DataFrame(
                 index=pd.MultiIndex.from_arrays([[], []], names=["date", "symbol"]),
