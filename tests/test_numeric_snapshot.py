@@ -19,12 +19,13 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from test_smoke import (
-    _KNOWN_DEGENERATE,
-    _PERIODS,
-    _PanelRegistry,
-    _pure_specs,
-    _synthetic_panels,
+
+from tools._synthetic_panels import (
+    KNOWN_DEGENERATE,
+    PERIODS,
+    PanelRegistry,
+    pure_specs,
+    synthetic_panels,
 )
 
 _ROOT = Path(__file__).parents[1]
@@ -50,13 +51,13 @@ def frozen_snapshot() -> dict:
 
 
 @pytest.fixture(scope="module")
-def value_panels() -> _PanelRegistry:
-    index = pd.date_range("2015-01-05", periods=_PERIODS, freq="B")
-    return _PanelRegistry(_synthetic_panels(), index)
+def value_panels() -> PanelRegistry:
+    index = pd.date_range("2015-01-05", periods=PERIODS, freq="B")
+    return PanelRegistry(synthetic_panels(), index)
 
 
 def _snapshotted_specs():
-    return [spec for spec in _pure_specs() if spec.name not in _KNOWN_DEGENERATE]
+    return [spec for spec in pure_specs() if spec.name not in KNOWN_DEGENERATE]
 
 
 @pytest.mark.parametrize("spec", _snapshotted_specs(), ids=lambda spec: spec.name)
