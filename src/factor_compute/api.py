@@ -29,6 +29,37 @@ def get_factors(
     )
 
 
+def get_factors_from_qdata(
+    names: Sequence[str] | str,
+    qdata_root: str,
+    *,
+    snapshot: str = "latest",
+    start: str | None = None,
+    end: str | None = None,
+    symbols: Sequence[str] | None = None,
+    strict: bool = True,
+    catalog: FactorCatalog | None = None,
+) -> pd.DataFrame:
+    """Compute factors from one committed quant-data-platform snapshot."""
+
+    from .qdata_provider import QDataPanelProvider
+
+    provider = QDataPanelProvider.from_root(
+        qdata_root,
+        snapshot=snapshot,
+        instruments=symbols or (),
+        strict=strict,
+    )
+    return get_factors(
+        names,
+        loader=provider.load,
+        start=start,
+        end=end,
+        symbols=symbols,
+        catalog=catalog,
+    )
+
+
 def list_factors(*, category: str | None = None, status: str | None = "active") -> list[str]:
     """List canonical names; active is the default business-facing view."""
 

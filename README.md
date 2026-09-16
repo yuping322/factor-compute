@@ -40,6 +40,21 @@ frame = get_factors(
 
 返回值是 `MultiIndex(date, symbol)`、列为因子名的 DataFrame。
 
+连接 `quant-data-platform` 时使用 `get_factors_from_qdata`，它会固定一个
+qdata snapshot，并按因子输入规范读取日线、估值和已治理的 PIT 财务字段：
+
+```python
+from factor_compute import get_factors_from_qdata
+
+frame = get_factors_from_qdata(
+    ["MA5", "PE"], "/data/qdata",
+    start="2025-01-01", end="2025-03-31", symbols=["000001.SZ"],
+)
+```
+
+更完整的字段、来源和缺口见 quant-data-platform 项目的
+`docs/design/factor_data_source_mapping_v1_20260916.md`。
+
 ## 状态
 
 当前仓库包含统一运行时和 2911 个 active factors（其中 548 个由 quant-core 纯函数计算、2363 个为明确输入契约的 provider-backed factors）。legacy manifest 已覆盖 2891 个唯一 canonical 名称；其中 2861 个来自旧运行时的动态注册快照，另有 56 个重复注册被显式归并，41 个无法静态命名的注册点保留在审计记录中。覆盖技术、动量、波动率、风险、成交量、情绪、财务/PIT、生产组合、新闻/宏观、事件、风格与 Alpha 家族。
