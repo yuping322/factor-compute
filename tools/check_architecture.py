@@ -5,8 +5,7 @@ package's dependency direction (see README.md's module map):
 
     api -> execution -> model
     catalog (default/compiler) -> factors, migration.pending, model
-    factors/*, legacy_raw/legacy_talib/legacy_qlib_alpha158/legacy_financial_ratios
-        -> model only (never manifest/legacy_inventory/catalog/migration)
+    factors/* -> model only (never manifest/legacy_inventory/catalog/migration)
     execution/* -> model only (never migration)
     model.py -> nothing in this package
     manifest.json is read only by legacy_inventory.py
@@ -20,14 +19,6 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1] / "src" / "factor_compute"
-
-# Pure factor-definition modules: formulas only, never manifest-aware.
-_FACTOR_MODULES = {
-    "legacy_raw.py",
-    "legacy_talib.py",
-    "legacy_qlib_alpha158.py",
-    "legacy_financial_ratios.py",
-}
 
 
 def _module_path(path: Path) -> str:
@@ -103,11 +94,8 @@ def main() -> int:
                 f"{path}: execution/ must not import migration ({sorted(imported)})"
             )
 
-        # factors/* and the standalone legacy_*_FACTORS modules stay manifest-unaware.
-        is_factor_module = (
-            module_name.startswith("factors.") or path.name in _FACTOR_MODULES
-        )
-        if is_factor_module:
+        # factors/* stays manifest-unaware.
+        if module_name.startswith("factors."):
             forbidden = {
                 m
                 for m in imported

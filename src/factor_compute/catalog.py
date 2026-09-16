@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from .catalog_compiler import CatalogCompiler
 from .factors import FACTORS
-from .legacy_financial_ratios import FINANCIAL_RATIO_FACTORS
-from .legacy_qlib_alpha158 import QLIB_ALPHA158_FACTORS
-from .legacy_raw import RAW_FACTORS
-from .legacy_talib import TALIB_FACTORS
+from .factors.legacy_financial_ratios import FINANCIAL_RATIO_FACTORS
+from .factors.legacy_qlib_alpha158 import QLIB_ALPHA158_FACTORS
+from .factors.legacy_raw import RAW_FACTORS
+from .factors.legacy_talib import TALIB_FACTORS
 from .migration.pending import pending_specs
 from .model import FactorCatalog, FactorSpec, factor
 from .provider_specs import provider_specs

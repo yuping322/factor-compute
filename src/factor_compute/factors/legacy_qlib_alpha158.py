@@ -39,8 +39,8 @@ from __future__ import annotations
 import numpy as np
 import quant_core.indicators as qi
 
-from .model import FactorSpec
-from .parametric import parameterized_spec
+from ..model import FactorSpec
+from ..parametric import parameterized_spec
 
 _WINDOWS = (5, 10, 20, 30, 60)
 _C = {"close": "daily.close"}

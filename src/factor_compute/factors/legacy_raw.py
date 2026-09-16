@@ -37,8 +37,8 @@ from __future__ import annotations
 
 import quant_core.indicators as qi
 
-from .model import FactorSpec
-from .parametric import parameterized_spec
+from ..model import FactorSpec
+from ..parametric import parameterized_spec
 
 _RAW_DAILY_FIELDS: dict[str, str] = {
     "close": "daily.close",
