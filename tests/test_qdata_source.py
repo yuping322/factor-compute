@@ -14,20 +14,34 @@ class _FakeResult:
 class _FakeClient:
     """Duck-types the subset of qdata.DataClient used by QdataPanelLoader."""
 
-    def __init__(self, calendar: list[str], panels_by_field: dict[str, pd.DataFrame]):
+    def __init__(
+        self,
+        calendar: list[str],
+        panels_by_dataset: dict[str, dict[str, pd.DataFrame]],
+        *,
+        calendar_dataset: str = "trading_calendar",
+        pit_data: dict[str, pd.DataFrame] | None = None,
+    ):
         self._calendar = calendar
-        self._panels_by_field = panels_by_field
+        self._panels_by_dataset = panels_by_dataset
+        self._calendar_dataset = calendar_dataset
+        self._pit_data = pit_data or {}
         self.panel_calls: list[tuple] = []
+        self.query_calls: list[str] = []
 
     def query(self, query):
-        return _FakeResult(pd.DataFrame({"date": self._calendar}))
+        self.query_calls.append(query.dataset)
+        if query.dataset == self._calendar_dataset:
+            return _FakeResult(pd.DataFrame({"date": self._calendar}))
+        return _FakeResult(self._pit_data[query.dataset])
 
     def panel(self, dataset, fields, *, start=None, end=None, adjustment="none", instruments=()):
-        assert dataset == "stock_daily"
-        self.panel_calls.append((fields, start, end, instruments))
+        self.panel_calls.append((dataset, fields, start, end, instruments))
         (field,) = fields
-        frame = self._panels_by_field[field]
+        frame = self._panels_by_dataset[dataset][field]
         out = frame
+        if instruments:
+            out = out[[c for c in out.columns if c in instruments]]
         if start is not None:
             out = out.loc[out.index >= pd.Timestamp(start)]
         if end is not None:
@@ -44,7 +58,7 @@ def _make_client(n_days: int = 30) -> _FakeClient:
     index = pd.DatetimeIndex(calendar)
     close = pd.DataFrame({"A": range(1, n_days + 1), "B": range(2, n_days + 2)}, index=index, dtype=float)
     volume = close * 10
-    return _FakeClient(calendar, {"close": close, "volume": volume})
+    return _FakeClient(calendar, {"stock_daily": {"close": close, "volume": volume}})
 
 
 def _make_client_with_late_listing(n_days: int = 30, listed_from: int = 25) -> _FakeClient:
@@ -61,7 +75,7 @@ def _make_client_with_late_listing(n_days: int = 30, listed_from: int = 25) -> _
             {"A": [base + i for i in range(n_days)], "B": [base + 2 + i for i in range(n_days)], "C": c_col},
             index=index,
         )
-    return _FakeClient(calendar, panels)
+    return _FakeClient(calendar, {"stock_daily": panels})
 
 
 def test_loads_daily_field_and_extends_start_for_lookback():
@@ -120,11 +134,11 @@ def test_returns_is_derived_from_close_pct_change():
     assert not returns["A"].isna().any()
 
 
-def test_unknown_namespace_raises_not_implemented():
+def test_unknown_daily_field_raises_key_error():
     client = _make_client()
     loader = QdataPanelLoader(client)
-    with pytest.raises(NotImplementedError):
-        loader("valuation.market_cap", None, None, 0)
+    with pytest.raises(KeyError):
+        loader("daily.nonsense", None, None, 0)
 
 
 def test_provider_namespace_raises_not_implemented():
@@ -134,8 +148,81 @@ def test_provider_namespace_raises_not_implemented():
         loader("provider.news_sentiment", None, None, 0)
 
 
+def test_unknown_top_level_namespace_raises_not_implemented():
+    client = _make_client()
+    loader = QdataPanelLoader(client)
+    with pytest.raises(NotImplementedError):
+        loader("macro.gdp", None, None, 0)
+
+
 def test_instruments_are_passed_through_to_the_client():
     client = _make_client()
     loader = QdataPanelLoader(client, instruments=("A",))
     loader("daily.close", "2025-01-10", "2025-01-15", 0)
-    assert client.panel_calls[0][3] == ("A",)
+    assert client.panel_calls[0][4] == ("A",)
+
+
+# --- valuation.* -------------------------------------------------------
+
+
+def _make_client_with_daily_basic(n_days: int = 30) -> _FakeClient:
+    calendar = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2025-01-01", periods=n_days)]
+    index = pd.DatetimeIndex(calendar)
+    total_mv = pd.DataFrame({"A": range(100, 100 + n_days)}, index=index, dtype=float)
+    pb = pd.DataFrame({"A": [2.0] * n_days}, index=index)
+    return _FakeClient(calendar, {"daily_basic": {"total_mv": total_mv, "pb": pb}})
+
+
+def test_valuation_market_cap_reads_daily_basic_total_mv():
+    client = _make_client_with_daily_basic()
+    loader = QdataPanelLoader(client)
+    frame = loader("valuation.market_cap", "2025-01-05", "2025-01-10", 0)
+    assert client.panel_calls[0][0] == "daily_basic"
+    assert client.panel_calls[0][1] == ("total_mv",)
+    assert not frame.empty
+
+
+def test_valuation_pcf_ratio_is_not_implemented():
+    client = _make_client_with_daily_basic()
+    loader = QdataPanelLoader(client)
+    with pytest.raises(NotImplementedError, match="pcf_ratio"):
+        loader("valuation.pcf_ratio", None, None, 0)
+
+
+# --- fundamental.* -------------------------------------------------------
+
+
+def _make_client_with_financials(n_days: int = 40) -> _FakeClient:
+    calendar = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2025-01-01", periods=n_days)]
+    income = pd.DataFrame(
+        {
+            "symbol": ["A", "A", "B"],
+            "report_date": ["2024-09-30", "2024-12-31", "2024-12-31"],
+            # A's Q4 report is announced *after* the validation window starts
+            # for one of the tests below (used to check no-lookahead). B's is
+            # announced before the window, so it should be visible throughout.
+            "pub_date": ["2024-10-20", "2025-01-20", "2024-12-20"],
+            "operating_revenue": [100.0, 400.0, 250.0],
+        }
+    )
+    return _FakeClient(calendar, {}, pit_data={"financial_income": income})
+
+
+def test_fundamental_revenue_is_forward_filled_from_pub_date_not_report_date():
+    client = _make_client_with_financials()
+    loader = QdataPanelLoader(client)
+    frame = loader("fundamental.revenue", "2025-01-01", "2025-01-25", 0)
+    # Before A's Q4 filing is announced (pub_date 2025-01-20), the panel must
+    # still show the *previous* (Q3) figure, not the new one and not NaN —
+    # this is the no-lookahead guarantee.
+    assert frame.loc["2025-01-15", "A"] == 100.0
+    assert frame.loc["2025-01-21", "A"] == 400.0  # visible the next trading day
+    # B's single filing is announced before the window; visible throughout.
+    assert (frame["B"] == 250.0).all()
+
+
+def test_fundamental_unmapped_field_raises_not_implemented_with_explanation():
+    client = _make_client_with_financials()
+    loader = QdataPanelLoader(client)
+    with pytest.raises(NotImplementedError, match="PEG"):
+        loader("fundamental.PEG", None, None, 0)
