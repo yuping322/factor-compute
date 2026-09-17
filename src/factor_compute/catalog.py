@@ -5,6 +5,10 @@ from dataclasses import replace
 from .definitions import FACTORS
 from .legacy_barra import BARRA_FACTORS
 from .legacy_catalog import pending_specs
+from .legacy_defense_event import DEFENSE_EVENT_FACTORS
+from .legacy_defense_liquidity_ext import DEFENSE_LIQUIDITY_EXT_FACTORS
+from .legacy_defense_sector import DEFENSE_SECTOR_FACTORS
+from .legacy_defense_vpin import DEFENSE_VPIN_FACTORS
 from .legacy_financial_ratios import FINANCIAL_RATIO_FACTORS
 from .legacy_gs_quant import GS_QUANT_FACTORS
 from .legacy_guosheng import GUOSHENG_FACTORS
@@ -26,6 +30,10 @@ _ALL_FACTORS = (
     + GUOSHENG_FACTORS
     + GS_QUANT_FACTORS
     + BARRA_FACTORS
+    + DEFENSE_VPIN_FACTORS
+    + DEFENSE_LIQUIDITY_EXT_FACTORS
+    + DEFENSE_EVENT_FACTORS
+    + DEFENSE_SECTOR_FACTORS
 )
 _legacy_alias_targets = legacy_alias_targets()
 _claimed_aliases = {

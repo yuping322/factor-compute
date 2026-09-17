@@ -103,7 +103,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.26,<2.5" },
     { name = "pandas", specifier = ">=2.2,<3" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
-    { name = "quant-core", git = "https://github.com/yuping322/quant-core.git?rev=6869a7b9474933468ee34fc168a95fba72867a8e" },
+    { name = "quant-core", git = "https://github.com/yuping322/quant-core.git?rev=9a73c461199f486bb3815ad2c71285ff22594a62" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6" },
 ]
 provides-extras = ["dev"]
@@ -511,7 +511,7 @@ wheels = [
 [[package]]
 name = "quant-core"
 version = "0.1.0.dev0"
-source = { git = "https://github.com/yuping322/quant-core.git?rev=6869a7b9474933468ee34fc168a95fba72867a8e#6869a7b9474933468ee34fc168a95fba72867a8e" }
+source = { git = "https://github.com/yuping322/quant-core.git?rev=9a73c461199f486bb3815ad2c71285ff22594a62#9a73c461199f486bb3815ad2c71285ff22594a62" }
 dependencies = [
     { name = "numpy" },
     { name = "pandas" },
