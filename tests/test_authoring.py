@@ -5,7 +5,7 @@ from __future__ import annotations
 import quant_core.indicators as qi
 
 from factor_compute import FactorCatalog, parameterized_spec
-from factor_compute.family import family_specs
+from factor_compute.authoring import family_specs
 
 
 def test_parameterized_family_is_data_not_a_class() -> None:

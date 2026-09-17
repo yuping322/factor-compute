@@ -13,18 +13,19 @@
 ```
 factor_compute/
 ├── api.py              # get_factors / list_factors，稳定业务入口
-├── model.py             # FactorSpec / FactorCatalog 核心模型；不 import 包内任何其它模块
+├── model.py             # FactorSpec 核心模型；不 import 包内任何其它模块
 ├── legacy_inventory.py  # legacy_manifest.json 唯一解析入口（其余模块只读它，不重新解析文件）
 ├── manifest.py          # 基于 legacy_inventory 的 alias 查询封装
 ├── catalog_compiler.py  # CatalogCompiler：alias 归属解析 + 冻结 catalog
-├── catalog.py           # 默认 CATALOG 组装（active -> provider -> pending 三段）
+├── catalog.py           # FactorCatalog 查询类 + 默认 CATALOG 组装（active -> provider -> pending 三段）
+├── authoring/           # 因子声明的通用能力：families（族参数化）/ expressions（表达式因子）
+│                         # （只依赖 model）
 ├── execution/           # runner（执行入口）/ inputs（panels·loader 适配 + 加载缓存）/ validation
 ├── factors/             # 因子公式：technical / momentum / volatility / volume / sentiment /
 │                         # financial / alpha / risk / production / parameterized / expression_factors
-│                         # （只依赖 model + quant-core，不 import manifest/catalog/migration）
+│                         # （只依赖 model + authoring + quant-core，不 import manifest/catalog/migration）
 ├── migration/           # legacy adapter（compute_batch 兼容）/ pending 占位符 / 迁移状态与报告
 │                         # （可以依赖 model 和 catalog，model/catalog/execution/factors 不得反向依赖它）
-├── family.py / parametric.py / expression.py  # 因子声明的通用能力（族参数化、表达式因子）
 └── provider_specs.py    # provider-backed（外部数据直通）因子契约
 ```
 

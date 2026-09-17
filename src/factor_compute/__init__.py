@@ -1,6 +1,12 @@
 """Independent factor computation package."""
 
 from .api import get_factors, list_factors
+from .authoring import (
+    compile_expression,
+    expression_spec,
+    family_specs,
+    parameterized_spec,
+)
 from .catalog import CATALOG, FactorCatalog, FactorSpec, factor
 from .execution import (
     FactorRunner,
@@ -9,8 +15,6 @@ from .execution import (
     loader_from_provider,
     validate_point_in_time,
 )
-from .expression import compile_expression, expression_spec
-from .family import family_specs
 from .migration import (
     LegacyEntry,
     LegacyFactorAdapter,
@@ -21,7 +25,6 @@ from .migration import (
     migration_report,
     migration_status,
 )
-from .parametric import parameterized_spec
 
 __all__ = [
     "CATALOG",

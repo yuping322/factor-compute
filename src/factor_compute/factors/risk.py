@@ -7,7 +7,7 @@ import pandas as pd
 import quant_core.factors as qf
 import quant_core.indicators as qi
 
-from ..family import family_specs
+from ..authoring.families import family_specs
 from ._shared import _simple_returns
 
 

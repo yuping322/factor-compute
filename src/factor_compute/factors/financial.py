@@ -6,7 +6,7 @@ import numpy as np
 import quant_core.factors as qf
 import quant_core.indicators as qi
 
-from ..parametric import parameterized_spec
+from ..authoring.families import parameterized_spec
 from ._shared import _identity_panel
 
 

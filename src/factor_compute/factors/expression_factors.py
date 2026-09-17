@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..expression import expression_spec
+from ..authoring.expressions import expression_spec
 
 _EXPRESSION_FACTORS = (
     expression_spec(

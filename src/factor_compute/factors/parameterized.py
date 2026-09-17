@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import quant_core.indicators as qi
 
-from ..family import family_specs
+from ..authoring.families import family_specs
 
 _PARAMETERIZED_FACTORS = (
     *family_specs(

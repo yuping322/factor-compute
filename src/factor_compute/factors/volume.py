@@ -6,8 +6,7 @@ import numpy as np
 import quant_core.factors as qf
 import quant_core.indicators as qi
 
-from ..family import family_specs
-from ..parametric import parameterized_spec
+from ..authoring.families import family_specs, parameterized_spec
 
 
 def _rolling_vwap_panel(close, volume, *, window: int):

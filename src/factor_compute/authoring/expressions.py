@@ -11,7 +11,7 @@ import numpy as np
 import quant_core.factors as qf
 import quant_core.indicators as qi
 
-from .model import FactorSpec, Panel
+from ..model import FactorSpec, Panel
 
 _BINOPS = {
     ast.Add: operator.add,

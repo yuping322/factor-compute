@@ -5,7 +5,8 @@ package's dependency direction (see README.md's module map):
 
     api -> execution -> model
     catalog (default/compiler) -> factors, migration.pending, model
-    factors/* -> model only (never manifest/legacy_inventory/catalog/migration)
+    factors/* -> model, authoring (never manifest/legacy_inventory/catalog/migration)
+    authoring/* -> model only
     execution/* -> model only (never migration)
     model.py -> nothing in this package
     manifest.json is read only by legacy_inventory.py
@@ -105,6 +106,18 @@ def main() -> int:
             if forbidden:
                 violations.append(
                     f"{path}: factor module must not import {sorted(forbidden)}"
+                )
+
+        # authoring/* only ever needs the core model (plus its own siblings).
+        if module_name.startswith("authoring."):
+            outside = {
+                m
+                for m in imported
+                if m != "model" and not m.startswith("authoring.")
+            }
+            if outside:
+                violations.append(
+                    f"{path}: authoring/ must import only model ({sorted(outside)})"
                 )
 
         # manifest.json is read only through legacy_inventory.py.
