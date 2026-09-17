@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from .. import legacy_inventory
 from ..model import FactorSpec
 
 
@@ -37,6 +36,11 @@ def pending_specs(
     existing: set[str], existing_aliases: set[str] | None = None
 ) -> tuple[FactorSpec, ...]:
     """Build pending specs for every manifest canonical name not already covered."""
+
+    # Deferred: catalog/default.py imports this function, so an eager
+    # top-level `from ..catalog import inventory` here would be circular
+    # with catalog/__init__.py's own `from .default import CATALOG`.
+    from ..catalog import inventory as legacy_inventory
 
     result: list[FactorSpec] = []
     seen = set(existing)

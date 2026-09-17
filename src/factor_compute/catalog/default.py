@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-from .catalog_compiler import CatalogCompiler
-from .factors import FACTORS
-from .factors.legacy_financial_ratios import FINANCIAL_RATIO_FACTORS
-from .factors.legacy_qlib_alpha158 import QLIB_ALPHA158_FACTORS
-from .factors.legacy_raw import RAW_FACTORS
-from .factors.legacy_talib import TALIB_FACTORS
-from .migration.pending import pending_specs
-from .model import FactorCatalog, FactorSpec, factor
-from .provider_specs import provider_specs
+from ..factors import FACTORS
+from ..factors.legacy_financial_ratios import FINANCIAL_RATIO_FACTORS
+from ..factors.legacy_qlib_alpha158 import QLIB_ALPHA158_FACTORS
+from ..factors.legacy_raw import RAW_FACTORS
+from ..factors.legacy_talib import TALIB_FACTORS
+from ..migration.pending import pending_specs
+from ..provider_specs import provider_specs
+from .compiler import CatalogCompiler
 
 _ALL_FACTORS = (
     FACTORS
@@ -43,4 +42,4 @@ _all_specs = (
 )
 CATALOG = _compiler.finalize(_all_specs)
 
-__all__ = ["CATALOG", "FactorCatalog", "FactorSpec", "factor"]
+__all__ = ["CATALOG"]

@@ -6,9 +6,8 @@ from collections.abc import Mapping, Sequence
 
 import pandas as pd
 
-from .catalog import CATALOG
+from .catalog import CATALOG, FactorCatalog
 from .execution import FactorRunner, PanelLoader
-from .model import FactorCatalog
 
 
 def get_factors(

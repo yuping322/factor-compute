@@ -14,7 +14,8 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Any
 
-from ..model import FactorCatalog, FactorSpec, Panel
+from ..catalog import FactorCatalog
+from ..model import FactorSpec, Panel
 
 
 @dataclass(frozen=True, slots=True)

@@ -9,7 +9,7 @@ import pandas as pd
 import quant_core.indicators as qi
 
 from factor_compute import CATALOG, get_factors
-from factor_compute.manifest import legacy_alias_targets
+from factor_compute.catalog.inventory import legacy_alias_targets
 
 
 def test_legacy_alias_targets_resolve_correctly() -> None:
@@ -18,7 +18,7 @@ def test_legacy_alias_targets_resolve_correctly() -> None:
         # The legacy runtime's resolved alias table wins *except* when the
         # alias string is itself the canonical name of a real (non-provider)
         # spec independently authored in this repository -- direct-name
-        # lookup takes precedence there (see catalog_compiler.py's tail-loop
+        # lookup takes precedence there (see catalog/compiler.py's tail-loop
         # guard and test_ema_5_is_not_shadowed_by_a_ema_5 for the concrete
         # case: "ema5" -> "a_ema_5" in the snapshot, but "ema_5" is its own
         # spec).
@@ -33,7 +33,7 @@ def test_no_active_non_provider_spec_is_shadowed_by_a_legacy_alias() -> None:
     catalog assembly's tail loop intentionally lets that alias redirect a
     manifest-derived *placeholder* (a ``provider`` identity stub) at that
     name -- but it must never redirect away from a real, independently
-    authored spec's own name (catalog_compiler.py's own precedence rule:
+    authored spec's own name (catalog/compiler.py's own precedence rule:
     canonical names beat aliases).
 
     Caught twice: "sales_growth" (a different file's "revenue_growth"

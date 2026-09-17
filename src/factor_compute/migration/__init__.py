@@ -2,8 +2,8 @@
 
 Everything here exists to bridge the old runtime registry into the pure
 FactorSpec catalog. It may depend on the core model and the catalog, but
-nothing in ``model.py``, ``catalog.py``/``catalog_compiler.py``, or
-``execution/`` may import from here -- see ``tools/check_architecture.py``.
+nothing in ``model.py``, ``catalog/``, or ``execution/`` may import from
+here -- see ``tools/check_architecture.py``.
 """
 
 from __future__ import annotations

@@ -13,7 +13,6 @@ from collections.abc import Iterable
 
 import pandas as pd
 
-from . import legacy_inventory
 from .model import FactorSpec
 
 PROVIDER_BACKED_PREFIXES = (
@@ -157,6 +156,11 @@ def provider_reason(name: str) -> str:
     migration batch).
     """
 
+    # Deferred: catalog/default.py imports provider_specs (this module), so an
+    # eager top-level `from .catalog import inventory` here would be circular
+    # with catalog/__init__.py's own `from .default import CATALOG`.
+    from .catalog import inventory as legacy_inventory
+
     source = ""
     for record in legacy_inventory.records():
         if record.get("canonical_name") == name:
@@ -175,6 +179,8 @@ def provider_reason(name: str) -> str:
 
 def provider_specs(existing: Iterable[str] = ()) -> tuple[FactorSpec, ...]:
     """Build active specs for provider-owned legacy names not yet canonicalized."""
+
+    from .catalog import inventory as legacy_inventory
 
     alias_targets = legacy_inventory.alias_targets()
     existing_names = set(existing)

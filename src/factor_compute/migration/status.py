@@ -9,8 +9,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .. import legacy_inventory
-
 
 @dataclass(frozen=True, slots=True)
 class LegacyEntry:
@@ -24,6 +22,12 @@ class LegacyEntry:
 
 def load_legacy_manifest() -> tuple[LegacyEntry, ...]:
     """Return the frozen legacy registry inventory."""
+
+    # Deferred for the same reason as migration_status below: catalog/
+    # default.py imports migration.pending, which triggers this package's
+    # __init__.py, so an eager top-level `from ..catalog import inventory`
+    # here would be circular with catalog/__init__.py itself.
+    from ..catalog import inventory as legacy_inventory
 
     return tuple(LegacyEntry(**record) for record in legacy_inventory.records())
 

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pytest
 
-from factor_compute.catalog_compiler import CatalogCompiler
+from factor_compute.catalog.compiler import CatalogCompiler
 from factor_compute.model import FactorSpec
 
 
@@ -34,10 +34,10 @@ def no_manifest(monkeypatch: pytest.MonkeyPatch) -> None:
     """A compiler with an empty manifest: no redirects, no injected aliases."""
 
     monkeypatch.setattr(
-        "factor_compute.catalog_compiler.manifest.legacy_alias_targets", dict
+        "factor_compute.catalog.compiler.inventory.legacy_alias_targets", dict
     )
     monkeypatch.setattr(
-        "factor_compute.catalog_compiler.manifest.legacy_aliases_for", lambda name: ()
+        "factor_compute.catalog.compiler.inventory.legacy_aliases_for", lambda name: ()
     )
 
 
@@ -69,11 +69,11 @@ def test_resolve_drops_alias_manifest_redirects_elsewhere(
     """A manifest redirect to a *different* canonical name beats the spec's own claim."""
 
     monkeypatch.setattr(
-        "factor_compute.catalog_compiler.manifest.legacy_alias_targets",
+        "factor_compute.catalog.compiler.inventory.legacy_alias_targets",
         lambda: {"roa": "roa_ttm"},
     )
     monkeypatch.setattr(
-        "factor_compute.catalog_compiler.manifest.legacy_aliases_for", lambda name: ()
+        "factor_compute.catalog.compiler.inventory.legacy_aliases_for", lambda name: ()
     )
 
     spec = _spec("roa_annual", aliases=("roa",))
@@ -90,11 +90,11 @@ def test_resolve_keeps_alias_when_manifest_target_is_self(
     """A manifest redirect that happens to point back at the same spec is a no-op, not a drop."""
 
     monkeypatch.setattr(
-        "factor_compute.catalog_compiler.manifest.legacy_alias_targets",
+        "factor_compute.catalog.compiler.inventory.legacy_alias_targets",
         lambda: {"roa": "roa_ttm"},
     )
     monkeypatch.setattr(
-        "factor_compute.catalog_compiler.manifest.legacy_aliases_for", lambda name: ()
+        "factor_compute.catalog.compiler.inventory.legacy_aliases_for", lambda name: ()
     )
 
     spec = _spec("roa_ttm", aliases=("roa",))
@@ -111,10 +111,10 @@ def test_resolve_injects_legacy_aliases_for_non_provider_spec(
     """A non-provider spec with no hand-declared aliases still gets manifest-sourced ones."""
 
     monkeypatch.setattr(
-        "factor_compute.catalog_compiler.manifest.legacy_alias_targets", dict
+        "factor_compute.catalog.compiler.inventory.legacy_alias_targets", dict
     )
     monkeypatch.setattr(
-        "factor_compute.catalog_compiler.manifest.legacy_aliases_for",
+        "factor_compute.catalog.compiler.inventory.legacy_aliases_for",
         lambda name: ("MA5", "ma5") if name == "ma_5" else (),
     )
 
@@ -132,10 +132,10 @@ def test_resolve_never_injects_legacy_aliases_for_provider_spec(
     """Provider-backed specs are identity passthroughs; legacy_aliases_for is skipped for them."""
 
     monkeypatch.setattr(
-        "factor_compute.catalog_compiler.manifest.legacy_alias_targets", dict
+        "factor_compute.catalog.compiler.inventory.legacy_alias_targets", dict
     )
     monkeypatch.setattr(
-        "factor_compute.catalog_compiler.manifest.legacy_aliases_for",
+        "factor_compute.catalog.compiler.inventory.legacy_aliases_for",
         lambda name: ("SHOULD_NOT_APPEAR",),
     )
 

@@ -6,7 +6,8 @@ from collections.abc import Mapping, Sequence
 
 import pandas as pd
 
-from ..model import FactorCatalog, FactorSpec
+from ..catalog import FactorCatalog
+from ..model import FactorSpec
 from .inputs import InputResolver, PanelLoader
 from .validation import coerce_output, validate_panel
 

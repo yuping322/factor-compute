@@ -3,14 +3,14 @@
 Beyond the original FactorBase/compute_batch/rolling checks, this enforces the
 package's dependency direction (see README.md's module map):
 
-    api -> execution -> model
-    catalog (default/compiler) -> factors, migration.pending, model
-    factors/* -> model, authoring (never manifest/legacy_inventory/catalog/migration)
+    api -> execution -> catalog -> model
+    catalog/default.py, catalog/compiler.py -> factors, migration.pending, model
+    factors/* -> model, authoring (never catalog/migration)
     authoring/* -> model only
-    execution/* -> model only (never migration)
+    execution/* -> model, catalog (never migration)
     model.py -> nothing in this package
-    manifest.json is read only by legacy_inventory.py
-    FactorCatalog._by_name/._aliases are touched only inside model.py
+    manifest.json (legacy_manifest.json) is read only by catalog/inventory.py
+    FactorCatalog._by_name/._aliases are touched only inside catalog/catalog.py
 """
 
 from __future__ import annotations
@@ -95,13 +95,12 @@ def main() -> int:
                 f"{path}: execution/ must not import migration ({sorted(imported)})"
             )
 
-        # factors/* stays manifest-unaware.
+        # factors/* stays manifest/catalog-unaware.
         if module_name.startswith("factors."):
             forbidden = {
                 m
                 for m in imported
-                if m in {"manifest", "legacy_inventory", "catalog", "catalog_compiler"}
-                or m.startswith("migration")
+                if m == "catalog" or m.startswith(("catalog.", "migration"))
             }
             if forbidden:
                 violations.append(
@@ -111,30 +110,28 @@ def main() -> int:
         # authoring/* only ever needs the core model (plus its own siblings).
         if module_name.startswith("authoring."):
             outside = {
-                m
-                for m in imported
-                if m != "model" and not m.startswith("authoring.")
+                m for m in imported if m != "model" and not m.startswith("authoring.")
             }
             if outside:
                 violations.append(
                     f"{path}: authoring/ must import only model ({sorted(outside)})"
                 )
 
-        # manifest.json is read only through legacy_inventory.py.
-        if path.name not in {"legacy_inventory.py"} and "legacy_manifest.json" in text:
+        # manifest.json is read only through catalog/inventory.py.
+        if module_name != "catalog.inventory" and "legacy_manifest.json" in text:
             violations.append(
-                f"{path}: only legacy_inventory.py may read legacy_manifest.json"
+                f"{path}: only catalog/inventory.py may read legacy_manifest.json"
             )
 
-        # FactorCatalog._by_name/._aliases are private to model.py.
-        if path.name != "model.py":
+        # FactorCatalog._by_name/._aliases are private to catalog/catalog.py.
+        if module_name != "catalog.catalog":
             for node in ast.walk(tree):
                 if isinstance(node, ast.Attribute) and node.attr in {
                     "_by_name",
                     "_aliases",
                 }:
                     violations.append(
-                        f"{path}:{node.lineno}: private FactorCatalog field accessed outside model.py"
+                        f"{path}:{node.lineno}: private FactorCatalog field accessed outside catalog/catalog.py"
                     )
 
     if violations:

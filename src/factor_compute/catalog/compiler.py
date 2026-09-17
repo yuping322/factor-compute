@@ -2,27 +2,28 @@
 
 This is the one place that knows how a manifest alias redirect and a
 hand-declared ``FactorSpec.aliases`` collision get arbitrated. ``FactorCatalog``
-itself (in ``model.py``) stays a pure name/alias index that only ever sees
-already-decided specs and alias overrides -- it does not know a manifest
-exists. ``catalog.py`` sequences the active/provider/pending stages (each
-stage's existing names/aliases gate the next); this module supplies the
-per-spec alias resolution and the final legacy-redirect pass that sequence
-calls at each step.
+itself (in ``catalog.py``, this package) stays a pure name/alias index that
+only ever sees already-decided specs and alias overrides -- it does not know
+a manifest exists. ``default.py`` sequences the active/provider/pending
+stages (each stage's existing names/aliases gate the next); this module
+supplies the per-spec alias resolution and the final legacy-redirect pass
+that sequence calls at each step.
 """
 
 from __future__ import annotations
 
 from dataclasses import replace
 
-from . import manifest
-from .model import FactorCatalog, FactorSpec
+from ..model import FactorSpec
+from . import inventory
+from .catalog import FactorCatalog
 
 
 class CatalogCompiler:
     """Stateful alias-ownership resolver for one catalog assembly run."""
 
     def __init__(self) -> None:
-        self._legacy_alias_targets = manifest.legacy_alias_targets()
+        self._legacy_alias_targets = inventory.legacy_alias_targets()
         self._claimed_aliases: dict[str, str] = {}
 
     def seed(self, specs: tuple[FactorSpec, ...]) -> None:
@@ -56,7 +57,7 @@ class CatalogCompiler:
                 aliases.append(alias)
                 self._claimed_aliases.setdefault(alias.lower(), spec.name)
         if spec.category != "provider":
-            for alias in manifest.legacy_aliases_for(spec.name):
+            for alias in inventory.legacy_aliases_for(spec.name):
                 target = self._legacy_alias_targets.get(alias.lower())
                 if target is not None and target != spec.name:
                     continue
