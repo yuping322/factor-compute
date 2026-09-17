@@ -175,3 +175,40 @@ def test_qdata_financial_panel_respects_publication_date(tmp_path):
         round(40.0 / 105.0, 6),
         round(40.0 / 105.0, 6),
     ]
+
+
+def test_qdata_provider_uses_latest_calendar_revision(tmp_path):
+    first = pd.DataFrame(
+        {
+            "date": ["2025-01-04", "2025-01-06"],
+            "is_trading_day": [True, True],
+            "fetch_date": ["2025-01-08"] * 2,
+        }
+    )
+    latest = first.copy()
+    latest["is_trading_day"] = [False, True]
+    service = _service(
+        tmp_path,
+        [
+            (
+                "trading_calendar",
+                "fixture.calendar",
+                {"2025-01-08": first, "2025-01-09": latest},
+            )
+        ],
+    )
+    receipt = service.run(
+        service.plan(
+            ["trading_calendar"],
+            start="2025-01-08",
+            end="2025-01-09",
+            mode="full",
+        )
+    )
+    assert receipt.snapshot_id
+
+    from factor_compute import QDataPanelProvider
+
+    dates = QDataPanelProvider.from_root(tmp_path)._calendar_dates()
+
+    assert dates.strftime("%Y-%m-%d").tolist() == ["2025-01-06"]

@@ -31,7 +31,9 @@ def _add_local_sources() -> None:
     root = Path(__file__).resolve().parent
     candidates = (
         root / "src",
-        Path(os.environ["QDATA_SRC"]) if os.environ.get("QDATA_SRC") else root.parent / "quant-data-platform" / "src",
+        Path(os.environ["QDATA_SRC"])
+        if os.environ.get("QDATA_SRC")
+        else root.parent / "quant-data-platform" / "src",
     )
     for candidate in reversed(candidates):
         if candidate.is_dir() and str(candidate) not in sys.path:
@@ -88,6 +90,11 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="continue and exit 0 when --all has failed factors",
     )
+    parser.add_argument(
+        "--no-strict",
+        action="store_true",
+        help="allow qdata partial coverage; missing cells remain NaN",
+    )
     return parser
 
 
@@ -116,11 +123,17 @@ class _PanelCache:
     ) -> pd.DataFrame:
         del lookback
         if reference not in self._panels:
+            started = time.perf_counter()
             self._panels[reference] = self.provider.load(
                 reference,
                 start or self.start,
                 end or self.end,
                 self.lookbacks.get(reference, 0),
+            )
+            panel = self._panels[reference]
+            print(
+                f"loaded {reference}: {panel.shape[0]} dates x "
+                f"{panel.shape[1]} symbols in {time.perf_counter() - started:.1f}s"
             )
         return self._panels[reference]
 
@@ -165,13 +178,18 @@ def _write_result(frame: pd.DataFrame, path: Path) -> None:
 def run(args: argparse.Namespace) -> int:
     if not args.qdata_root:
         raise ValueError("--qdata-root is required unless QDATA_ROOT is set")
+    if pd.Timestamp(args.start) > pd.Timestamp(args.end):
+        raise ValueError("--start must be on or before --end")
+
     _add_local_sources()
     from factor_compute import CATALOG, QDataPanelProvider, get_factors
 
+    symbols = _csv_values(args.symbols)
     provider = QDataPanelProvider.from_root(
         args.qdata_root,
         snapshot=args.snapshot,
-        instruments=_csv_values(args.symbols),
+        instruments=symbols,
+        strict=not args.no_strict,
     )
     names = _factor_names(args, CATALOG)
     selected, skipped = _select_names(
@@ -195,26 +213,29 @@ def run(args: argparse.Namespace) -> int:
     print(f"qdata snapshot: {provider.snapshot_id}")
     print(f"evaluation range: {args.start} -> {args.end}")
     print(f"symbols: {args.symbols or 'all'}")
+    print(f"coverage: {'partial allowed' if args.no_strict else 'strict'}")
     print(f"factors: {len(selected)} selected, {len(skipped)} skipped")
 
     started = time.perf_counter()
     successes: list[str] = []
     failures: list[tuple[str, str]] = []
     frames: list[pd.DataFrame] = []
-    for name in selected:
+    for position, name in enumerate(selected, start=1):
         try:
             frame = get_factors(
                 name,
                 loader=loader,
                 start=args.start,
                 end=args.end,
-                symbols=_csv_values(args.symbols) or None,
+                symbols=symbols or None,
                 output=args.output,
             )
             successes.append(name)
             frames.append(frame)
         except Exception as exc:  # report one bad factor without hiding the rest
             failures.append((name, f"{type(exc).__name__}: {exc}"))
+        if len(selected) >= 20 and position % 20 == 0:
+            print(f"progress: {position}/{len(selected)} factors")
 
     if frames:
         result = pd.concat(frames, axis=1, join="outer")

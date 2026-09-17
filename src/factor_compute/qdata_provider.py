@@ -257,7 +257,7 @@ class QDataPanelProvider(PanelProvider):
         result = self.client.query(
             DataQuery(
                 "trading_calendar",
-                columns=("date", "is_trading_day"),
+                columns=("date", "is_trading_day", "fetch_date"),
                 snapshot_id=self.snapshot_id,
             )
         )
@@ -267,6 +267,14 @@ class QDataPanelProvider(PanelProvider):
             if self.strict:
                 raise QDataProviderError("qdata snapshot has no trading calendar")
             return pd.DatetimeIndex([])
+        if "fetch_date" in frame.columns:
+            frame["fetch_date"] = pd.to_datetime(frame["fetch_date"], errors="coerce")
+            frame = (
+                frame.sort_values(["date", "fetch_date"], kind="mergesort")
+                .drop_duplicates("date", keep="last")
+            )
+        else:
+            frame = frame.drop_duplicates("date", keep="last")
         dates = pd.to_datetime(
             frame.loc[frame["is_trading_day"].astype("boolean").fillna(False), "date"],
             errors="coerce",
