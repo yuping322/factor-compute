@@ -64,6 +64,21 @@ frame = get_factors(
 
 返回值是 `MultiIndex(date, symbol)`、列为因子名的 DataFrame。
 
+连接 `quant-data-platform` 时使用 `get_factors_from_qdata`，它会固定一个
+qdata snapshot，并按因子输入规范读取日线、估值和已治理的 PIT 财务字段：
+
+```python
+from factor_compute import get_factors_from_qdata
+
+frame = get_factors_from_qdata(
+    ["MA5", "PE"], "/data/qdata",
+    start="2025-01-01", end="2025-03-31", symbols=["000001.SZ"],
+)
+```
+
+更完整的字段、来源和缺口见 quant-data-platform 项目的
+`docs/design/factor_data_source_mapping_v1_20260916.md`。
+
 若下游本身要的是宽面板（`date` 索引、`(factor, symbol)` 两级列），传
 `output="wide"` 可以跳过 `long` 格式的 `stack()` 重塑；这一步在批量计算
 一组低成本因子时能占到调用总耗时的一半以上：

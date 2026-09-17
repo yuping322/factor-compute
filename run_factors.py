@@ -1,0 +1,257 @@
+"""Run factor-compute against one committed quant-data-platform snapshot.
+
+Examples:
+    python run_factors.py --qdata-root /data/qdata \
+        --start 2025-01-01 --end 2025-03-31 \
+        --symbols 000001.SZ --factors MA5,PE
+
+    python run_factors.py --qdata-root /data/qdata \
+        --start 2025-01-01 --end 2025-03-31 \
+        --symbols 000001.SZ --all-supported --output wide --save factors.parquet
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import time
+from collections.abc import Callable, Sequence
+from pathlib import Path
+
+import pandas as pd
+
+
+DEFAULT_FACTORS = ("MA5", "PE")
+
+
+def _add_local_sources() -> None:
+    """Make both sibling source trees importable from a checkout."""
+
+    root = Path(__file__).resolve().parent
+    candidates = (
+        root / "src",
+        Path(os.environ["QDATA_SRC"]) if os.environ.get("QDATA_SRC") else root.parent / "quant-data-platform" / "src",
+    )
+    for candidate in reversed(candidates):
+        if candidate.is_dir() and str(candidate) not in sys.path:
+            sys.path.insert(0, str(candidate))
+
+
+def _csv_values(value: str | None) -> tuple[str, ...]:
+    if not value:
+        return ()
+    return tuple(dict.fromkeys(item.strip() for item in value.split(",") if item.strip()))
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--qdata-root",
+        default=os.environ.get("QDATA_ROOT"),
+        help="qdata root containing committed snapshots (or QDATA_ROOT)",
+    )
+    parser.add_argument(
+        "--snapshot", default="latest", help="snapshot id, default: latest"
+    )
+    parser.add_argument("--start", required=True, help="inclusive evaluation date")
+    parser.add_argument("--end", required=True, help="inclusive evaluation date")
+    parser.add_argument(
+        "--symbols",
+        help="comma-separated instrument ids; omit to query all instruments",
+    )
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--factors",
+        default=",".join(DEFAULT_FACTORS),
+        help="comma-separated factor names, default: MA5,PE",
+    )
+    group.add_argument(
+        "--all-supported",
+        action="store_true",
+        help="run every active factor whose inputs have a qdata mapping",
+    )
+    group.add_argument(
+        "--all",
+        action="store_true",
+        help="attempt every active factor and report unsupported inputs",
+    )
+    parser.add_argument(
+        "--output",
+        choices=("long", "wide"),
+        default="long",
+        help="result shape, default: long MultiIndex(date, symbol)",
+    )
+    parser.add_argument("--save", type=Path, help="optional .parquet or .csv output path")
+    parser.add_argument(
+        "--allow-partial",
+        action="store_true",
+        help="continue and exit 0 when --all has failed factors",
+    )
+    return parser
+
+
+class _PanelCache:
+    """Load each qdata input once at the largest required lookback."""
+
+    def __init__(
+        self,
+        provider,
+        lookbacks: dict[str, int],
+        start: str,
+        end: str,
+    ) -> None:
+        self.provider = provider
+        self.lookbacks = lookbacks
+        self.start = start
+        self.end = end
+        self._panels: dict[str, pd.DataFrame] = {}
+
+    def __call__(
+        self,
+        reference: str,
+        start: str | None,
+        end: str | None,
+        lookback: int,
+    ) -> pd.DataFrame:
+        del lookback
+        if reference not in self._panels:
+            self._panels[reference] = self.provider.load(
+                reference,
+                start or self.start,
+                end or self.end,
+                self.lookbacks.get(reference, 0),
+            )
+        return self._panels[reference]
+
+
+def _factor_names(args, catalog) -> tuple[str, ...]:
+    if args.all or args.all_supported:
+        names = tuple(catalog.list(status="active"))
+    else:
+        names = _csv_values(args.factors)
+    if not names:
+        raise ValueError("at least one factor is required")
+    return names
+
+
+def _select_names(names, catalog, supported: set[str], *, all_supported: bool):
+    selected = []
+    skipped: list[tuple[str, tuple[str, ...]]] = []
+    for name in names:
+        spec = catalog.get(name)
+        missing = tuple(sorted(set(spec.inputs.values()) - supported))
+        if missing and all_supported:
+            skipped.append((name, missing))
+        elif missing:
+            raise ValueError(
+                f"factor {name!r} needs unmapped qdata inputs: {', '.join(missing)}"
+            )
+        else:
+            selected.append(name)
+    return tuple(selected), skipped
+
+
+def _write_result(frame: pd.DataFrame, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.suffix.lower() == ".csv":
+        frame.to_csv(path)
+    elif path.suffix.lower() in {".parquet", ".pq"}:
+        frame.to_parquet(path)
+    else:
+        raise ValueError("--save must end in .parquet, .pq, or .csv")
+
+
+def run(args: argparse.Namespace) -> int:
+    if not args.qdata_root:
+        raise ValueError("--qdata-root is required unless QDATA_ROOT is set")
+    _add_local_sources()
+    from factor_compute import CATALOG, QDataPanelProvider, get_factors
+
+    provider = QDataPanelProvider.from_root(
+        args.qdata_root,
+        snapshot=args.snapshot,
+        instruments=_csv_values(args.symbols),
+    )
+    names = _factor_names(args, CATALOG)
+    selected, skipped = _select_names(
+        names,
+        CATALOG,
+        set(provider.supported_references),
+        all_supported=args.all_supported,
+    )
+    if not selected:
+        raise ValueError("no requested factors have a qdata input mapping")
+
+    lookbacks: dict[str, int] = {}
+    for name in selected:
+        spec = CATALOG.get(name)
+        for reference in spec.inputs.values():
+            lookbacks[reference] = max(lookbacks.get(reference, 0), spec.lookback)
+    loader: Callable[[str, str | None, str | None, int], pd.DataFrame] = _PanelCache(
+        provider, lookbacks, args.start, args.end
+    )
+
+    print(f"qdata snapshot: {provider.snapshot_id}")
+    print(f"evaluation range: {args.start} -> {args.end}")
+    print(f"symbols: {args.symbols or 'all'}")
+    print(f"factors: {len(selected)} selected, {len(skipped)} skipped")
+
+    started = time.perf_counter()
+    successes: list[str] = []
+    failures: list[tuple[str, str]] = []
+    frames: list[pd.DataFrame] = []
+    for name in selected:
+        try:
+            frame = get_factors(
+                name,
+                loader=loader,
+                start=args.start,
+                end=args.end,
+                symbols=_csv_values(args.symbols) or None,
+                output=args.output,
+            )
+            successes.append(name)
+            frames.append(frame)
+        except Exception as exc:  # report one bad factor without hiding the rest
+            failures.append((name, f"{type(exc).__name__}: {exc}"))
+
+    if frames:
+        result = pd.concat(frames, axis=1, join="outer")
+        if args.output == "long":
+            result = result.loc[:, ~result.columns.duplicated()]
+        if args.save:
+            _write_result(result, args.save)
+            print(f"saved: {args.save}")
+        print(result.tail())
+    elapsed = time.perf_counter() - started
+    print(f"completed in {elapsed:.1f}s: {len(successes)} succeeded, {len(failures)} failed")
+    if skipped:
+        print("skipped unmapped inputs:")
+        for name, missing in skipped[:20]:
+            print(f"  {name}: {', '.join(missing)}")
+        if len(skipped) > 20:
+            print(f"  ... and {len(skipped) - 20} more")
+    if failures:
+        print("failures:")
+        for name, error in failures[:20]:
+            print(f"  {name}: {error}")
+        if len(failures) > 20:
+            print(f"  ... and {len(failures) - 20} more")
+    if failures and not args.allow_partial:
+        return 1
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+    try:
+        return run(args)
+    except (ValueError, KeyError, RuntimeError) as exc:
+        parser.error(str(exc))
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,6 +1,6 @@
 """Independent factor computation package."""
 
-from .api import get_factors, list_factors
+from .api import get_factors, get_factors_from_qdata, list_factors
 from .authoring import (
     compile_expression,
     expression_spec,
@@ -25,6 +25,11 @@ from .migration import (
     migration_report,
     migration_status,
 )
+from .qdata_provider import (
+    QDataPanelProvider,
+    QDataProviderError,
+    UnsupportedReferenceError,
+)
 
 __all__ = [
     "CATALOG",
@@ -36,12 +41,16 @@ __all__ = [
     "PanelLoader",
     "PanelProvider",
     "PendingFactorError",
+    "QDataPanelProvider",
+    "QDataProviderError",
+    "UnsupportedReferenceError",
     "bind_legacy_factors",
     "compile_expression",
     "expression_spec",
     "factor",
     "family_specs",
     "get_factors",
+    "get_factors_from_qdata",
     "legacy_name_map",
     "list_factors",
     "load_legacy_manifest",

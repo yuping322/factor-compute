@@ -1,0 +1,177 @@
+from __future__ import annotations
+
+import pandas as pd
+import pytest
+
+qdata = pytest.importorskip("qdata")
+
+
+def _binding(dataset: str, source_id: str):
+    from qdata.contracts import DEFAULT_CONTRACTS
+    from qdata.providers import ProviderBinding
+
+    return ProviderBinding(
+        source_id=source_id,
+        provider_family="fixture",
+        upstream="fixture",
+        endpoint=dataset,
+        dataset=dataset,
+        role="authoritative",
+        priority=10,
+        supported_fields=DEFAULT_CONTRACTS.get(dataset).field_names,
+    )
+
+
+def _service(root, frames):
+    from qdata.ingestion import IngestionService
+    from qdata.providers import FrameProvider, ProviderRegistry
+
+    registry = ProviderRegistry()
+    bindings = []
+    for dataset, source_id, per_partition in frames:
+        binding = _binding(dataset, source_id)
+        bindings.append(binding)
+        registry.register(source_id, FrameProvider(binding, per_partition))
+    service = IngestionService(root, providers=registry)
+    service.register_contracts()
+    service.register_bindings(bindings)
+    return service
+
+
+def _publish_fixture(root):
+    days = pd.bdate_range("2025-01-02", "2025-01-10").strftime("%Y-%m-%d").tolist()
+    calendar = pd.DataFrame(
+        {"date": days, "is_trading_day": True, "fetch_date": "2025-01-10"}
+    )
+    calendar_service = _service(
+        root, [("trading_calendar", "fixture.calendar", {"2025-01-10": calendar})]
+    )
+    calendar_service.run(
+        calendar_service.plan(
+            ["trading_calendar"], start="2025-01-10", end="2025-01-10", mode="full"
+        )
+    )
+
+    daily = {
+        day: pd.DataFrame(
+            {
+                "symbol": ["000001.SZ"],
+                "date": [day],
+                "adjust": ["none"],
+                "open": [10.0 + i],
+                "high": [10.5 + i],
+                "low": [9.5 + i],
+                "close": [10.0 + i],
+                "pre_close": [9.5 + i],
+                "volume": [1000.0 + i],
+                "amount": [10000.0 + i],
+                "turnover_rate": [0.05],
+            }
+        )
+        for i, day in enumerate(days)
+    }
+    factors = {
+        day: pd.DataFrame(
+            {
+                "symbol": ["000001.SZ"],
+                "date": [day],
+                "adj_factor": [1.0],
+            }
+        )
+        for day in days
+    }
+    valuation = {
+        day: pd.DataFrame(
+            {
+                "symbol": ["000001.SZ"],
+                "date": [day],
+                "pub_date": [day],
+                "pe_ratio": [10.0 + i],
+                "pb_ratio": [1.0 + i / 10.0],
+                "ps_ratio": [2.0],
+                "pcf_ratio": [8.0],
+                "market_cap": [1000000.0],
+                "circulating_market_cap": [800000.0],
+            }
+        )
+        for i, day in enumerate(days)
+    }
+    income = {
+        day: pd.DataFrame(
+            {
+                "symbol": ["000001.SZ"],
+                "report_date": [day],
+                "pub_date": ["2025-01-11" if day == "2025-01-10" else day],
+                "report_type": ["1"],
+                "operating_revenue": [100.0 + i],
+                "operating_cost": [60.0 + i],
+            }
+        )
+        for i, day in enumerate(days)
+    }
+    service = _service(
+        root,
+        [
+            ("stock_daily", "fixture.daily", daily),
+            ("adj_factor", "fixture.adj", factors),
+            ("stock_valuation", "fixture.valuation", valuation),
+            ("financial_income", "fixture.income", income),
+        ],
+    )
+    receipt = service.run(
+        service.plan(
+            ["stock_daily", "adj_factor", "stock_valuation"],
+            start=days[0],
+            end=days[-1],
+            mode="full",
+        )
+    )
+    service.run(
+        service.plan(
+            ["financial_income"], start=days[0], end=days[-1], mode="full"
+        )
+    )
+    assert receipt.snapshot_id
+
+
+def test_qdata_snapshot_runs_daily_and_valuation_factors(tmp_path):
+    _publish_fixture(tmp_path)
+
+    from factor_compute import get_factors_from_qdata
+
+    result = get_factors_from_qdata(
+        ["MA5", "PE"],
+        str(tmp_path),
+        start="2025-01-08",
+        end="2025-01-10",
+        symbols=["000001.SZ"],
+    )
+
+    assert list(result.index.names) == ["date", "symbol"]
+    assert result.index.get_level_values("date").unique().strftime("%Y-%m-%d").tolist() == [
+        "2025-01-08",
+        "2025-01-09",
+        "2025-01-10",
+    ]
+    assert result["ma_5"].round(6).tolist() == [12.0, 13.0, 14.0]
+    assert result["pe_ratio"].tolist() == [14.0, 15.0, 16.0]
+
+
+def test_qdata_financial_panel_respects_publication_date(tmp_path):
+    _publish_fixture(tmp_path)
+
+    from factor_compute import get_factors_from_qdata
+
+    result = get_factors_from_qdata(
+        "gross_income_ratio",
+        str(tmp_path),
+        start="2025-01-08",
+        end="2025-01-10",
+        symbols=["000001.SZ"],
+    )
+
+    assert result["gross_income_ratio"].round(6).tolist() == [
+        round(40.0 / 104.0, 6),
+        round(40.0 / 105.0, 6),
+        round(40.0 / 105.0, 6),
+    ]
