@@ -10,7 +10,7 @@ requires-python = ">=3.11"
 dependencies = [
   "numpy>=1.26,<2.5",
   "pandas>=2.2,<3",
-  "quant-core @ git+https://github.com/yuping322/quant-core.git@9a73c461199f486bb3815ad2c71285ff22594a62",
+  "quant-core @ git+https://github.com/yuping322/quant-core.git@92710626d0f13abbc9cebb62a3df2dc2cde37895",
 ]
 
 [project.optional-dependencies]

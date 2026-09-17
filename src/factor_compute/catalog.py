@@ -3,6 +3,8 @@
 from dataclasses import replace
 
 from .definitions import FACTORS
+from .legacy_alpha101 import ALPHA101_FACTORS
+from .legacy_alpha191 import ALPHA191_FACTORS
 from .legacy_barra import BARRA_FACTORS
 from .legacy_catalog import pending_specs
 from .legacy_defense_event import DEFENSE_EVENT_FACTORS
@@ -34,6 +36,8 @@ _ALL_FACTORS = (
     + DEFENSE_LIQUIDITY_EXT_FACTORS
     + DEFENSE_EVENT_FACTORS
     + DEFENSE_SECTOR_FACTORS
+    + ALPHA101_FACTORS
+    + ALPHA191_FACTORS
 )
 _legacy_alias_targets = legacy_alias_targets()
 _claimed_aliases = {
