@@ -27,6 +27,12 @@ _KNOWN_DEGENERATE = frozenset(
         # (lookback=720 for window=120); the fixture's 520 bars legitimately
         # never produce a finite value for this one name.
         "talib_t3_120",
+        # non_linear_size is a genuine cross-sectional (same-date,
+        # across-symbol) factor requiring at least 5 valid observations per
+        # date (see legacy_barra.py); this fixture's universe is only 3
+        # symbols wide, so it legitimately never has enough cross-section to
+        # produce a finite value.
+        "non_linear_size",
     }
 )
 
