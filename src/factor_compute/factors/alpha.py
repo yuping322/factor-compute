@@ -623,13 +623,18 @@ def _alpha191_066(open_, high, low):
     return result.mask(sum_dtm > sum_dbm, ratio_dtm)
 
 
-def _alpha191_067(amount):
-    return qi.ts_std(amount, window=6)
+def _alpha191_067(close):
+    # GTJA Alpha191 #067: SMA(MAX(CLOSE-DELAY(CLOSE,1),0),24,1) / SMA(ABS(CLOSE-DELAY(CLOSE,1)),24,1) * 100
+    delta = qi.ts_diff(close, periods=1)
+    denom = _sma_wilder(delta.abs(), window=24)
+    return _sma_wilder(delta.clip(lower=0.0), window=24) / denom.mask(denom == 0) * 100.0
 
 
-def _alpha191_068(close):
-    mean = qi.ma(close, window=24)
-    return (close - mean) / mean.mask(mean == 0) * 100.0
+def _alpha191_068(high, low, volume):
+    # GTJA Alpha191 #068: SMA(((HIGH+LOW)/2 - (DELAY(HIGH,1)+DELAY(LOW,1))/2) * (HIGH-LOW)/VOLUME, 15, 2)
+    mid = 0.5 * (high + low)
+    raw = (mid - qi.ref(mid, periods=1)) * (high - low) / volume.mask(volume == 0)
+    return qi.ema(raw, span=14)
 
 
 def _alpha191_076(close):
@@ -1257,16 +1262,16 @@ _QLIB_ALPHA_FACTORS = (
     parameterized_spec(
         name="alpha191_067",
         function=_alpha191_067,
-        inputs={"amount": "daily.amount"},
-        lookback=6,
+        inputs={"close": "daily.close"},
+        lookback=24,
         category="alpha191",
         aliases=("alpha191_067", "Alpha191_067"),
     ),
     parameterized_spec(
         name="alpha191_068",
         function=_alpha191_068,
-        inputs={"close": "daily.close"},
-        lookback=24,
+        inputs={"high": "daily.high", "low": "daily.low", "volume": "daily.volume"},
+        lookback=16,
         category="alpha191",
         aliases=("alpha191_068", "Alpha191_068"),
     ),

@@ -10101,9 +10101,9 @@
       ],
       "category": "alpha191",
       "inputs": {
-        "amount": "daily.amount"
+        "close": "daily.close"
       },
-      "lookback": 6,
+      "lookback": 24,
       "status": "active"
     },
     "alpha191_068": {
@@ -10113,9 +10113,11 @@
       ],
       "category": "alpha191",
       "inputs": {
-        "close": "daily.close"
+        "high": "daily.high",
+        "low": "daily.low",
+        "volume": "daily.volume"
       },
-      "lookback": 24,
+      "lookback": 16,
       "status": "active"
     },
     "alpha191_069": {

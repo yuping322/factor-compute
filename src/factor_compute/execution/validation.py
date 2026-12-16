@@ -12,6 +12,7 @@ distinct from ``end``) is future work, not part of this structural split.
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 
@@ -46,6 +47,10 @@ def coerce_output(
     if not isinstance(value, pd.DataFrame):
         raise TypeError(f"factor {spec_name!r} must return Series or DataFrame")
     validate_panel(spec_name, value)
+    if not value.empty:
+        num_cols = value.select_dtypes(include=[np.number]).columns
+        if len(num_cols) > 0 and np.isinf(value[num_cols].to_numpy(dtype=float, copy=False)).any():
+            value = value.replace([np.inf, -np.inf], np.nan)
     return value
 
 
