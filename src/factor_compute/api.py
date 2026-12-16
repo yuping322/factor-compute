@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 import pandas as pd
 
 from .catalog import CATALOG, FactorCatalog
-from .execution import FactorRunner, PanelLoader
+from .execution import FactorRunner, PanelLoader, apply_causal_rank_ema
 
 
 def get_factors(
@@ -70,3 +70,11 @@ def list_factors(*, category: str | None = None, status: str | None = "active") 
     """List canonical names; active is the default business-facing view."""
 
     return CATALOG.list(category=category, status=status)
+
+
+__all__ = [
+    "apply_causal_rank_ema",
+    "get_factors",
+    "get_factors_from_qdata",
+    "list_factors",
+]

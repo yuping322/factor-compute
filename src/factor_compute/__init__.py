@@ -1,13 +1,28 @@
 """Independent factor computation package."""
 
-from .api import get_factors, get_factors_from_qdata, list_factors
+from .api import (
+    apply_causal_rank_ema,
+    get_factors,
+    get_factors_from_qdata,
+    list_factors,
+)
 from .authoring import (
     compile_expression,
     expression_spec,
     family_specs,
     parameterized_spec,
+    rank_ema,
 )
-from .catalog import CATALOG, FactorCatalog, FactorSpec, factor
+from .catalog import (
+    CATALOG,
+    FactorCatalog,
+    FactorSpec,
+    FactorTaxonomy,
+    classify_category,
+    classify_spec,
+    factor,
+    summarize_catalog_taxonomy,
+)
 from .execution import (
     FactorRunner,
     PanelLoader,
@@ -33,6 +48,10 @@ from .qdata_provider import (
 
 __all__ = [
     "CATALOG",
+    "FactorTaxonomy",
+    "classify_category",
+    "classify_spec",
+    "summarize_catalog_taxonomy",
     "FactorCatalog",
     "FactorRunner",
     "FactorSpec",
@@ -44,6 +63,7 @@ __all__ = [
     "QDataPanelProvider",
     "QDataProviderError",
     "UnsupportedReferenceError",
+    "apply_causal_rank_ema",
     "bind_legacy_factors",
     "compile_expression",
     "expression_spec",
@@ -58,5 +78,6 @@ __all__ = [
     "migration_report",
     "migration_status",
     "parameterized_spec",
+    "rank_ema",
     "validate_point_in_time",
 ]

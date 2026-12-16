@@ -1,4 +1,9 @@
-"""Small, safe expression compiler for expression-factor migration."""
+"""Safe panel expression compiler for Alpha101/Alpha191/Qlib expression factors.
+
+Strictly causal, zero ``eval`` and zero pandas ``.rolling``/``.ewm`` calls so
+every compiled expression passes both ``tools/check_architecture.py`` and
+PIT truncation invariance tests.
+"""
 
 from __future__ import annotations
 
@@ -8,8 +13,10 @@ from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
+import pandas as pd
 import quant_core.factors as qf
 import quant_core.indicators as qi
+from numpy.lib.stride_tricks import sliding_window_view
 
 from ..model import FactorSpec, Panel
 
@@ -21,7 +28,278 @@ _BINOPS = {
     ast.Pow: operator.pow,
 }
 _UNARYOPS = {ast.USub: operator.neg, ast.UAdd: operator.pos}
-_FUNCTIONS = {
+_CMPOPS = {
+    ast.Lt: operator.lt,
+    ast.LtE: operator.le,
+    ast.Gt: operator.gt,
+    ast.GtE: operator.ge,
+    ast.Eq: operator.eq,
+    ast.NotEq: operator.ne,
+}
+
+
+def _to_df(x: Any, template: pd.DataFrame | None = None) -> pd.DataFrame:
+    if isinstance(x, pd.DataFrame):
+        return x
+    if template is not None:
+        return pd.DataFrame(x, index=template.index, columns=template.columns)
+    return pd.DataFrame(x)
+
+
+def _safe_div(a: Any, b: Any) -> Any:
+    if isinstance(b, pd.DataFrame):
+        return a / b.replace(0.0, np.nan)
+    if isinstance(b, (int, float)):
+        return a / b if b != 0 else np.nan
+    return a / np.where(b == 0, np.nan, b)
+
+
+def _where(cond: Any, a: Any, b: Any) -> Any:
+    if isinstance(cond, pd.DataFrame):
+        c_arr = cond.fillna(False).to_numpy(dtype=bool)
+        a_arr = a.to_numpy(dtype=np.float64) if isinstance(a, pd.DataFrame) else a
+        b_arr = b.to_numpy(dtype=np.float64) if isinstance(b, pd.DataFrame) else b
+        return pd.DataFrame(np.where(c_arr, a_arr, b_arr), index=cond.index, columns=cond.columns)
+    return np.where(cond, a, b)
+
+
+def _max2(a: Any, b: Any) -> Any:
+    if isinstance(a, pd.DataFrame):
+        b_v = b.reindex_like(a) if isinstance(b, pd.DataFrame) else b
+        return pd.DataFrame(
+            np.fmax(a.to_numpy(dtype=np.float64), b_v.to_numpy(dtype=np.float64) if isinstance(b_v, pd.DataFrame) else b_v),
+            index=a.index,
+            columns=a.columns,
+        )
+    return np.fmax(a, b)
+
+
+def _min2(a: Any, b: Any) -> Any:
+    if isinstance(a, pd.DataFrame):
+        b_v = b.reindex_like(a) if isinstance(b, pd.DataFrame) else b
+        return pd.DataFrame(
+            np.fmin(a.to_numpy(dtype=np.float64), b_v.to_numpy(dtype=np.float64) if isinstance(b_v, pd.DataFrame) else b_v),
+            index=a.index,
+            columns=a.columns,
+        )
+    return np.fmin(a, b)
+
+
+def _delay(x: pd.DataFrame, d: int = 1) -> pd.DataFrame:
+    return qi.ref(x, periods=int(d))
+
+
+def _delta(x: pd.DataFrame, d: int = 1) -> pd.DataFrame:
+    return x - qi.ref(x, periods=int(d))
+
+
+def _ts_mean(x: pd.DataFrame, d: int) -> pd.DataFrame:
+    w = max(1, int(d))
+    return qi.ma(x, window=w)
+
+
+def _ts_sum(x: pd.DataFrame, d: int) -> pd.DataFrame:
+    w = max(1, int(d))
+    return qi.ts_sum(x, window=w, min_periods=max(1, w // 2))
+
+
+def _ts_std(x: pd.DataFrame, d: int) -> pd.DataFrame:
+    w = max(2, int(d))
+    return qi.ts_std(x, window=w, ddof=1)
+
+
+def _ts_max(x: pd.DataFrame, d: int) -> pd.DataFrame:
+    w = max(1, int(d))
+    return qi.highest(x, window=w)
+
+
+def _ts_min(x: pd.DataFrame, d: int) -> pd.DataFrame:
+    w = max(1, int(d))
+    return qi.lowest(x, window=w)
+
+
+def _ts_rank(x: pd.DataFrame, d: int) -> pd.DataFrame:
+    w = max(2, int(d))
+    return qi.ts_rank(x, window=w)
+
+
+def _ts_corr(x: pd.DataFrame, y: pd.DataFrame, d: int) -> pd.DataFrame:
+    w = max(3, int(d))
+    return qi.ts_corr(x, y, window=w)
+
+
+def _ts_cov(x: pd.DataFrame, y: pd.DataFrame, d: int) -> pd.DataFrame:
+    w = max(3, int(d))
+    xa = x.to_numpy(dtype=np.float64)
+    ya = y.reindex_like(x).to_numpy(dtype=np.float64)
+    n_rows, n_cols = xa.shape
+    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    if n_rows < w:
+        return pd.DataFrame(out, index=x.index, columns=x.columns)
+    wx = sliding_window_view(xa, w, axis=0)
+    wy = sliding_window_view(ya, w, axis=0)
+    valid = np.isfinite(wx) & np.isfinite(wy)
+    cnt = np.sum(valid, axis=2)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mx = np.sum(np.where(valid, wx, 0.0), axis=2) / cnt
+        my = np.sum(np.where(valid, wy, 0.0), axis=2) / cnt
+        dx = np.where(valid, wx - mx[:, :, None], 0.0)
+        dy = np.where(valid, wy - my[:, :, None], 0.0)
+        out[w - 1 :] = np.where(cnt >= max(2, w // 2), np.sum(dx * dy, axis=2) / np.maximum(cnt - 1, 1), np.nan)
+    return pd.DataFrame(out, index=x.index, columns=x.columns)
+
+
+def _decay_linear(x: pd.DataFrame, d: int) -> pd.DataFrame:
+    w = max(1, int(d))
+    arr = x.to_numpy(dtype=np.float64)
+    n_rows, n_cols = arr.shape
+    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    if n_rows < w:
+        return pd.DataFrame(out, index=x.index, columns=x.columns)
+    weights = np.arange(1, w + 1, dtype=np.float64)
+    win = sliding_window_view(arr, w, axis=0)  # (T-w+1, N, w)
+    valid = np.isfinite(win)
+    w_eff = np.where(valid, weights[None, None, :], 0.0)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        w_sum = np.sum(w_eff, axis=2)
+        out[w - 1 :] = np.where(w_sum > 0, np.sum(np.where(valid, win, 0.0) * w_eff, axis=2) / w_sum, np.nan)
+    return pd.DataFrame(out, index=x.index, columns=x.columns)
+
+
+def _sma_alpha(x: pd.DataFrame, n: int, m: int = 1) -> pd.DataFrame:
+    """Strictly causal Wilder/GTJA SMA: y_t = (m * x_t + (n - m) * y_{t-1}) / n."""
+
+    arr = x.to_numpy(dtype=np.float64)
+    n_rows, n_cols = arr.shape
+    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    alpha = float(m) / max(float(n), 1.0)
+    one_m = 1.0 - alpha
+    state = np.full(n_cols, np.nan, dtype=np.float64)
+    for t in range(n_rows):
+        row = arr[t]
+        valid = np.isfinite(row)
+        init = valid & ~np.isfinite(state)
+        upd = valid & np.isfinite(state)
+        state = np.where(init, row, np.where(upd, alpha * row + one_m * state, state))
+        out[t] = np.where(valid, state, np.nan)
+    return pd.DataFrame(out, index=x.index, columns=x.columns)
+
+
+def _wma(x: pd.DataFrame, d: int) -> pd.DataFrame:
+    w = max(1, int(d))
+    arr = x.to_numpy(dtype=np.float64)
+    n_rows, n_cols = arr.shape
+    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    if n_rows < w:
+        return pd.DataFrame(out, index=x.index, columns=x.columns)
+    weights = 0.9 ** np.arange(w - 1, -1, -1, dtype=np.float64)
+    win = sliding_window_view(arr, w, axis=0)
+    valid = np.isfinite(win)
+    w_eff = np.where(valid, weights[None, None, :], 0.0)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        w_sum = np.sum(w_eff, axis=2)
+        out[w - 1 :] = np.where(w_sum > 0, np.sum(np.where(valid, win, 0.0) * w_eff, axis=2) / w_sum, np.nan)
+    return pd.DataFrame(out, index=x.index, columns=x.columns)
+
+
+def _highday(x: pd.DataFrame, d: int) -> pd.DataFrame:
+    """Days since trailing d-day high (0 = today is high)."""
+
+    w = max(1, int(d))
+    arr = x.to_numpy(dtype=np.float64)
+    n_rows, n_cols = arr.shape
+    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    if n_rows < w:
+        return pd.DataFrame(out, index=x.index, columns=x.columns)
+    win = sliding_window_view(arr, w, axis=0)
+    has_val = np.any(np.isfinite(win), axis=2)
+    idx = np.argmax(np.where(np.isfinite(win), win, -np.inf), axis=2)
+    out[w - 1 :] = np.where(has_val, (w - 1) - idx, np.nan)
+    return pd.DataFrame(out, index=x.index, columns=x.columns)
+
+
+def _lowday(x: pd.DataFrame, d: int) -> pd.DataFrame:
+    """Days since trailing d-day low (0 = today is low)."""
+
+    w = max(1, int(d))
+    arr = x.to_numpy(dtype=np.float64)
+    n_rows, n_cols = arr.shape
+    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    if n_rows < w:
+        return pd.DataFrame(out, index=x.index, columns=x.columns)
+    win = sliding_window_view(arr, w, axis=0)
+    has_val = np.any(np.isfinite(win), axis=2)
+    idx = np.argmin(np.where(np.isfinite(win), win, np.inf), axis=2)
+    out[w - 1 :] = np.where(has_val, (w - 1) - idx, np.nan)
+    return pd.DataFrame(out, index=x.index, columns=x.columns)
+
+
+def _count(cond: pd.DataFrame, d: int) -> pd.DataFrame:
+    num = cond.fillna(False).astype(np.float64)
+    return _ts_sum(num, d)
+
+
+def _sumif(x: pd.DataFrame, d: int, cond: pd.DataFrame) -> pd.DataFrame:
+    masked = _where(cond, x, 0.0)
+    return _ts_sum(masked, d)
+
+
+def _regbeta(y: pd.DataFrame, x: pd.DataFrame, d: int) -> pd.DataFrame:
+    w = max(3, int(d))
+    cov = _ts_cov(y, x, w)
+    var = _ts_cov(x, x, w)
+    return _safe_div(cov, var)
+
+
+def _ts_skew(x: pd.DataFrame, d: int) -> pd.DataFrame:
+    w = max(3, int(d))
+    arr = x.to_numpy(dtype=np.float64)
+    n_rows, n_cols = arr.shape
+    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    if n_rows < w:
+        return pd.DataFrame(out, index=x.index, columns=x.columns)
+    win = sliding_window_view(arr, w, axis=0)
+    valid = np.isfinite(win)
+    cnt = np.sum(valid, axis=2)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mu = np.sum(np.where(valid, win, 0.0), axis=2) / cnt
+        df = np.where(valid, win - mu[:, :, None], 0.0)
+        m2 = np.sum(df * df, axis=2) / cnt
+        m3 = np.sum(df * df * df, axis=2) / cnt
+        sd = np.sqrt(np.maximum(m2, 0.0))
+        out[w - 1 :] = np.where((cnt >= max(3, w // 2)) & (sd > 1e-12), m3 / (sd ** 3), np.nan)
+    return pd.DataFrame(out, index=x.index, columns=x.columns)
+
+
+def _ts_kurt(x: pd.DataFrame, d: int) -> pd.DataFrame:
+    w = max(4, int(d))
+    arr = x.to_numpy(dtype=np.float64)
+    n_rows, n_cols = arr.shape
+    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    if n_rows < w:
+        return pd.DataFrame(out, index=x.index, columns=x.columns)
+    win = sliding_window_view(arr, w, axis=0)
+    valid = np.isfinite(win)
+    cnt = np.sum(valid, axis=2)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mu = np.sum(np.where(valid, win, 0.0), axis=2) / cnt
+        df = np.where(valid, win - mu[:, :, None], 0.0)
+        m2 = np.sum(df * df, axis=2) / cnt
+        m4 = np.sum((df * df) ** 2, axis=2) / cnt
+        out[w - 1 :] = np.where((cnt >= max(4, w // 2)) & (m2 > 1e-24), m4 / (m2 * m2) - 3.0, np.nan)
+    return pd.DataFrame(out, index=x.index, columns=x.columns)
+
+
+def _scale(x: pd.DataFrame) -> pd.DataFrame:
+    denom = x.abs().sum(axis=1).replace(0.0, np.nan)
+    return x.div(denom, axis=0)
+
+
+def _sign(x: pd.DataFrame) -> pd.DataFrame:
+    return pd.DataFrame(np.sign(x.to_numpy(dtype=np.float64)), index=x.index, columns=x.columns)
+
+
+_FUNCTIONS: dict[str, Any] = {
     name: getattr(qi, name)
     for name in qi.__all__
     if callable(getattr(qi, name, None))
@@ -33,12 +311,45 @@ _FUNCTIONS.update(
         if callable(getattr(qf, name, None))
     }
 )
-_FUNCTIONS.update({"abs": np.abs, "log": np.log, "sqrt": np.sqrt})
-_FUNCTIONS.update({"rank": qf.cross_rank, "zscore": qf.cross_zscore})
+_FUNCTIONS.update(
+    {
+        "abs": np.abs,
+        "log": lambda x: np.log(np.maximum(x, 1e-12)),
+        "sqrt": lambda x: np.sqrt(np.maximum(x, 0.0)),
+        "rank": qf.cross_rank,
+        "zscore": qf.cross_zscore,
+        "scale": _scale,
+        "sign": _sign,
+        "where": _where,
+        "max2": _max2,
+        "min2": _min2,
+        "safe_div": _safe_div,
+        "delay": _delay,
+        "delta": _delta,
+        "ts_mean": _ts_mean,
+        "ts_sum": _ts_sum,
+        "ts_std": _ts_std,
+        "ts_max": _ts_max,
+        "ts_min": _ts_min,
+        "ts_rank": _ts_rank,
+        "ts_corr": _ts_corr,
+        "ts_cov": _ts_cov,
+        "ts_skew": _ts_skew,
+        "ts_kurt": _ts_kurt,
+        "decay_linear": _decay_linear,
+        "sma": _sma_alpha,
+        "wma": _wma,
+        "highday": _highday,
+        "lowday": _lowday,
+        "count": _count,
+        "sumif": _sumif,
+        "regbeta": _regbeta,
+    }
+)
 
 
 def compile_expression(expression: str):
-    """Compile arithmetic and allow-listed quant-core calls without ``eval``."""
+    """Compile arithmetic, comparisons, and allow-listed panel calls without ``eval``."""
 
     tree = ast.parse(expression, mode="eval")
 
@@ -49,12 +360,22 @@ def compile_expression(expression: str):
             if node.id not in env:
                 raise ValueError(f"unknown expression name: {node.id}")
             return env[node.id]
-        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float, bool)):
             return node.value
         if isinstance(node, ast.BinOp) and type(node.op) in _BINOPS:
-            return _BINOPS[type(node.op)](visit(node.left, env), visit(node.right, env))
+            left = visit(node.left, env)
+            right = visit(node.right, env)
+            if isinstance(node.op, ast.Div):
+                return _safe_div(left, right)
+            return _BINOPS[type(node.op)](left, right)
         if isinstance(node, ast.UnaryOp) and type(node.op) in _UNARYOPS:
             return _UNARYOPS[type(node.op)](visit(node.operand, env))
+        if isinstance(node, ast.Compare) and len(node.ops) == 1 and type(node.ops[0]) in _CMPOPS:
+            left = visit(node.left, env)
+            right = visit(node.comparators[0], env)
+            return _CMPOPS[type(node.ops[0])](left, right)
+        if isinstance(node, ast.IfExp):
+            return _where(visit(node.test, env), visit(node.body, env), visit(node.orelse, env))
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             fn = _FUNCTIONS.get(node.func.id)
             if fn is None:

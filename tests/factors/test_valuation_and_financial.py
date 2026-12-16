@@ -47,5 +47,7 @@ def test_get_factors_computes_financial_direct_fields(panel: pd.DataFrame) -> No
 
 def test_get_factors_computes_provider_passthrough(panel: pd.DataFrame) -> None:
     valuation = panel * 2.0
-    provider_result = get_factors(["altman_z"], panels={"provider.altman_z": valuation})
-    assert provider_result["altman_z"].notna().any()
+    from factor_compute import CATALOG
+    provider_name = next(s.name for s in CATALOG.values() if s.category == "provider")
+    provider_result = get_factors([provider_name], panels={f"provider.{provider_name}": valuation})
+    assert provider_result[provider_name].notna().any()

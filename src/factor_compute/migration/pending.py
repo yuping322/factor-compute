@@ -55,7 +55,7 @@ def pending_specs(
             )
     for record in grouped.values():
         name = record.get("canonical_name")
-        if not isinstance(name, str) or name in seen:
+        if not isinstance(name, str) or name in seen or name.lower() in blocked_aliases:
             continue
         aliases = tuple(dict.fromkeys(record.get("aliases", ())))
         aliases = tuple(

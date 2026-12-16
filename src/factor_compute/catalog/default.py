@@ -28,7 +28,7 @@ _existing_aliases = {
 }
 
 _provider_factors = tuple(
-    _compiler.resolve(spec) for spec in provider_specs(_existing_names)
+    _compiler.resolve(spec) for spec in provider_specs(_existing_names, _existing_aliases)
 )
 _existing_names.update(spec.name for spec in _provider_factors)
 _existing_aliases.update(

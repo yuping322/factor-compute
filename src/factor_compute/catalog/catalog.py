@@ -34,6 +34,8 @@ class FactorCatalog:
                 if key == spec.name.lower():
                     # Canonical names take precedence over aliases, matching the
                     # legacy registry's direct-name lookup behavior.
+                    if existing.lower() != key:
+                        self._aliases[key] = spec.name
                     continue
                 if key in self._by_name:
                     # A later legacy alias may differ only by punctuation/case

@@ -177,13 +177,20 @@ def provider_reason(name: str) -> str:
     return "unclassified"
 
 
-def provider_specs(existing: Iterable[str] = ()) -> tuple[FactorSpec, ...]:
+def provider_specs(
+    existing: Iterable[str] = (),
+    existing_aliases: Iterable[str] = (),
+) -> tuple[FactorSpec, ...]:
     """Build active specs for provider-owned legacy names not yet canonicalized."""
 
     from .catalog import inventory as legacy_inventory
 
     alias_targets = legacy_inventory.alias_targets()
     existing_names = set(existing)
+    existing_alias_set = {a.lower() for a in existing_aliases}
+    distinct_alias_targets = {
+        target for alias, target in alias_targets.items() if alias.lower() != target.lower()
+    }
     grouped: dict[str, dict[str, object]] = {}
     for record in legacy_inventory.records():
         name = record.get("canonical_name")
@@ -193,6 +200,8 @@ def provider_specs(existing: Iterable[str] = ()) -> tuple[FactorSpec, ...]:
         if not _is_provider_source(source) and record.get("status") != "duplicate-registration":
             continue
         if name in existing_names:
+            continue
+        if name.lower() in existing_alias_set and name not in distinct_alias_targets:
             continue
         item = grouped.setdefault(name, {"aliases": [], "source": source})
         for alias in record.get("aliases", ()):
