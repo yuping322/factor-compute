@@ -6347,6 +6347,78 @@
       3
     ]
   },
+  "cl_centrality_inv": {
+    "columns": [
+      "AAA",
+      "BBB",
+      "CCC"
+    ],
+    "sha256": "7eb0c71e05e47e22bcc3d615b8391a61fedf7a4c6dec84114188ac62f77c445b",
+    "shape": [
+      520,
+      3
+    ]
+  },
+  "cl_cohesion_rev_20d": {
+    "columns": [
+      "AAA",
+      "BBB",
+      "CCC"
+    ],
+    "sha256": "201fb59f61e896719658e0f5fcbaba583010c1cac994e997893d8cb5eb997d7e",
+    "shape": [
+      520,
+      3
+    ]
+  },
+  "cl_resid_low_turn": {
+    "columns": [
+      "AAA",
+      "BBB",
+      "CCC"
+    ],
+    "sha256": "454668f30a8ff2a0427b6417e8c13f490d8eacd5fd16b7b9dfddd99f735a8019",
+    "shape": [
+      520,
+      3
+    ]
+  },
+  "cl_resid_low_turn_vol": {
+    "columns": [
+      "AAA",
+      "BBB",
+      "CCC"
+    ],
+    "sha256": "c3fb9b990abcf09068086e5349f462c724d39826d8d576ea69471f1fb948801d",
+    "shape": [
+      520,
+      3
+    ]
+  },
+  "cl_resid_low_vol": {
+    "columns": [
+      "AAA",
+      "BBB",
+      "CCC"
+    ],
+    "sha256": "0519a98a3a07a80dc39c85ac13f371f407cda288ed7f0b85d32b0eff9286a85d",
+    "shape": [
+      520,
+      3
+    ]
+  },
+  "cl_resid_rev_20d": {
+    "columns": [
+      "AAA",
+      "BBB",
+      "CCC"
+    ],
+    "sha256": "a8fa463ff86bfddefa01a47e68ca5dccb00016049c225e341ef21f30f64886d9",
+    "shape": [
+      520,
+      3
+    ]
+  },
   "clo_5d_60d": {
     "columns": [
       "AAA",
@@ -11459,6 +11531,18 @@
       3
     ]
   },
+  "low_intraday_range_20d": {
+    "columns": [
+      "AAA",
+      "BBB",
+      "CCC"
+    ],
+    "sha256": "b99d11858d96f25eb78541515b6f60ecd6f78b170aca1bd5d93d794a4695e26f",
+    "shape": [
+      520,
+      3
+    ]
+  },
   "lower_shadow_ratio": {
     "columns": [
       "AAA",
@@ -13686,6 +13770,18 @@
       "CCC"
     ],
     "sha256": "7ed675ed756c0d0a6021c17eace058de9cf27508a02632fe45835a867bf230a9",
+    "shape": [
+      520,
+      3
+    ]
+  },
+  "overnight_intraday_spread_20d": {
+    "columns": [
+      "AAA",
+      "BBB",
+      "CCC"
+    ],
+    "sha256": "66ae93358c3d30681c34a94035c2f4527c6b2ee5b245c1e8a39157f297cacbaf",
     "shape": [
       520,
       3
@@ -32303,6 +32399,18 @@
       3
     ]
   },
+  "turn_stability_20_60": {
+    "columns": [
+      "AAA",
+      "BBB",
+      "CCC"
+    ],
+    "sha256": "b17049b15de84486ee676460acc509f269de9389efc7fb2b13700dcdf8d0a787",
+    "shape": [
+      520,
+      3
+    ]
+  },
   "turnover_mean_1m": {
     "columns": [
       "AAA",
@@ -32778,6 +32886,18 @@
       "CCC"
     ],
     "sha256": "bc0702693678d8ed098c8dfbfde42d4ff23f2c3ca3a43c5bc22534337ba67e02",
+    "shape": [
+      520,
+      3
+    ]
+  },
+  "vol_asymmetry_20d": {
+    "columns": [
+      "AAA",
+      "BBB",
+      "CCC"
+    ],
+    "sha256": "6f4ed93d01813eeaba7f1a47b22e2d60f174ca261d255a85f9fb753488ac6389",
     "shape": [
       520,
       3

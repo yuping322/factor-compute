@@ -1648,6 +1648,16 @@
     "zt_count_full_a",
     "alpha191_120",
     "strategy_a_composite",
+    "cl_resid_low_turn_vol",
+    "cl_resid_low_turn",
+    "cl_resid_low_vol",
+    "cl_resid_rev_20d",
+    "cl_cohesion_rev_20d",
+    "cl_centrality_inv",
+    "turn_stability_20_60",
+    "low_intraday_range_20d",
+    "overnight_intraday_spread_20d",
+    "vol_asymmetry_20d",
     "raw_daily_close_lag0",
     "raw_daily_close_lag1",
     "raw_daily_close_lag2",
@@ -3478,6 +3488,12 @@
     "circulating_cap": "circulating_cap",
     "circulating_market_cap": "circulating_market_cap",
     "ckdw": "chip_ckdw",
+    "cl_centrality_inv": "cl_centrality_inv",
+    "cl_cohesion_rev_20d": "cl_cohesion_rev_20d",
+    "cl_resid_low_turn": "cl_resid_low_turn",
+    "cl_resid_low_turn_vol": "cl_resid_low_turn_vol",
+    "cl_resid_low_vol": "cl_resid_low_vol",
+    "cl_resid_rev_20d": "cl_resid_rev_20d",
     "clo_5d_60d": "clo_5d_60d",
     "close": "close",
     "close_cross_rank": "close_cross_rank",
@@ -4084,6 +4100,7 @@
     "long_term_reversal_5y": "reversal_5y",
     "lot_proxy": "zero_return_ratio",
     "low": "low",
+    "low_intraday_range_20d": "low_intraday_range_20d",
     "lower_shadow": "lower_shadow_ratio",
     "lower_shadow_ratio": "lower_shadow_ratio",
     "lt_debt_to_working_capital_ratio": "lt_debt_to_working_capital_ratio",
@@ -4385,6 +4402,7 @@
     "order_imbalance_20": "defense_order_imbalance_20",
     "order_imbalance_5": "defense_order_imbalance_5",
     "oscore": "o_score",
+    "overnight_intraday_spread_20d": "overnight_intraday_spread_20d",
     "overnight_return_20": "overnight_return_20",
     "parkinson_vol_20": "parkinson_vol_20",
     "pb": "pb_ratio",
@@ -6085,6 +6103,7 @@
     "trix_10": "trix_10",
     "trix_5": "trix_5",
     "tsf_talib": "talib_TSF_14",
+    "turn_stability_20_60": "turn_stability_20_60",
     "turnover": "turnover_ratio",
     "turnover_change": "defense_turnover_change",
     "turnover_ma20": "defense_turnover_ma20",
@@ -6152,6 +6171,7 @@
     "vol_60": "vol_60",
     "vol_abnormality": "defense_vol_abnormality",
     "vol_accel": "news_vol_accel",
+    "vol_asymmetry_20d": "vol_asymmetry_20d",
     "vol_cluster": "volatility_clustering",
     "vol_decay": "news_vol_decay",
     "vol_deviation": "defense_vol_deviation",
@@ -6687,7 +6707,7 @@
     "龙虎榜跟随机构": "dt_follow_inst"
   },
   "migration_report": {
-    "active_specs": 2791,
+    "active_specs": 2801,
     "legacy_alias_entries": 2852,
     "legacy_literal_names": 2919,
     "legacy_registration_records": 2960,
@@ -6697,7 +6717,7 @@
     "manifest_unresolved": 41,
     "pending_specs": 0,
     "provider_specs": 1,
-    "pure_specs": 2790
+    "pure_specs": 2800
   },
   "provider_breakdown": {
     "unclassified": 1
@@ -13150,6 +13170,74 @@
       "lookback": 0,
       "status": "active"
     },
+    "cl_centrality_inv": {
+      "aliases": [
+        "CL_CENTRALITY_INV"
+      ],
+      "category": "dynamic_cluster",
+      "inputs": {
+        "close": "daily.close"
+      },
+      "lookback": 60,
+      "status": "active"
+    },
+    "cl_cohesion_rev_20d": {
+      "aliases": [
+        "CL_COHESION_REV_20D"
+      ],
+      "category": "dynamic_cluster",
+      "inputs": {
+        "close": "daily.close"
+      },
+      "lookback": 60,
+      "status": "active"
+    },
+    "cl_resid_low_turn": {
+      "aliases": [
+        "CL_RESID_LOW_TURN"
+      ],
+      "category": "dynamic_cluster",
+      "inputs": {
+        "close": "daily.close",
+        "turnover": "daily.turnover_rate"
+      },
+      "lookback": 60,
+      "status": "active"
+    },
+    "cl_resid_low_turn_vol": {
+      "aliases": [
+        "CL_RESID_LOW_TURN_VOL"
+      ],
+      "category": "dynamic_cluster",
+      "inputs": {
+        "close": "daily.close",
+        "turnover": "daily.turnover_rate"
+      },
+      "lookback": 60,
+      "status": "active"
+    },
+    "cl_resid_low_vol": {
+      "aliases": [
+        "CL_RESID_LOW_VOL"
+      ],
+      "category": "dynamic_cluster",
+      "inputs": {
+        "close": "daily.close"
+      },
+      "lookback": 60,
+      "status": "active"
+    },
+    "cl_resid_rev_20d": {
+      "aliases": [
+        "CL_RESID_REV_20D"
+      ],
+      "category": "dynamic_cluster",
+      "inputs": {
+        "close": "daily.close"
+      },
+      "lookback": 60,
+      "status": "active"
+    },
     "clo_5d_60d": {
       "aliases": [],
       "category": "guosheng",
@@ -18340,6 +18428,18 @@
       "lookback": 0,
       "status": "active"
     },
+    "low_intraday_range_20d": {
+      "aliases": [
+        "LOW_INTRADAY_RANGE_20D"
+      ],
+      "category": "microstructure",
+      "inputs": {
+        "high": "daily.high",
+        "low": "daily.low"
+      },
+      "lookback": 20,
+      "status": "active"
+    },
     "lower_shadow_ratio": {
       "aliases": [
         "LOWER_SHADOW_RATIO",
@@ -20622,6 +20722,19 @@
       "inputs": {
         "amount": "daily.amount",
         "net_inflow": "money_flow.net_inflow"
+      },
+      "lookback": 20,
+      "status": "active"
+    },
+    "overnight_intraday_spread_20d": {
+      "aliases": [
+        "OVERNIGHT_INTRADAY_SPREAD_20D"
+      ],
+      "category": "microstructure",
+      "inputs": {
+        "close": "daily.close",
+        "open_": "daily.open",
+        "pre_close": "daily.pre_close"
       },
       "lookback": 20,
       "status": "active"
@@ -36056,6 +36169,17 @@
       "lookback": 5,
       "status": "active"
     },
+    "turn_stability_20_60": {
+      "aliases": [
+        "TURN_STABILITY_20_60"
+      ],
+      "category": "microstructure",
+      "inputs": {
+        "turnover": "daily.turnover_rate"
+      },
+      "lookback": 60,
+      "status": "active"
+    },
     "turnover_mean_1m": {
       "aliases": [
         "turnover_mean_1m"
@@ -36533,6 +36657,17 @@
         "series": "daily.volume"
       },
       "lookback": 60,
+      "status": "active"
+    },
+    "vol_asymmetry_20d": {
+      "aliases": [
+        "VOL_ASYMMETRY_20D"
+      ],
+      "category": "microstructure",
+      "inputs": {
+        "close": "daily.close"
+      },
+      "lookback": 21,
       "status": "active"
     },
     "vol_expand_ratio": {
