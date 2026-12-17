@@ -40,6 +40,11 @@ from .migration import (
     migration_report,
     migration_status,
 )
+from .parquet_tushare_provider import (
+    CompositePanelProvider,
+    ParquetStorePanelProvider,
+    TusharePanelProvider,
+)
 from .qdata_provider import (
     QDataPanelProvider,
     QDataProviderError,
@@ -48,6 +53,7 @@ from .qdata_provider import (
 
 __all__ = [
     "CATALOG",
+    "CompositePanelProvider",
     "FactorTaxonomy",
     "classify_category",
     "classify_spec",
@@ -59,9 +65,11 @@ __all__ = [
     "LegacyFactorAdapter",
     "PanelLoader",
     "PanelProvider",
+    "ParquetStorePanelProvider",
     "PendingFactorError",
     "QDataPanelProvider",
     "QDataProviderError",
+    "TusharePanelProvider",
     "UnsupportedReferenceError",
     "apply_causal_rank_ema",
     "bind_legacy_factors",
