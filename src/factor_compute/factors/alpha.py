@@ -946,7 +946,7 @@ def _alpha191_015(high, low, close, volume):
 def _alpha191_016(high, low, close):
     vwap = (high + low + close) / 3.0
     base = _expanding_rank(vwap - qi.highest(vwap, window=15))
-    exponent = qi.ts_diff(close, periods=5)
+    exponent = qi.ts_diff(close, periods=5).clip(lower=-20.0, upper=20.0)
     return np.sign(base) * (base.abs() ** exponent)
 
 
