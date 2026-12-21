@@ -119,37 +119,80 @@ def _dynamic_cluster_state(
 
             if v_cols.size >= 2:
                 x = sub_r[:, v_cols]
+                fin_x = np.isfinite(x)
+                cnt_x = fin_x.sum(axis=0, keepdims=True)
                 with np.errstate(invalid="ignore", divide="ignore"):
-                    mu = np.nanmean(x, axis=0, keepdims=True)
-                    xc = np.where(np.isfinite(x), x - mu, 0.0)
+                    mu = np.where(cnt_x > 0, np.where(fin_x, x, 0.0).sum(axis=0, keepdims=True) / np.maximum(cnt_x, 1), 0.0)
+                    xc = np.where(fin_x, x - mu, 0.0)
                     sd = np.sqrt(np.sum(xc * xc, axis=0, keepdims=True))
                     xn = np.where(sd > 1e-12, xc / sd, 0.0)
+
+                if v_cols.size > 256:
+                    # O(T^2 * N) thin-SVD spectral bipartition + O(T * N) exact cohesion/centrality
+                    groups: list[np.ndarray] = [np.arange(v_cols.size, dtype=np.int64)]
+                    for _ in range(n_splits):
+                        next_groups: list[np.ndarray] = []
+                        for g in groups:
+                            if g.size >= 6:
+                                xg = xn[:, g]
+                                _, _, vt = np.linalg.svd(xg, full_matrices=False)
+                                v = vt[1] if vt.shape[0] > 1 else vt[0]
+                                max_pos = int(np.argmax(np.abs(v)))
+                                if v[max_pos] < 0.0:
+                                    v = -v
+                                med = float(np.median(v))
+                                l_g = g[v >= med]
+                                r_g = g[v < med]
+                                if l_g.size < 3 or r_g.size < 3:
+                                    order = np.argsort(v, kind="mergesort")
+                                    mid = g.size // 2
+                                    l_g, r_g = g[order[mid:]], g[order[:mid]]
+                                if l_g.size > 0:
+                                    next_groups.append(l_g)
+                                if r_g.size > 0:
+                                    next_groups.append(r_g)
+                            else:
+                                next_groups.append(g)
+                        groups = next_groups
+
+                    for k, mem in enumerate(groups, start=1):
+                        g_cols = v_cols[mem]
+                        cur_lbl[g_cols] = k
+                        if mem.size >= 2:
+                            xg = xn[:, mem]
+                            s_vec = xg.sum(axis=1)
+                            # Exact sum of peer correlations: (xg.T @ s_vec - 1) / (m - 1)
+                            dot_sum = np.clip(xg.T @ s_vec, -float(mem.size), float(mem.size))
+                            peer_corr = (dot_sum - 1.0) / float(mem.size - 1)
+                            cur_cen[g_cols] = np.clip(peer_corr, -1.0, 1.0)
+                            cur_coh[g_cols] = float(np.clip(peer_corr.mean(), -1.0, 1.0))
+                else:
                     corr_mat = np.clip(xn.T @ xn, -1.0, 1.0)
-                np.fill_diagonal(corr_mat, 1.0)
+                    np.fill_diagonal(corr_mat, 1.0)
 
-                groups: list[np.ndarray] = [np.arange(v_cols.size, dtype=np.int64)]
-                for _ in range(n_splits):
-                    next_groups: list[np.ndarray] = []
-                    for g in groups:
-                        if g.size >= 6:
-                            l_g, r_g = _spectral_bipartition(corr_mat, g)
-                            if l_g.size > 0:
-                                next_groups.append(l_g)
-                            if r_g.size > 0:
-                                next_groups.append(r_g)
-                        else:
-                            next_groups.append(g)
-                    groups = next_groups
+                    groups = [np.arange(v_cols.size, dtype=np.int64)]
+                    for _ in range(n_splits):
+                        next_groups = []
+                        for g in groups:
+                            if g.size >= 6:
+                                l_g, r_g = _spectral_bipartition(corr_mat, g)
+                                if l_g.size > 0:
+                                    next_groups.append(l_g)
+                                if r_g.size > 0:
+                                    next_groups.append(r_g)
+                            else:
+                                next_groups.append(g)
+                        groups = next_groups
 
-                for k, mem in enumerate(groups, start=1):
-                    g_cols = v_cols[mem]
-                    cur_lbl[g_cols] = k
-                    if mem.size >= 2:
-                        sub_c = corr_mat[np.ix_(mem, mem)]
-                        tu = np.triu_indices(mem.size, k=1)
-                        cur_coh[g_cols] = float(sub_c[tu].mean())
-                        peer_corr = (sub_c.sum(axis=1) - 1.0) / float(mem.size - 1)
-                        cur_cen[g_cols] = peer_corr
+                    for k, mem in enumerate(groups, start=1):
+                        g_cols = v_cols[mem]
+                        cur_lbl[g_cols] = k
+                        if mem.size >= 2:
+                            sub_c = corr_mat[np.ix_(mem, mem)]
+                            tu = np.triu_indices(mem.size, k=1)
+                            cur_coh[g_cols] = float(sub_c[tu].mean())
+                            peer_corr = (sub_c.sum(axis=1) - 1.0) / float(mem.size - 1)
+                            cur_cen[g_cols] = peer_corr
 
             last_lbl, last_coh, last_cen = cur_lbl, cur_coh, cur_cen
 

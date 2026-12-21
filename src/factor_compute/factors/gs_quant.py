@@ -125,7 +125,10 @@ def _gs_var_es(close: pd.DataFrame, *, window: int = 60, q: float = 0.05, is_es:
         tail = ws_sorted[:, :, :k]
         tail_clean = np.where(np.isfinite(tail), tail, np.nan)
         with np.errstate(invalid="ignore"):
-            val = np.nanmean(tail_clean, axis=2)
+            _fin = np.isfinite(tail_clean)
+            _cnt = _fin.sum(axis=2)
+            with np.errstate(all="ignore"):
+                val = np.where(_cnt > 0, np.where(_fin, tail_clean, 0.0).sum(axis=2) / np.maximum(_cnt, 1), np.nan)
     out[window - 1 :] = np.where((cnt >= max(10, window // 2)) & np.isfinite(val), val, np.nan)
     return _wrap(out, close)
 

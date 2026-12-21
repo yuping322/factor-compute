@@ -126,8 +126,11 @@ def _spec(
 # ---------------------------------------------------------------------------
 def _barra_beta_raw(close: pd.DataFrame, window: int = 252) -> pd.DataFrame:
     ret = _returns(close)
+    ret_np = ret.to_numpy(dtype=float, copy=False)
+    fin = np.isfinite(ret_np)
+    cnt = fin.sum(axis=1, keepdims=True)
     with np.errstate(all="ignore"):
-        mkt_arr = np.nanmean(ret.to_numpy(dtype=float, copy=False), axis=1, keepdims=True)
+        mkt_arr = np.where(cnt > 0, np.where(fin, ret_np, 0.0).sum(axis=1, keepdims=True) / np.maximum(cnt, 1), np.nan)
     mkt = pd.DataFrame(np.repeat(mkt_arr, ret.shape[1], axis=1), index=ret.index, columns=ret.columns)
     corr = ts_corr_panel(ret, mkt, window=window)
     std_s = panel_std(ret, window=window)
@@ -137,8 +140,11 @@ def _barra_beta_raw(close: pd.DataFrame, window: int = 252) -> pd.DataFrame:
 
 def _barra_residual_vol(close: pd.DataFrame, window: int = 252) -> pd.DataFrame:
     ret = _returns(close)
+    ret_np = ret.to_numpy(dtype=float, copy=False)
+    fin = np.isfinite(ret_np)
+    cnt = fin.sum(axis=1, keepdims=True)
     with np.errstate(all="ignore"):
-        mkt_arr = np.nanmean(ret.to_numpy(dtype=float, copy=False), axis=1, keepdims=True)
+        mkt_arr = np.where(cnt > 0, np.where(fin, ret_np, 0.0).sum(axis=1, keepdims=True) / np.maximum(cnt, 1), np.nan)
     mkt = pd.DataFrame(np.repeat(mkt_arr, ret.shape[1], axis=1), index=ret.index, columns=ret.columns)
     beta = _barra_beta_raw(close, window=window)
     resid = ret - beta * mkt

@@ -232,11 +232,12 @@ def _ehlers_hilbert_2d(
             real_part = np.sum(np.where(mask, np.sin(angles) * hist_smooth, 0.0), axis=0)
             imag_part = np.sum(np.where(mask, np.cos(angles) * hist_smooth, 0.0), axis=0)
 
-            dcphase = np.where(
-                np.abs(imag_part) > 1e-12,
-                np.arctan(real_part / imag_part) * rad2deg,
-                90.0 * np.sign(real_part),
-            )
+            with np.errstate(divide="ignore", invalid="ignore"):
+                dcphase = np.where(
+                    np.abs(imag_part) > 1e-12,
+                    np.arctan(real_part / imag_part) * rad2deg,
+                    90.0 * np.sign(real_part),
+                )
             dcphase = dcphase + 90.0
             dcphase = dcphase + 360.0 / smooth_period[t]
             dcphase = np.where(imag_part < 0.0, dcphase + 180.0, dcphase)

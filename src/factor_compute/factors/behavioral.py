@@ -27,27 +27,31 @@ def _cgo_panel(
     if n_rows < window:
         return pd.DataFrame(out, index=price.index, columns=price.columns)
 
-    wp = sliding_window_view(p, window, axis=0)  # (T-w+1, N, w)
-    wt = sliding_window_view(tr, window, axis=0)
-    # Reverse survival weights: w_i = tr_i * prod_{j > i} (1 - tr_j)
-    one_m = 1.0 - wt
-    rev_one_m = one_m[:, :, ::-1]
-    rev_cum = np.cumprod(rev_one_m, axis=2)
-    # Shift by 1 so the last day has survival 1.0
-    surv_rev = np.concatenate(
-        [np.ones((rev_cum.shape[0], rev_cum.shape[1], 1), dtype=np.float64), rev_cum[:, :, :-1]],
-        axis=2,
-    )
-    weights = wt * surv_rev[:, :, ::-1]
-    valid = np.isfinite(wp) & (wp > 0)
-    weights = np.where(valid, weights, 0.0)
-
-    with np.errstate(invalid="ignore", divide="ignore"):
-        w_sum = np.sum(weights, axis=2)
-        ref_price = np.sum(weights * np.where(valid, wp, 0.0), axis=2) / w_sum
-        cur_p = p[window - 1 :]
-        cgo = np.where((cur_p > 0) & (ref_price > 0) & (w_sum > 1e-8), (cur_p - ref_price) / cur_p, np.nan)
-        out[window - 1 :] = cgo
+    # Process in bounded time chunks so 9Y Full-A never allocates multi-GB 3D tensors
+    n_win = n_rows - window + 1
+    chunk = 64
+    for c0 in range(0, n_win, chunk):
+        c1 = min(c0 + chunk, n_win)
+        wp = sliding_window_view(p[c0 : c1 + window - 1], window, axis=0)
+        wt = sliding_window_view(tr[c0 : c1 + window - 1], window, axis=0)
+        one_m = 1.0 - wt
+        rev_cum = np.cumprod(one_m[:, :, ::-1], axis=2)
+        surv_rev = np.concatenate(
+            [np.ones((rev_cum.shape[0], rev_cum.shape[1], 1), dtype=np.float64), rev_cum[:, :, :-1]],
+            axis=2,
+        )
+        weights = wt * surv_rev[:, :, ::-1]
+        valid = np.isfinite(wp) & (wp > 0)
+        weights = np.where(valid, weights, 0.0)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            w_sum = np.sum(weights, axis=2)
+            ref_price = np.sum(weights * np.where(valid, wp, 0.0), axis=2) / w_sum
+            cur_p = p[c0 + window - 1 : c1 + window - 1]
+            out[c0 + window - 1 : c1 + window - 1] = np.where(
+                (cur_p > 0) & (ref_price > 0) & (w_sum > 1e-8),
+                (cur_p - ref_price) / cur_p,
+                np.nan,
+            )
 
     return pd.DataFrame(out, index=price.index, columns=price.columns)
 
