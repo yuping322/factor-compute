@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .admitted_v10 import _ADMITTED_V10_FACTORS
+from .high_attack_right_tail import _HIGH_ATTACK_RIGHT_TAIL_FACTORS
 from .alpha import _QLIB_ALPHA_FACTORS
 from .alpha191_batch2 import _ALPHA191_BATCH2_FACTORS
 from .behavioral import _BEHAVIORAL_FACTORS
@@ -125,6 +126,7 @@ FACTORS = (
     + _INTRADAY_COMPOSITE_BATCH3_FACTORS
     + _DYNAMIC_CLUSTER_FACTORS
     + _ADMITTED_V10_FACTORS
+    + _HIGH_ATTACK_RIGHT_TAIL_FACTORS
 )
 
 __all__ = ["FACTORS"]
