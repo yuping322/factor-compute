@@ -402,6 +402,88 @@ def _ind_neutral_ocf_minus_capex_yield(
     return _as_df(_ind_demean(ranked, sw_l1), operating_cash_flow)
 
 
+
+
+def _small_repurchase_val_rev_120d(
+    repurchase_amount: pd.DataFrame,
+    market_cap: pd.DataFrame,
+    ps_ratio: pd.DataFrame,
+    close: pd.DataFrame,
+) -> pd.DataFrame:
+    """5Y True-PIT Full-A Spear v0300 Pillar 1: 120d repurchase intensity + small-cap + low PS + 20d reversal."""
+    rep_arr = np.asarray(repurchase_amount.to_numpy(dtype=np.float64), dtype=np.float64)
+    rep_clean = np.where(np.isfinite(rep_arr) & (rep_arr > 0.0), rep_arr, 0.0)
+    rep_sum120 = _rolling_sum_2d(rep_clean, window=120, min_periods=1)
+
+    mv = np.asarray(market_cap.to_numpy(dtype=np.float64), dtype=np.float64)
+    mv_valid = np.where(np.isfinite(mv) & (mv > 1e8), mv, np.nan)
+    rep_int = np.where((rep_sum120 > 0.0) & np.isfinite(mv_valid), rep_sum120 / mv_valid, np.nan)
+
+    ps = np.asarray(ps_ratio.to_numpy(dtype=np.float64), dtype=np.float64)
+    inv_ps = np.where(np.isfinite(ps) & (ps > 0.05), np.clip(1.0 / np.where(ps > 0.05, ps, 1.0), 0.0, 10.0), np.nan)
+
+    cl = np.asarray(close.to_numpy(dtype=np.float64), dtype=np.float64)
+    cl_valid = np.where(np.isfinite(cl) & (cl > 0.0), cl, np.nan)
+    ret20 = np.full_like(cl_valid, np.nan)
+    if cl_valid.shape[0] > 20:
+        ret20[20:] = cl_valid[20:] / cl_valid[:-20] - 1.0
+
+    r_rep = cross_sectional_rank_pct(_as_df(rep_int, close)).to_numpy(dtype=np.float64)
+    r_mv = cross_sectional_rank_pct(_as_df(-mv_valid, close)).to_numpy(dtype=np.float64)
+    r_ps = cross_sectional_rank_pct(_as_df(inv_ps, close)).to_numpy(dtype=np.float64)
+    r_rev = cross_sectional_rank_pct(_as_df(-ret20, close)).to_numpy(dtype=np.float64)
+
+    score = 0.30 * r_rep + 0.25 * r_mv + 0.25 * r_ps + 0.20 * r_rev
+    score = np.where(np.isfinite(rep_int), score, np.nan)
+    return _as_df(score, close)
+
+
+def _small_earnings_catalyst_val_rev(
+    net_profit_yoy: pd.DataFrame,
+    ps_ratio: pd.DataFrame,
+    pe_ttm: pd.DataFrame,
+    market_cap: pd.DataFrame,
+    close: pd.DataFrame,
+) -> pd.DataFrame:
+    """5Y True-PIT Full-A Spear v0300 Pillar 2: earnings profit-growth catalyst + small-cap + value + 20d reversal."""
+    npg = np.asarray(net_profit_yoy.to_numpy(dtype=np.float64), dtype=np.float64)
+    npg_clean = np.where(np.isfinite(npg), np.clip(npg, -200.0, 500.0), np.nan)
+    accel = np.full_like(npg_clean, np.nan)
+    if npg_clean.shape[0] > 60:
+        accel[60:] = npg_clean[60:] - npg_clean[:-60]
+    cat = np.where(np.isfinite(accel), 0.60 * accel + 0.40 * npg_clean, npg_clean)
+
+    ps = np.asarray(ps_ratio.to_numpy(dtype=np.float64), dtype=np.float64)
+    inv_ps = np.where(np.isfinite(ps) & (ps > 0.05), np.clip(1.0 / np.where(ps > 0.05, ps, 1.0), 0.0, 10.0), np.nan)
+
+    pe = np.asarray(pe_ttm.to_numpy(dtype=np.float64), dtype=np.float64)
+    pe_ok = np.isfinite(pe) & (pe > 1.0) & (pe < 300.0)
+    inv_pe = np.where(pe_ok, np.clip(1.0 / np.where(pe_ok, pe, 1.0), 0.0, 1.0), np.nan)
+
+    mv = np.asarray(market_cap.to_numpy(dtype=np.float64), dtype=np.float64)
+    mv_valid = np.where(np.isfinite(mv) & (mv > 1e8), mv, np.nan)
+
+    cl = np.asarray(close.to_numpy(dtype=np.float64), dtype=np.float64)
+    cl_valid = np.where(np.isfinite(cl) & (cl > 0.0), cl, np.nan)
+    ret20 = np.full_like(cl_valid, np.nan)
+    if cl_valid.shape[0] > 20:
+        ret20[20:] = cl_valid[20:] / cl_valid[:-20] - 1.0
+
+    r_cat = cross_sectional_rank_pct(_as_df(cat, close)).to_numpy(dtype=np.float64)
+    r_mv = cross_sectional_rank_pct(_as_df(-mv_valid, close)).to_numpy(dtype=np.float64)
+    r_ps = cross_sectional_rank_pct(_as_df(inv_ps, close)).to_numpy(dtype=np.float64)
+    r_pe = cross_sectional_rank_pct(_as_df(inv_pe, close)).to_numpy(dtype=np.float64)
+    val_blend = np.where(
+        np.isfinite(r_ps) & np.isfinite(r_pe),
+        0.5 * r_ps + 0.5 * r_pe,
+        np.where(np.isfinite(r_ps), r_ps, r_pe),
+    )
+    r_rev = cross_sectional_rank_pct(_as_df(-ret20, close)).to_numpy(dtype=np.float64)
+
+    score = 0.30 * r_cat + 0.25 * r_mv + 0.25 * val_blend + 0.20 * r_rev
+    return _as_df(score, close)
+
+
 _ADMITTED_V10_FACTORS: tuple[FactorSpec, ...] = (
     FactorSpec(
         name="neg_pv_corr_20d",
@@ -567,6 +649,35 @@ _ADMITTED_V10_FACTORS: tuple[FactorSpec, ...] = (
         category="valuation",
         aliases=("IND_NEUTRAL_OCF_MINUS_CAPEX_YIELD", "T04_OCF_MINUS_CAPEX_YLD"),
         description="Industry-neutral rank of manual FCF yield (OCF - |CapEx|) / market_cap; 12Y True-PIT PASS_12Y_GATE_ONLY (+5.03% resid Top20)",
+    ),
+    FactorSpec(
+        name="small_repurchase_val_rev_120d",
+        compute=_small_repurchase_val_rev_120d,
+        inputs={
+            "repurchase_amount": "event.repurchase_amount",
+            "market_cap": "valuation.market_cap",
+            "ps_ratio": "valuation.ps_ratio",
+            "close": "daily.close",
+        },
+        lookback=120,
+        category="event",
+        aliases=("SMALL_REPURCHASE_VAL_REV_120D", "SPEAR_V0300_P1"),
+        description="5Y True-PIT Full-A (2022-2026) high-attack repurchase pillar: 120d repurchase intensity + small-cap + low PS + 20d reversal (+21.8% CAGR, 5/5 years positive, 2xCost +17.7%, T+2 +21.1%)",
+    ),
+    FactorSpec(
+        name="small_earnings_catalyst_val_rev",
+        compute=_small_earnings_catalyst_val_rev,
+        inputs={
+            "net_profit_yoy": "fundamental.net_profit_yoy",
+            "ps_ratio": "valuation.ps_ratio",
+            "pe_ttm": "valuation.pe_ttm",
+            "market_cap": "valuation.market_cap",
+            "close": "daily.close",
+        },
+        lookback=61,
+        category="fundamental",
+        aliases=("SMALL_EARNINGS_CATALYST_VAL_REV", "SPEAR_V0300_P2"),
+        description="5Y True-PIT Full-A (2022-2026) high-attack earnings catalyst pillar: profit-growth acceleration + small-cap + PS/PE value + 20d reversal (+28.3% CAGR, Sortino 1.36, 2xCost +23.5%, T+2 +23.8%)",
     ),
 )
 

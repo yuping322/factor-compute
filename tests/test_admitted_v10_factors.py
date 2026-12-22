@@ -24,6 +24,8 @@ ADMITTED_V10_NAMES = [
     "ind_neutral_ocf_to_assets",
     "gdhs_low_vol_20d",
     "ind_neutral_ocf_minus_capex_yield",
+    "small_repurchase_val_rev_120d",
+    "small_earnings_catalyst_val_rev",
 ]
 
 
@@ -64,6 +66,9 @@ def _make_inputs(n_days: int = 100, n_stocks: int = 16, seed: int = 123) -> dict
         "pit.capex": pd.DataFrame(rng.uniform(1e7, 5e8, size=(n_days, n_stocks)), index=dates, columns=cols),
         "valuation.market_cap": pd.DataFrame(rng.uniform(2e9, 1e11, size=(n_days, n_stocks)), index=dates, columns=cols),
         "shareholder.num_shareholders_change_pct": pd.DataFrame(rng.normal(0.0, 12.0, size=(n_days, n_stocks)), index=dates, columns=cols),
+        "event.repurchase_amount": pd.DataFrame(rng.uniform(1e6, 5e7, size=(n_days, n_stocks)), index=dates, columns=cols),
+        "valuation.ps_ratio": pd.DataFrame(rng.uniform(0.5, 12.0, size=(n_days, n_stocks)), index=dates, columns=cols),
+        "valuation.pe_ttm": pd.DataFrame(rng.uniform(8.0, 120.0, size=(n_days, n_stocks)), index=dates, columns=cols),
     }
 
 
@@ -71,12 +76,12 @@ def _make_inputs(n_days: int = 100, n_stocks: int = 16, seed: int = 123) -> dict
 def test_registered_and_non_empty(name: str) -> None:
     spec = CATALOG.get(name)
     assert spec.name == name
-    inputs = _make_inputs()
+    inputs = _make_inputs(n_days=140)
     kwargs = {arg: inputs[key] for arg, key in spec.inputs.items()}
     out = spec.compute(**kwargs)
     assert isinstance(out, pd.DataFrame)
     assert out.shape == inputs["daily.close"].shape
-    warmup = max(25, spec.lookback + 2)
+    warmup = min(max(25, spec.lookback + 2), len(out) - 5)
     assert np.isfinite(out.iloc[warmup:].to_numpy()).mean() > 0.90
 
 
@@ -84,10 +89,10 @@ def test_registered_and_non_empty(name: str) -> None:
 def test_strict_pit_truncation_causality(name: str) -> None:
     """Truncating future rows after t must produce bit-identical values at <= t."""
     spec = CATALOG.get(name)
-    inputs = _make_inputs(n_days=100)
+    inputs = _make_inputs(n_days=140)
     full = spec.compute(**{arg: inputs[key] for arg, key in spec.inputs.items()})
 
-    cutoff = 75
+    cutoff = 125
     trunc = spec.compute(**{arg: inputs[key].iloc[:cutoff] for arg, key in spec.inputs.items()})
     pd.testing.assert_frame_equal(full.iloc[:cutoff], trunc, check_exact=False, atol=1e-12, rtol=1e-12)
 
@@ -116,6 +121,9 @@ def test_hardening_against_zero_negative_and_inf(name: str) -> None:
     inputs["pit.capex"].iloc[18, 4] = -5e7
     inputs["valuation.market_cap"].iloc[20, 5] = 0.0
     inputs["shareholder.num_shareholders_change_pct"].iloc[22, 6] = np.inf
+    inputs["event.repurchase_amount"].iloc[10, 0] = -1e6
+    inputs["valuation.ps_ratio"].iloc[12, 1] = 0.0
+    inputs["valuation.pe_ttm"].iloc[14, 2] = -5.0
 
     out = spec.compute(**{arg: inputs[key] for arg, key in spec.inputs.items()})
     arr = out.to_numpy(dtype=np.float64)
