@@ -67,6 +67,12 @@ def _log_return_2d(arr: np.ndarray) -> np.ndarray:
         return np.log(ratio)
 
 
+def _macro_chunk_size(n_cols: int, window: int, bytes_budget: int = 32 * 1024 * 1024) -> int:
+    """Row chunk size bounding 3D sliding_window_view intermediates to ~bytes_budget."""
+    row_bytes = max(1, int(n_cols) * int(window) * 8)
+    return max(1, bytes_budget // row_bytes)
+
+
 def _rolling_mean_2d(
     arr: np.ndarray, window: int, min_periods: int | None = None
 ) -> np.ndarray:
@@ -76,12 +82,16 @@ def _rolling_mean_2d(
     if n_rows == 0 or window <= 0:
         return out
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)  # (T-w+1, N, w)
-        valid = np.isfinite(win)
-        cnt = np.sum(valid, axis=2)
-        s = np.sum(np.where(valid, win, 0.0), axis=2)
+        n_win = n_rows - window + 1
+        step = _macro_chunk_size(n_cols, window)
         with np.errstate(invalid="ignore", divide="ignore"):
-            out[window - 1 :] = np.where(cnt >= min_p, s / cnt, np.nan)
+            for s0 in range(0, n_win, step):
+                s1 = min(s0 + step, n_win)
+                win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+                valid = np.isfinite(win)
+                cnt = np.sum(valid, axis=2)
+                s = np.sum(np.where(valid, win, 0.0), axis=2)
+                out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_p, s / cnt, np.nan)
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sub = arr[: t + 1]
@@ -102,11 +112,15 @@ def _rolling_sum_2d(
     if n_rows == 0 or window <= 0:
         return out
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        valid = np.isfinite(win)
-        cnt = np.sum(valid, axis=2)
-        s = np.sum(np.where(valid, win, 0.0), axis=2)
-        out[window - 1 :] = np.where(cnt >= min_p, s, np.nan)
+        n_win = n_rows - window + 1
+        step = _macro_chunk_size(n_cols, window)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            valid = np.isfinite(win)
+            cnt = np.sum(valid, axis=2)
+            s = np.sum(np.where(valid, win, 0.0), axis=2)
+            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_p, s, np.nan)
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sub = arr[: t + 1]
@@ -126,15 +140,21 @@ def _rolling_var_2d(
     if n_rows == 0 or window <= ddof:
         return out
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        valid = np.isfinite(win)
-        cnt = np.sum(valid, axis=2)
-        s = np.sum(np.where(valid, win, 0.0), axis=2)
+        n_win = n_rows - window + 1
+        step = _macro_chunk_size(n_cols, window)
         with np.errstate(invalid="ignore", divide="ignore"):
-            mu = s / cnt
-            diff = np.where(valid, win - mu[:, :, None], 0.0)
-            ss = np.sum(diff * diff, axis=2)
-            out[window - 1 :] = np.where(cnt >= min_p, ss / (cnt - ddof), np.nan)
+            for s0 in range(0, n_win, step):
+                s1 = min(s0 + step, n_win)
+                win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+                valid = np.isfinite(win)
+                cnt = np.sum(valid, axis=2)
+                s = np.sum(np.where(valid, win, 0.0), axis=2)
+                mu = s / cnt
+                diff = np.where(valid, win - mu[:, :, None], 0.0)
+                ss = np.sum(diff * diff, axis=2)
+                out[window - 1 + s0 : window - 1 + s1] = np.where(
+                    cnt >= min_p, ss / (cnt - ddof), np.nan
+                )
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sub = arr[: t + 1]
@@ -165,12 +185,16 @@ def _rolling_max_2d(
     if n_rows == 0 or window <= 0:
         return out
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        valid = np.isfinite(win)
-        cnt = np.sum(valid, axis=2)
-        filled = np.where(valid, win, -np.inf)
-        mx = np.max(filled, axis=2)
-        out[window - 1 :] = np.where(cnt >= min_p, mx, np.nan)
+        n_win = n_rows - window + 1
+        step = _macro_chunk_size(n_cols, window)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            valid = np.isfinite(win)
+            cnt = np.sum(valid, axis=2)
+            filled = np.where(valid, win, -np.inf)
+            mx = np.max(filled, axis=2)
+            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_p, mx, np.nan)
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sub = arr[: t + 1]
@@ -198,23 +222,27 @@ def _rolling_cov_var_beta_2d(
         return cov_out, var_out, beta_out
 
     if n_rows >= window:
-        wy = sliding_window_view(y, window, axis=0)
-        wx = sliding_window_view(x, window, axis=0)
-        valid = np.isfinite(wy) & np.isfinite(wx)
-        cnt = np.sum(valid, axis=2)
+        n_win = n_rows - window + 1
+        step = _macro_chunk_size(n_cols, window)
         with np.errstate(invalid="ignore", divide="ignore"):
-            my = np.sum(np.where(valid, wy, 0.0), axis=2) / cnt
-            mx = np.sum(np.where(valid, wx, 0.0), axis=2) / cnt
-            dy = np.where(valid, wy - my[:, :, None], 0.0)
-            dx = np.where(valid, wx - mx[:, :, None], 0.0)
-            sxy = np.sum(dx * dy, axis=2)
-            sxx = np.sum(dx * dx, axis=2)
-            cov = np.where(cnt >= min_p, sxy / (cnt - 1.0), np.nan)
-            varx = np.where(cnt >= min_p, sxx / (cnt - 1.0), np.nan)
-            beta = np.where((cnt >= min_p) & (varx > 1e-18), cov / varx, np.nan)
-            cov_out[window - 1 :] = cov
-            var_out[window - 1 :] = varx
-            beta_out[window - 1 :] = beta
+            for s0 in range(0, n_win, step):
+                s1 = min(s0 + step, n_win)
+                wy = sliding_window_view(y[s0 : s1 + window - 1], window, axis=0)
+                wx = sliding_window_view(x[s0 : s1 + window - 1], window, axis=0)
+                valid = np.isfinite(wy) & np.isfinite(wx)
+                cnt = np.sum(valid, axis=2)
+                my = np.sum(np.where(valid, wy, 0.0), axis=2) / cnt
+                mx = np.sum(np.where(valid, wx, 0.0), axis=2) / cnt
+                dy = np.where(valid, wy - my[:, :, None], 0.0)
+                dx = np.where(valid, wx - mx[:, :, None], 0.0)
+                sxy = np.sum(dx * dy, axis=2)
+                sxx = np.sum(dx * dx, axis=2)
+                cov = np.where(cnt >= min_p, sxy / (cnt - 1.0), np.nan)
+                varx = np.where(cnt >= min_p, sxx / (cnt - 1.0), np.nan)
+                beta = np.where((cnt >= min_p) & (varx > 1e-18), cov / varx, np.nan)
+                cov_out[window - 1 + s0 : window - 1 + s1] = cov
+                var_out[window - 1 + s0 : window - 1 + s1] = varx
+                beta_out[window - 1 + s0 : window - 1 + s1] = beta
 
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
@@ -248,21 +276,25 @@ def _rolling_corr_2d(
     if n_rows == 0 or window < 2:
         return out
     if n_rows >= window:
-        wx = sliding_window_view(x, window, axis=0)
-        wy = sliding_window_view(y, window, axis=0)
-        valid = np.isfinite(wx) & np.isfinite(wy)
-        cnt = np.sum(valid, axis=2)
+        n_win = n_rows - window + 1
+        step = _macro_chunk_size(n_cols, window)
         with np.errstate(invalid="ignore", divide="ignore"):
-            mx = np.sum(np.where(valid, wx, 0.0), axis=2) / cnt
-            my = np.sum(np.where(valid, wy, 0.0), axis=2) / cnt
-            dx = np.where(valid, wx - mx[:, :, None], 0.0)
-            dy = np.where(valid, wy - my[:, :, None], 0.0)
-            sxx = np.sum(dx * dx, axis=2)
-            syy = np.sum(dy * dy, axis=2)
-            sxy = np.sum(dx * dy, axis=2)
-            denom = np.sqrt(sxx * syy)
-            corr = np.where((cnt >= min_p) & (denom > 1e-18), sxy / denom, np.nan)
-            out[window - 1 :] = np.clip(corr, -1.0, 1.0)
+            for s0 in range(0, n_win, step):
+                s1 = min(s0 + step, n_win)
+                wx = sliding_window_view(x[s0 : s1 + window - 1], window, axis=0)
+                wy = sliding_window_view(y[s0 : s1 + window - 1], window, axis=0)
+                valid = np.isfinite(wx) & np.isfinite(wy)
+                cnt = np.sum(valid, axis=2)
+                mx = np.sum(np.where(valid, wx, 0.0), axis=2) / cnt
+                my = np.sum(np.where(valid, wy, 0.0), axis=2) / cnt
+                dx = np.where(valid, wx - mx[:, :, None], 0.0)
+                dy = np.where(valid, wy - my[:, :, None], 0.0)
+                sxx = np.sum(dx * dx, axis=2)
+                syy = np.sum(dy * dy, axis=2)
+                sxy = np.sum(dx * dy, axis=2)
+                denom = np.sqrt(sxx * syy)
+                corr = np.where((cnt >= min_p) & (denom > 1e-18), sxy / denom, np.nan)
+                out[window - 1 + s0 : window - 1 + s1] = np.clip(corr, -1.0, 1.0)
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sx = x[: t + 1]
@@ -355,21 +387,25 @@ def _rolling_ols_r2_2d(arr: np.ndarray, window: int) -> np.ndarray:
     if n_rows < window or window < 3:
         return out
     min_valid = max(int(window * 0.6), 5)
-    win = sliding_window_view(arr, window, axis=0)  # (T-w+1, N, w)
-    valid = np.isfinite(win)
-    cnt = np.sum(valid, axis=2)
+    n_win = n_rows - window + 1
+    step = _macro_chunk_size(n_cols, window)
     x = np.arange(window, dtype=np.float64)[None, None, :]
     with np.errstate(invalid="ignore", divide="ignore"):
-        mx = np.sum(np.where(valid, x, 0.0), axis=2) / cnt
-        my = np.sum(np.where(valid, win, 0.0), axis=2) / cnt
-        dx = np.where(valid, x - mx[:, :, None], 0.0)
-        dy = np.where(valid, win - my[:, :, None], 0.0)
-        sxx = np.sum(dx * dx, axis=2)
-        syy = np.sum(dy * dy, axis=2)
-        sxy = np.sum(dx * dy, axis=2)
-        denom = sxx * syy
-        r2 = np.where((cnt >= min_valid) & (denom > 1e-12), (sxy * sxy) / denom, np.nan)
-        out[window - 1 :] = np.clip(r2, 0.0, 1.0)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            valid = np.isfinite(win)
+            cnt = np.sum(valid, axis=2)
+            mx = np.sum(np.where(valid, x, 0.0), axis=2) / cnt
+            my = np.sum(np.where(valid, win, 0.0), axis=2) / cnt
+            dx = np.where(valid, x - mx[:, :, None], 0.0)
+            dy = np.where(valid, win - my[:, :, None], 0.0)
+            sxx = np.sum(dx * dx, axis=2)
+            syy = np.sum(dy * dy, axis=2)
+            sxy = np.sum(dx * dy, axis=2)
+            denom = sxx * syy
+            r2 = np.where((cnt >= min_valid) & (denom > 1e-12), (sxy * sxy) / denom, np.nan)
+            out[window - 1 + s0 : window - 1 + s1] = np.clip(r2, 0.0, 1.0)
     return out
 
 
