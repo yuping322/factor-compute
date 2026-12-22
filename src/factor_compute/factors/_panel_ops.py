@@ -40,8 +40,14 @@ def causal_ema_1d(values: np.ndarray, span: int) -> np.ndarray:
     return causal_ema_2d(np.asarray(values, dtype=np.float64)[:, None], span)[:, 0]
 
 
+def _row_chunk_size(n_cols: int, window: int, bytes_budget: int = 64 * 1024 * 1024) -> int:
+    """Choose time-axis chunk size so each 3D (chunk, N, w) float64 slice stays <= bytes_budget."""
+    denom = max(1, int(n_cols) * int(window) * 8)
+    return max(1, min(256, bytes_budget // denom))
+
+
 def rolling_mean_2d(values: np.ndarray, window: int, min_periods: int | None = None) -> np.ndarray:
-    """Strictly causal 2D rolling mean via NumPy sliding_window_view."""
+    """Strictly causal 2D rolling mean via chunked NumPy sliding_window_view (O(chunk*N*w) RAM)."""
 
     arr = np.asarray(values, dtype=np.float64)
     n_rows, n_cols = arr.shape
@@ -50,11 +56,15 @@ def rolling_mean_2d(values: np.ndarray, window: int, min_periods: int | None = N
     if n_rows == 0 or window <= 0:
         return out
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)  # (T-w+1, N, w)
-        cnt = np.sum(np.isfinite(win), axis=2)
-        s = np.nansum(win, axis=2)
+        n_win = n_rows - window + 1
+        step = _row_chunk_size(n_cols, window)
         with np.errstate(invalid="ignore", divide="ignore"):
-            out[window - 1 :] = np.where(cnt >= min_p, s / cnt, np.nan)
+            for s0 in range(0, n_win, step):
+                s1 = min(s0 + step, n_win)
+                win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+                cnt = np.sum(np.isfinite(win), axis=2)
+                s = np.nansum(win, axis=2)
+                out[s0 + window - 1 : s1 + window - 1] = np.where(cnt >= min_p, s / cnt, np.nan)
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sub = arr[: t + 1]
@@ -68,7 +78,7 @@ def rolling_mean_2d(values: np.ndarray, window: int, min_periods: int | None = N
 def rolling_std_2d(
     values: np.ndarray, window: int, *, ddof: int = 1, min_periods: int | None = None
 ) -> np.ndarray:
-    """Strictly causal 2D rolling standard deviation."""
+    """Strictly causal 2D rolling standard deviation (time-chunked for bounded RAM)."""
 
     arr = np.asarray(values, dtype=np.float64)
     n_rows, n_cols = arr.shape
@@ -76,61 +86,75 @@ def rolling_std_2d(
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     if n_rows < window or window <= ddof:
         return out
-    win = sliding_window_view(arr, window, axis=0)  # (T-w+1, N, w)
-    cnt = np.sum(np.isfinite(win), axis=2)
+    n_win = n_rows - window + 1
+    step = _row_chunk_size(n_cols, window)
     with np.errstate(invalid="ignore", divide="ignore"):
-        mean = np.nansum(win, axis=2) / cnt
-        diff = np.where(np.isfinite(win), win - mean[:, :, None], 0.0)
-        var = np.sum(diff * diff, axis=2) / np.maximum(cnt - ddof, 1)
-        out[window - 1 :] = np.where(cnt >= min_p, np.sqrt(np.maximum(var, 0.0)), np.nan)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            cnt = np.sum(np.isfinite(win), axis=2)
+            mean = np.nansum(win, axis=2) / cnt
+            diff = np.where(np.isfinite(win), win - mean[:, :, None], 0.0)
+            var = np.sum(diff * diff, axis=2) / np.maximum(cnt - ddof, 1)
+            out[s0 + window - 1 : s1 + window - 1] = np.where(cnt >= min_p, np.sqrt(np.maximum(var, 0.0)), np.nan)
     return out
 
 
 def rolling_skew_2d(values: np.ndarray, window: int) -> np.ndarray:
-    """Strictly causal 2D rolling sample skewness."""
+    """Strictly causal 2D rolling sample skewness (time-chunked for bounded RAM)."""
 
     arr = np.asarray(values, dtype=np.float64)
     n_rows, n_cols = arr.shape
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     if n_rows < window or window < 3:
         return out
-    win = sliding_window_view(arr, window, axis=0)
-    cnt = np.sum(np.isfinite(win), axis=2)
+    n_win = n_rows - window + 1
+    step = _row_chunk_size(n_cols, window)
+    min_c = max(3, window // 2)
     with np.errstate(invalid="ignore", divide="ignore"):
-        mean = np.nansum(win, axis=2) / cnt
-        d = np.where(np.isfinite(win), win - mean[:, :, None], 0.0)
-        m2 = np.sum(d * d, axis=2) / cnt
-        m3 = np.sum(d * d * d, axis=2) / cnt
-        std = np.sqrt(np.maximum(m2, 0.0))
-        skew = np.where(std > 1e-12, m3 / (std ** 3), np.nan)
-        out[window - 1 :] = np.where(cnt >= max(3, window // 2), skew, np.nan)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            cnt = np.sum(np.isfinite(win), axis=2)
+            mean = np.nansum(win, axis=2) / cnt
+            d = np.where(np.isfinite(win), win - mean[:, :, None], 0.0)
+            m2 = np.sum(d * d, axis=2) / cnt
+            m3 = np.sum(d * d * d, axis=2) / cnt
+            std = np.sqrt(np.maximum(m2, 0.0))
+            skew = np.where(std > 1e-12, m3 / (std ** 3), np.nan)
+            out[s0 + window - 1 : s1 + window - 1] = np.where(cnt >= min_c, skew, np.nan)
     return out
 
 
 def rolling_kurt_2d(values: np.ndarray, window: int, *, excess: bool = True) -> np.ndarray:
-    """Strictly causal 2D rolling kurtosis (excess=True subtracts 3)."""
+    """Strictly causal 2D rolling kurtosis (excess=True subtracts 3, time-chunked)."""
 
     arr = np.asarray(values, dtype=np.float64)
     n_rows, n_cols = arr.shape
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     if n_rows < window or window < 4:
         return out
-    win = sliding_window_view(arr, window, axis=0)
-    cnt = np.sum(np.isfinite(win), axis=2)
+    n_win = n_rows - window + 1
+    step = _row_chunk_size(n_cols, window)
+    min_c = max(4, window // 2)
     with np.errstate(invalid="ignore", divide="ignore"):
-        mean = np.nansum(win, axis=2) / cnt
-        d = np.where(np.isfinite(win), win - mean[:, :, None], 0.0)
-        m2 = np.sum(d * d, axis=2) / cnt
-        m4 = np.sum((d * d) ** 2, axis=2) / cnt
-        kurt = np.where(m2 > 1e-24, m4 / (m2 * m2), np.nan)
-        if excess:
-            kurt = kurt - 3.0
-        out[window - 1 :] = np.where(cnt >= max(4, window // 2), kurt, np.nan)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            cnt = np.sum(np.isfinite(win), axis=2)
+            mean = np.nansum(win, axis=2) / cnt
+            d = np.where(np.isfinite(win), win - mean[:, :, None], 0.0)
+            m2 = np.sum(d * d, axis=2) / cnt
+            m4 = np.sum((d * d) ** 2, axis=2) / cnt
+            kurt = np.where(m2 > 1e-24, m4 / (m2 * m2), np.nan)
+            if excess:
+                kurt = kurt - 3.0
+            out[s0 + window - 1 : s1 + window - 1] = np.where(cnt >= min_c, kurt, np.nan)
     return out
 
 
 def rolling_cov_2d(x: np.ndarray, y: np.ndarray, window: int) -> np.ndarray:
-    """Strictly causal 2D rolling sample covariance between aligned panels."""
+    """Strictly causal 2D rolling sample covariance between aligned panels (time-chunked)."""
 
     xa = np.asarray(x, dtype=np.float64)
     ya = np.asarray(y, dtype=np.float64)
@@ -138,22 +162,27 @@ def rolling_cov_2d(x: np.ndarray, y: np.ndarray, window: int) -> np.ndarray:
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     if n_rows < window or window < 2:
         return out
-    wx = sliding_window_view(xa, window, axis=0)
-    wy = sliding_window_view(ya, window, axis=0)
-    valid = np.isfinite(wx) & np.isfinite(wy)
-    cnt = np.sum(valid, axis=2)
+    n_win = n_rows - window + 1
+    step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
+    min_c = max(3, window // 2)
     with np.errstate(invalid="ignore", divide="ignore"):
-        mx = np.sum(np.where(valid, wx, 0.0), axis=2) / cnt
-        my = np.sum(np.where(valid, wy, 0.0), axis=2) / cnt
-        dx = np.where(valid, wx - mx[:, :, None], 0.0)
-        dy = np.where(valid, wy - my[:, :, None], 0.0)
-        cov = np.sum(dx * dy, axis=2) / np.maximum(cnt - 1, 1)
-        out[window - 1 :] = np.where(cnt >= max(3, window // 2), cov, np.nan)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            wx = sliding_window_view(xa[s0 : s1 + window - 1], window, axis=0)
+            wy = sliding_window_view(ya[s0 : s1 + window - 1], window, axis=0)
+            valid = np.isfinite(wx) & np.isfinite(wy)
+            cnt = np.sum(valid, axis=2)
+            mx = np.sum(np.where(valid, wx, 0.0), axis=2) / cnt
+            my = np.sum(np.where(valid, wy, 0.0), axis=2) / cnt
+            dx = np.where(valid, wx - mx[:, :, None], 0.0)
+            dy = np.where(valid, wy - my[:, :, None], 0.0)
+            cov = np.sum(dx * dy, axis=2) / np.maximum(cnt - 1, 1)
+            out[s0 + window - 1 : s1 + window - 1] = np.where(cnt >= min_c, cov, np.nan)
     return out
 
 
 def rolling_corr_2d(x: np.ndarray, y: np.ndarray, window: int) -> np.ndarray:
-    """Strictly causal 2D rolling Pearson correlation between aligned panels."""
+    """Strictly causal 2D rolling Pearson correlation between aligned panels (time-chunked)."""
 
     xa = np.asarray(x, dtype=np.float64)
     ya = np.asarray(y, dtype=np.float64)
@@ -161,19 +190,24 @@ def rolling_corr_2d(x: np.ndarray, y: np.ndarray, window: int) -> np.ndarray:
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     if n_rows < window or window < 3:
         return out
-    wx = sliding_window_view(xa, window, axis=0)
-    wy = sliding_window_view(ya, window, axis=0)
-    valid = np.isfinite(wx) & np.isfinite(wy)
-    cnt = np.sum(valid, axis=2)
+    n_win = n_rows - window + 1
+    step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
+    min_c = max(3, window // 2)
     with np.errstate(invalid="ignore", divide="ignore"):
-        mx = np.sum(np.where(valid, wx, 0.0), axis=2) / cnt
-        my = np.sum(np.where(valid, wy, 0.0), axis=2) / cnt
-        dx = np.where(valid, wx - mx[:, :, None], 0.0)
-        dy = np.where(valid, wy - my[:, :, None], 0.0)
-        num = np.sum(dx * dy, axis=2)
-        den = np.sqrt(np.sum(dx * dx, axis=2) * np.sum(dy * dy, axis=2))
-        corr = np.where(den > 1e-12, num / den, np.nan)
-        out[window - 1 :] = np.where(cnt >= max(3, window // 2), corr, np.nan)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            wx = sliding_window_view(xa[s0 : s1 + window - 1], window, axis=0)
+            wy = sliding_window_view(ya[s0 : s1 + window - 1], window, axis=0)
+            valid = np.isfinite(wx) & np.isfinite(wy)
+            cnt = np.sum(valid, axis=2)
+            mx = np.sum(np.where(valid, wx, 0.0), axis=2) / cnt
+            my = np.sum(np.where(valid, wy, 0.0), axis=2) / cnt
+            dx = np.where(valid, wx - mx[:, :, None], 0.0)
+            dy = np.where(valid, wy - my[:, :, None], 0.0)
+            num = np.sum(dx * dy, axis=2)
+            den = np.sqrt(np.sum(dx * dx, axis=2) * np.sum(dy * dy, axis=2))
+            corr = np.where(den > 1e-12, num / den, np.nan)
+            out[s0 + window - 1 : s1 + window - 1] = np.where(cnt >= min_c, corr, np.nan)
     return out
 
 
