@@ -7,6 +7,14 @@ Every factor in this module passed strict PIT validation:
   - ``ind_neutral_low_vol_60d`` (T03_S04): PASS_12Y_MAIN_POOL
   - ``ind_neutral_rev3m_low_vol_60d`` (T03_S11): PASS_12Y_GATE_ONLY
   - ``ind_neutral_ov_minus_id_20d`` (T06_S09): PASS_12Y_GATE_ONLY
+  - ``ind_neutral_gross_margin_chg_60d`` (T08_gross_margin_chg_ind): PASS_12Y_MAIN_POOL
+  - ``ind_neutral_net_profit_yoy`` (T08_np_yoy_ind): PASS_12Y_MAIN_POOL
+  - ``ind_neutral_div_yield_ttm`` (T05_div_yield_ind): PASS_12Y_MAIN_POOL
+  - ``ind_neutral_ocf_to_ni`` (T00_ocf_to_ni_ind): PASS_12Y_MAIN_POOL
+  - ``ind_neutral_neg_sloan_accruals`` (T00_neg_sloan_accruals_ind): PASS_12Y_MAIN_POOL
+  - ``ind_neutral_ocf_to_assets`` (T00_ocf_to_assets_ind): PASS_12Y_MAIN_POOL
+  - ``gdhs_low_vol_20d`` (T01_gdhs_lowvol): PASS_12Y_MAIN_POOL
+  - ``ind_neutral_ocf_minus_capex_yield`` (T04_ocf_minus_capex_yld): PASS_12Y_GATE_ONLY (+5.03% resid Top20)
 
 All implementations are strictly causal (t <= now), pure NumPy/Pandas with zero
 SciPy dependency and zero pandas rolling/ewm calls (compliant with
@@ -264,6 +272,136 @@ def _ind_neutral_ov_minus_id_20d(
     return _as_df(neutral, close)
 
 
+
+def _ind_neutral_gross_margin_chg_60d(
+    operating_revenue: pd.DataFrame,
+    operating_cost: pd.DataFrame,
+    sw_l1: pd.DataFrame,
+) -> pd.DataFrame:
+    """T08_gross_margin_chg_ind: indneutralize(rank(gm_t - gm_{t-60}), industry)."""
+    rev = np.asarray(operating_revenue.to_numpy(dtype=np.float64), dtype=np.float64)
+    cost = np.asarray(operating_cost.to_numpy(dtype=np.float64), dtype=np.float64)
+    valid = np.isfinite(rev) & np.isfinite(cost) & (rev > 1e-12)
+    gm = np.full_like(rev, np.nan, dtype=np.float64)
+    np.divide(rev - cost, rev, out=gm, where=valid)
+    gm_chg = np.full_like(gm, np.nan, dtype=np.float64)
+    if gm.shape[0] > 60:
+        prev60 = gm[:-60]
+        curr = gm[60:]
+        v = np.isfinite(prev60) & np.isfinite(curr)
+        gm_chg[60:] = np.where(v, curr - prev60, np.nan)
+    ranked = cross_sectional_rank_pct(_as_df(gm_chg, operating_revenue)).to_numpy(dtype=np.float64)
+    return _as_df(_ind_demean(ranked, sw_l1), operating_revenue)
+
+
+def _ind_neutral_net_profit_yoy(
+    net_profit_yoy: pd.DataFrame,
+    sw_l1: pd.DataFrame,
+) -> pd.DataFrame:
+    """T08_np_yoy_ind: indneutralize(rank(net_profit_yoy), industry)."""
+    arr = np.asarray(net_profit_yoy.to_numpy(dtype=np.float64), dtype=np.float64)
+    arr = np.where(np.isfinite(arr), arr, np.nan)
+    ranked = cross_sectional_rank_pct(_as_df(arr, net_profit_yoy)).to_numpy(dtype=np.float64)
+    return _as_df(_ind_demean(ranked, sw_l1), net_profit_yoy)
+
+
+def _ind_neutral_div_yield_ttm(
+    dv_ttm: pd.DataFrame,
+    sw_l1: pd.DataFrame,
+) -> pd.DataFrame:
+    """T05_div_yield_ind: indneutralize(rank(dv_ttm), industry)."""
+    arr = np.asarray(dv_ttm.to_numpy(dtype=np.float64), dtype=np.float64)
+    arr = np.where(np.isfinite(arr) & (arr >= 0.0), arr, np.nan)
+    ranked = cross_sectional_rank_pct(_as_df(arr, dv_ttm)).to_numpy(dtype=np.float64)
+    return _as_df(_ind_demean(ranked, sw_l1), dv_ttm)
+
+
+
+
+def _ind_neutral_ocf_to_ni(
+    operating_cash_flow: pd.DataFrame,
+    net_profit: pd.DataFrame,
+    sw_l1: pd.DataFrame,
+) -> pd.DataFrame:
+    """T00_ocf_to_ni_ind: indneutralize(rank(operating_cf / max(|net_profit|, 1e5)), industry)."""
+    ocf = np.asarray(operating_cash_flow.to_numpy(dtype=np.float64), dtype=np.float64)
+    ni = np.asarray(net_profit.to_numpy(dtype=np.float64), dtype=np.float64)
+    valid = np.isfinite(ocf) & np.isfinite(ni)
+    denom = np.maximum(np.abs(ni), 1e5)
+    ratio = np.full_like(ocf, np.nan, dtype=np.float64)
+    np.divide(ocf, denom, out=ratio, where=valid)
+    ranked = cross_sectional_rank_pct(_as_df(ratio, operating_cash_flow)).to_numpy(dtype=np.float64)
+    return _as_df(_ind_demean(ranked, sw_l1), operating_cash_flow)
+
+
+def _ind_neutral_neg_sloan_accruals(
+    net_profit: pd.DataFrame,
+    operating_cash_flow: pd.DataFrame,
+    total_assets: pd.DataFrame,
+    sw_l1: pd.DataFrame,
+) -> pd.DataFrame:
+    """T00_neg_sloan_accruals_ind: indneutralize(rank(-(net_profit - ocf) / max(total_assets, 1e6)), industry)."""
+    ni = np.asarray(net_profit.to_numpy(dtype=np.float64), dtype=np.float64)
+    ocf = np.asarray(operating_cash_flow.to_numpy(dtype=np.float64), dtype=np.float64)
+    ta = np.asarray(total_assets.to_numpy(dtype=np.float64), dtype=np.float64)
+    valid = np.isfinite(ni) & np.isfinite(ocf) & np.isfinite(ta) & (ta > 0.0)
+    denom = np.maximum(ta, 1e6)
+    neg_accrual = np.full_like(ni, np.nan, dtype=np.float64)
+    np.divide(ocf - ni, denom, out=neg_accrual, where=valid)
+    ranked = cross_sectional_rank_pct(_as_df(neg_accrual, net_profit)).to_numpy(dtype=np.float64)
+    return _as_df(_ind_demean(ranked, sw_l1), net_profit)
+
+
+def _ind_neutral_ocf_to_assets(
+    operating_cash_flow: pd.DataFrame,
+    total_assets: pd.DataFrame,
+    sw_l1: pd.DataFrame,
+) -> pd.DataFrame:
+    """T00_ocf_to_assets_ind: indneutralize(rank(operating_cf / max(total_assets, 1e6)), industry)."""
+    ocf = np.asarray(operating_cash_flow.to_numpy(dtype=np.float64), dtype=np.float64)
+    ta = np.asarray(total_assets.to_numpy(dtype=np.float64), dtype=np.float64)
+    valid = np.isfinite(ocf) & np.isfinite(ta) & (ta > 0.0)
+    denom = np.maximum(ta, 1e6)
+    ratio = np.full_like(ocf, np.nan, dtype=np.float64)
+    np.divide(ocf, denom, out=ratio, where=valid)
+    ranked = cross_sectional_rank_pct(_as_df(ratio, operating_cash_flow)).to_numpy(dtype=np.float64)
+    return _as_df(_ind_demean(ranked, sw_l1), operating_cash_flow)
+
+
+def _gdhs_low_vol_20d(
+    num_shareholders_change_pct: pd.DataFrame,
+    close: pd.DataFrame,
+) -> pd.DataFrame:
+    """T01_gdhs_lowvol: rank(rank(-num_shareholders_change_pct) * rank(-ts_std(returns, 20)))."""
+    gdhs = np.asarray(num_shareholders_change_pct.to_numpy(dtype=np.float64), dtype=np.float64)
+    gdhs = np.where(np.isfinite(gdhs), gdhs, np.nan)
+    ret = _daily_returns(close)
+    std20 = rolling_std_2d(ret, 20, ddof=1, min_periods=10)
+    r_gdhs = cross_sectional_rank_pct(_as_df(-gdhs, close)).to_numpy(dtype=np.float64)
+    r_lv = cross_sectional_rank_pct(_as_df(-std20, close)).to_numpy(dtype=np.float64)
+    valid = np.isfinite(r_gdhs) & np.isfinite(r_lv)
+    prod = np.where(valid, r_gdhs * r_lv, np.nan)
+    return cross_sectional_rank_pct(_as_df(prod, close))
+
+
+def _ind_neutral_ocf_minus_capex_yield(
+    operating_cash_flow: pd.DataFrame,
+    capex: pd.DataFrame,
+    market_cap: pd.DataFrame,
+    sw_l1: pd.DataFrame,
+) -> pd.DataFrame:
+    """T04_ocf_minus_capex_yld: indneutralize(rank((operating_cf - |capex|) / max(market_cap, 1.0)), industry)."""
+    ocf = np.asarray(operating_cash_flow.to_numpy(dtype=np.float64), dtype=np.float64)
+    cx = np.asarray(capex.to_numpy(dtype=np.float64), dtype=np.float64)
+    mv = np.asarray(market_cap.to_numpy(dtype=np.float64), dtype=np.float64)
+    valid = np.isfinite(ocf) & np.isfinite(cx) & np.isfinite(mv) & (mv > 0.0)
+    denom = np.maximum(mv, 1.0)
+    yld = np.full_like(ocf, np.nan, dtype=np.float64)
+    np.divide(ocf - np.abs(cx), denom, out=yld, where=valid)
+    ranked = cross_sectional_rank_pct(_as_df(yld, operating_cash_flow)).to_numpy(dtype=np.float64)
+    return _as_df(_ind_demean(ranked, sw_l1), operating_cash_flow)
+
+
 _ADMITTED_V10_FACTORS: tuple[FactorSpec, ...] = (
     FactorSpec(
         name="neg_pv_corr_20d",
@@ -332,6 +470,103 @@ _ADMITTED_V10_FACTORS: tuple[FactorSpec, ...] = (
         category="microstructure",
         aliases=("IND_NEUTRAL_OV_MINUS_ID_20D", "T06_S09"),
         description="Industry-neutral rank of 20d overnight minus intraday return sum; 12Y True-PIT PASS_12Y_GATE_ONLY tail-killer",
+    ),
+    FactorSpec(
+        name="ind_neutral_gross_margin_chg_60d",
+        compute=_ind_neutral_gross_margin_chg_60d,
+        inputs={
+            "operating_revenue": "fundamental.operating_revenue",
+            "operating_cost": "fundamental.operating_cost",
+            "sw_l1": "industry.sw_l1",
+        },
+        lookback=61,
+        category="fundamental",
+        aliases=("IND_NEUTRAL_GROSS_MARGIN_CHG_60D", "T08_GROSS_MARGIN_CHG_IND"),
+        description="Industry-neutral rank of 60d gross profit margin change; 12Y True-PIT CSI1800+Barra-5 PASS_12Y_MAIN_POOL (near-zero Barra corr)",
+    ),
+    FactorSpec(
+        name="ind_neutral_net_profit_yoy",
+        compute=_ind_neutral_net_profit_yoy,
+        inputs={"net_profit_yoy": "fundamental.net_profit_yoy", "sw_l1": "industry.sw_l1"},
+        lookback=1,
+        category="fundamental",
+        aliases=("IND_NEUTRAL_NET_PROFIT_YOY", "T08_NP_YOY_IND"),
+        description="Industry-neutral rank of net profit YoY growth; 12Y True-PIT CSI1800+Barra-5 PASS_12Y_MAIN_POOL (low turnover)",
+    ),
+    FactorSpec(
+        name="ind_neutral_div_yield_ttm",
+        compute=_ind_neutral_div_yield_ttm,
+        inputs={"dv_ttm": "valuation.dv_ttm", "sw_l1": "industry.sw_l1"},
+        lookback=1,
+        category="valuation",
+        aliases=("IND_NEUTRAL_DIV_YIELD_TTM", "T05_DIV_YIELD_IND"),
+        description="Industry-neutral rank of trailing 12m dividend yield; 12Y True-PIT CSI1800+Barra-5 PASS_12Y_MAIN_POOL",
+    ),
+    FactorSpec(
+        name="ind_neutral_ocf_to_ni",
+        compute=_ind_neutral_ocf_to_ni,
+        inputs={
+            "operating_cash_flow": "fundamental.operating_cash_flow",
+            "net_profit": "fundamental.net_profit",
+            "sw_l1": "industry.sw_l1",
+        },
+        lookback=1,
+        category="fundamental",
+        aliases=("IND_NEUTRAL_OCF_TO_NI", "T00_OCF_TO_NI_IND"),
+        description="Industry-neutral rank of OCF / |net_profit|; 12Y True-PIT CSI1800+Barra-5 PASS_12Y_MAIN_POOL (resid t=5.39, Top20 +2.17%)",
+    ),
+    FactorSpec(
+        name="ind_neutral_neg_sloan_accruals",
+        compute=_ind_neutral_neg_sloan_accruals,
+        inputs={
+            "net_profit": "fundamental.net_profit",
+            "operating_cash_flow": "fundamental.operating_cash_flow",
+            "total_assets": "fundamental.total_assets",
+            "sw_l1": "industry.sw_l1",
+        },
+        lookback=1,
+        category="fundamental",
+        aliases=("IND_NEUTRAL_NEG_SLOAN_ACCRUALS", "T00_NEG_SLOAN_ACCRUALS_IND"),
+        description="Industry-neutral rank of negative Sloan accruals (OCF - NI) / total_assets; 12Y True-PIT PASS_12Y_MAIN_POOL (max Barra corr 0.066)",
+    ),
+    FactorSpec(
+        name="ind_neutral_ocf_to_assets",
+        compute=_ind_neutral_ocf_to_assets,
+        inputs={
+            "operating_cash_flow": "fundamental.operating_cash_flow",
+            "total_assets": "fundamental.total_assets",
+            "sw_l1": "industry.sw_l1",
+        },
+        lookback=1,
+        category="fundamental",
+        aliases=("IND_NEUTRAL_OCF_TO_ASSETS", "T00_OCF_TO_ASSETS_IND"),
+        description="Industry-neutral rank of OCF / total_assets; 12Y True-PIT CSI1800+Barra-5 PASS_12Y_MAIN_POOL (resid IC 0.0211, mono 0.867)",
+    ),
+    FactorSpec(
+        name="gdhs_low_vol_20d",
+        compute=_gdhs_low_vol_20d,
+        inputs={
+            "num_shareholders_change_pct": "shareholder.num_shareholders_change_pct",
+            "close": "daily.close",
+        },
+        lookback=21,
+        category="behavioral",
+        aliases=("GDHS_LOW_VOL_20D", "T01_GDHS_LOWVOL"),
+        description="Rank product of shareholder concentration (-num_shareholders_change_pct) and 20d low volatility; 12Y True-PIT PASS_12Y_MAIN_POOL (resid t=6.70)",
+    ),
+    FactorSpec(
+        name="ind_neutral_ocf_minus_capex_yield",
+        compute=_ind_neutral_ocf_minus_capex_yield,
+        inputs={
+            "operating_cash_flow": "fundamental.operating_cash_flow",
+            "capex": "pit.capex",
+            "market_cap": "valuation.market_cap",
+            "sw_l1": "industry.sw_l1",
+        },
+        lookback=1,
+        category="valuation",
+        aliases=("IND_NEUTRAL_OCF_MINUS_CAPEX_YIELD", "T04_OCF_MINUS_CAPEX_YLD"),
+        description="Industry-neutral rank of manual FCF yield (OCF - |CapEx|) / market_cap; 12Y True-PIT PASS_12Y_GATE_ONLY (+5.03% resid Top20)",
     ),
 )
 

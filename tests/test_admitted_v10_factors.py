@@ -16,6 +16,14 @@ ADMITTED_V10_NAMES = [
     "ind_neutral_low_vol_60d",
     "ind_neutral_rev3m_low_vol_60d",
     "ind_neutral_ov_minus_id_20d",
+    "ind_neutral_gross_margin_chg_60d",
+    "ind_neutral_net_profit_yoy",
+    "ind_neutral_div_yield_ttm",
+    "ind_neutral_ocf_to_ni",
+    "ind_neutral_neg_sloan_accruals",
+    "ind_neutral_ocf_to_assets",
+    "gdhs_low_vol_20d",
+    "ind_neutral_ocf_minus_capex_yield",
 ]
 
 
@@ -46,6 +54,16 @@ def _make_inputs(n_days: int = 100, n_stocks: int = 16, seed: int = 123) -> dict
         "daily.volume": volume,
         "daily.amount": amount,
         "industry.sw_l1": sw_l1,
+        "fundamental.operating_revenue": pd.DataFrame(rng.uniform(1e8, 5e9, size=(n_days, n_stocks)), index=dates, columns=cols),
+        "fundamental.operating_cost": pd.DataFrame(rng.uniform(5e7, 3e9, size=(n_days, n_stocks)), index=dates, columns=cols),
+        "fundamental.net_profit_yoy": pd.DataFrame(rng.normal(15.0, 30.0, size=(n_days, n_stocks)), index=dates, columns=cols),
+        "valuation.dv_ttm": pd.DataFrame(rng.uniform(0.0, 6.0, size=(n_days, n_stocks)), index=dates, columns=cols),
+        "fundamental.operating_cash_flow": pd.DataFrame(rng.normal(2e8, 1.5e8, size=(n_days, n_stocks)), index=dates, columns=cols),
+        "fundamental.net_profit": pd.DataFrame(rng.normal(1.5e8, 1.0e8, size=(n_days, n_stocks)), index=dates, columns=cols),
+        "fundamental.total_assets": pd.DataFrame(rng.uniform(5e8, 2e10, size=(n_days, n_stocks)), index=dates, columns=cols),
+        "pit.capex": pd.DataFrame(rng.uniform(1e7, 5e8, size=(n_days, n_stocks)), index=dates, columns=cols),
+        "valuation.market_cap": pd.DataFrame(rng.uniform(2e9, 1e11, size=(n_days, n_stocks)), index=dates, columns=cols),
+        "shareholder.num_shareholders_change_pct": pd.DataFrame(rng.normal(0.0, 12.0, size=(n_days, n_stocks)), index=dates, columns=cols),
     }
 
 
@@ -87,6 +105,17 @@ def test_hardening_against_zero_negative_and_inf(name: str) -> None:
     inputs["daily.amount"].iloc[20, 4] = 0.0
     inputs["industry.sw_l1"].iloc[70, 0] = None
     inputs["industry.sw_l1"].iloc[70, 1] = np.nan
+    inputs["fundamental.operating_revenue"].iloc[10, 0] = 0.0
+    inputs["fundamental.operating_revenue"].iloc[12, 1] = -100.0
+    inputs["fundamental.net_profit_yoy"].iloc[15, 2] = np.inf
+    inputs["valuation.dv_ttm"].iloc[20, 3] = -2.0
+    inputs["fundamental.total_assets"].iloc[10, 0] = 0.0
+    inputs["fundamental.total_assets"].iloc[12, 1] = -1e7
+    inputs["fundamental.net_profit"].iloc[14, 2] = 0.0
+    inputs["fundamental.operating_cash_flow"].iloc[16, 3] = np.inf
+    inputs["pit.capex"].iloc[18, 4] = -5e7
+    inputs["valuation.market_cap"].iloc[20, 5] = 0.0
+    inputs["shareholder.num_shareholders_change_pct"].iloc[22, 6] = np.inf
 
     out = spec.compute(**{arg: inputs[key] for arg, key in spec.inputs.items()})
     arr = out.to_numpy(dtype=np.float64)

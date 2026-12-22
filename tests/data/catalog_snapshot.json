@@ -1665,6 +1665,14 @@
     "ind_neutral_low_vol_60d",
     "ind_neutral_rev3m_low_vol_60d",
     "ind_neutral_ov_minus_id_20d",
+    "ind_neutral_gross_margin_chg_60d",
+    "ind_neutral_net_profit_yoy",
+    "ind_neutral_div_yield_ttm",
+    "ind_neutral_ocf_to_ni",
+    "ind_neutral_neg_sloan_accruals",
+    "ind_neutral_ocf_to_assets",
+    "gdhs_low_vol_20d",
+    "ind_neutral_ocf_minus_capex_yield",
     "ha_ps_rev_accel_smallmid",
     "ha_multi_horizon_clean_accel",
     "ha_unclosed_gap_solidbar",
@@ -3868,6 +3876,7 @@
     "g/pe": "G_PER",
     "g_per": "G_PER",
     "garman_klass_vol_20": "garman_klass_vol_20",
+    "gdhs_low_vol_20d": "gdhs_low_vol_20d",
     "gdp_yoy": "gdp_yoy",
     "gdp同比": "gdp_yoy",
     "gmi": "GMI",
@@ -3977,7 +3986,14 @@
     "ind_momentum_20": "ind_momentum_20",
     "ind_momentum_5": "ind_momentum_5",
     "ind_momentum_60": "ind_momentum_60",
+    "ind_neutral_div_yield_ttm": "ind_neutral_div_yield_ttm",
+    "ind_neutral_gross_margin_chg_60d": "ind_neutral_gross_margin_chg_60d",
     "ind_neutral_low_vol_60d": "ind_neutral_low_vol_60d",
+    "ind_neutral_neg_sloan_accruals": "ind_neutral_neg_sloan_accruals",
+    "ind_neutral_net_profit_yoy": "ind_neutral_net_profit_yoy",
+    "ind_neutral_ocf_minus_capex_yield": "ind_neutral_ocf_minus_capex_yield",
+    "ind_neutral_ocf_to_assets": "ind_neutral_ocf_to_assets",
+    "ind_neutral_ocf_to_ni": "ind_neutral_ocf_to_ni",
     "ind_neutral_ov_minus_id_20d": "ind_neutral_ov_minus_id_20d",
     "ind_neutral_rev3m_low_vol_60d": "ind_neutral_rev3m_low_vol_60d",
     "ind_pos_heat": "ind_pos_heat",
@@ -5921,9 +5937,17 @@
     "surplus_reserve_fund_per_share": "surplus_reserve_fund_per_share",
     "sustainable_growth": "sustainable_growth",
     "svma": "SVMA",
+    "t00_neg_sloan_accruals_ind": "ind_neutral_neg_sloan_accruals",
+    "t00_ocf_to_assets_ind": "ind_neutral_ocf_to_assets",
+    "t00_ocf_to_ni_ind": "ind_neutral_ocf_to_ni",
+    "t01_gdhs_lowvol": "gdhs_low_vol_20d",
     "t03_s04": "ind_neutral_low_vol_60d",
     "t03_s11": "ind_neutral_rev3m_low_vol_60d",
+    "t04_ocf_minus_capex_yld": "ind_neutral_ocf_minus_capex_yield",
+    "t05_div_yield_ind": "ind_neutral_div_yield_ttm",
     "t06_s09": "ind_neutral_ov_minus_id_20d",
+    "t08_gross_margin_chg_ind": "ind_neutral_gross_margin_chg_60d",
+    "t08_np_yoy_ind": "ind_neutral_net_profit_yoy",
     "tail_index": "tail_ratio",
     "tail_ratio": "tail_ratio",
     "talib_ad": "talib_AD",
@@ -6742,7 +6766,7 @@
     "龙虎榜跟随机构": "dt_follow_inst"
   },
   "migration_report": {
-    "active_specs": 2817,
+    "active_specs": 2825,
     "legacy_alias_entries": 2852,
     "legacy_literal_names": 2919,
     "legacy_registration_records": 2960,
@@ -6752,7 +6776,7 @@
     "manifest_unresolved": 41,
     "pending_specs": 0,
     "provider_specs": 1,
-    "pure_specs": 2816
+    "pure_specs": 2824
   },
   "provider_breakdown": {
     "unclassified": 1
@@ -16343,6 +16367,19 @@
       "lookback": 20,
       "status": "active"
     },
+    "gdhs_low_vol_20d": {
+      "aliases": [
+        "GDHS_LOW_VOL_20D",
+        "T01_GDHS_LOWVOL"
+      ],
+      "category": "behavioral",
+      "inputs": {
+        "close": "daily.close",
+        "num_shareholders_change_pct": "shareholder.num_shareholders_change_pct"
+      },
+      "lookback": 21,
+      "status": "active"
+    },
     "gdp_yoy": {
       "aliases": [
         "gdp同比",
@@ -17288,6 +17325,33 @@
       "lookback": 60,
       "status": "active"
     },
+    "ind_neutral_div_yield_ttm": {
+      "aliases": [
+        "IND_NEUTRAL_DIV_YIELD_TTM",
+        "T05_DIV_YIELD_IND"
+      ],
+      "category": "valuation",
+      "inputs": {
+        "dv_ttm": "valuation.dv_ttm",
+        "sw_l1": "industry.sw_l1"
+      },
+      "lookback": 1,
+      "status": "active"
+    },
+    "ind_neutral_gross_margin_chg_60d": {
+      "aliases": [
+        "IND_NEUTRAL_GROSS_MARGIN_CHG_60D",
+        "T08_GROSS_MARGIN_CHG_IND"
+      ],
+      "category": "fundamental",
+      "inputs": {
+        "operating_cost": "fundamental.operating_cost",
+        "operating_revenue": "fundamental.operating_revenue",
+        "sw_l1": "industry.sw_l1"
+      },
+      "lookback": 61,
+      "status": "active"
+    },
     "ind_neutral_low_vol_60d": {
       "aliases": [
         "IND_NEUTRAL_LOW_VOL_60D",
@@ -17299,6 +17363,77 @@
         "sw_l1": "industry.sw_l1"
       },
       "lookback": 61,
+      "status": "active"
+    },
+    "ind_neutral_neg_sloan_accruals": {
+      "aliases": [
+        "IND_NEUTRAL_NEG_SLOAN_ACCRUALS",
+        "T00_NEG_SLOAN_ACCRUALS_IND"
+      ],
+      "category": "fundamental",
+      "inputs": {
+        "net_profit": "fundamental.net_profit",
+        "operating_cash_flow": "fundamental.operating_cash_flow",
+        "sw_l1": "industry.sw_l1",
+        "total_assets": "fundamental.total_assets"
+      },
+      "lookback": 1,
+      "status": "active"
+    },
+    "ind_neutral_net_profit_yoy": {
+      "aliases": [
+        "IND_NEUTRAL_NET_PROFIT_YOY",
+        "T08_NP_YOY_IND"
+      ],
+      "category": "fundamental",
+      "inputs": {
+        "net_profit_yoy": "fundamental.net_profit_yoy",
+        "sw_l1": "industry.sw_l1"
+      },
+      "lookback": 1,
+      "status": "active"
+    },
+    "ind_neutral_ocf_minus_capex_yield": {
+      "aliases": [
+        "IND_NEUTRAL_OCF_MINUS_CAPEX_YIELD",
+        "T04_OCF_MINUS_CAPEX_YLD"
+      ],
+      "category": "valuation",
+      "inputs": {
+        "capex": "pit.capex",
+        "market_cap": "valuation.market_cap",
+        "operating_cash_flow": "fundamental.operating_cash_flow",
+        "sw_l1": "industry.sw_l1"
+      },
+      "lookback": 1,
+      "status": "active"
+    },
+    "ind_neutral_ocf_to_assets": {
+      "aliases": [
+        "IND_NEUTRAL_OCF_TO_ASSETS",
+        "T00_OCF_TO_ASSETS_IND"
+      ],
+      "category": "fundamental",
+      "inputs": {
+        "operating_cash_flow": "fundamental.operating_cash_flow",
+        "sw_l1": "industry.sw_l1",
+        "total_assets": "fundamental.total_assets"
+      },
+      "lookback": 1,
+      "status": "active"
+    },
+    "ind_neutral_ocf_to_ni": {
+      "aliases": [
+        "IND_NEUTRAL_OCF_TO_NI",
+        "T00_OCF_TO_NI_IND"
+      ],
+      "category": "fundamental",
+      "inputs": {
+        "net_profit": "fundamental.net_profit",
+        "operating_cash_flow": "fundamental.operating_cash_flow",
+        "sw_l1": "industry.sw_l1"
+      },
+      "lookback": 1,
       "status": "active"
     },
     "ind_neutral_ov_minus_id_20d": {
