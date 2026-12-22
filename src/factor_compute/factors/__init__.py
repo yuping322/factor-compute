@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from .admitted_v10 import _ADMITTED_V10_FACTORS
 from .high_attack_right_tail import _HIGH_ATTACK_RIGHT_TAIL_FACTORS
+from .ag_candidate_migrated import _AG_CANDIDATE_MIGRATED_FACTORS
+from .ag_legacy_sf_migrated import _AG_LEGACY_SF_MIGRATED_FACTORS
+from .conditional_regime_v11 import _CONDITIONAL_REGIME_V11_FACTORS
 from .alpha import _QLIB_ALPHA_FACTORS
 from .alpha191_batch2 import _ALPHA191_BATCH2_FACTORS
 from .behavioral import _BEHAVIORAL_FACTORS
@@ -127,6 +130,9 @@ FACTORS = (
     + _DYNAMIC_CLUSTER_FACTORS
     + _ADMITTED_V10_FACTORS
     + _HIGH_ATTACK_RIGHT_TAIL_FACTORS
+    + _AG_CANDIDATE_MIGRATED_FACTORS
+    + _AG_LEGACY_SF_MIGRATED_FACTORS
+    + _CONDITIONAL_REGIME_V11_FACTORS
 )
 
 __all__ = ["FACTORS"]
