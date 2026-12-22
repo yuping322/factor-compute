@@ -1,11 +1,12 @@
-"""Factor family: factor-evaluation double-pass admitted v10 microstructure alphas.
+"""Factor family: factor-evaluation double-pass admitted v10 & 12Y True-PIT alphas.
 
-Every factor in this module passed BOTH:
-1. ``factor_evaluation.admission.audit_factor_admission`` 5-gate hard funnel
-   (MAIN_POOL, ACTIVE, cross-library max abs correlation <= 0.58), AND
-2. ``factor_evaluation.factor_portfolios`` + ``summarize_portfolios`` 5-group
-   net-of-cost long-only verification (15bp buy / 20bp sell, positive Q5 active
-   excess and positive Q5-Q1 spread).
+Every factor in this module passed strict PIT validation:
+- Original 4 microstructure alphas passed ``factor_evaluation.admission`` 5-gate
+  hard funnel + 5-group net-of-cost long-only verification.
+- 12Y True-PIT Full-Market (2015-2026, CSI1800 + Barra-5 OLS) admitted alphas:
+  - ``ind_neutral_low_vol_60d`` (T03_S04): PASS_12Y_MAIN_POOL
+  - ``ind_neutral_rev3m_low_vol_60d`` (T03_S11): PASS_12Y_GATE_ONLY
+  - ``ind_neutral_ov_minus_id_20d`` (T06_S09): PASS_12Y_GATE_ONLY
 
 All implementations are strictly causal (t <= now), pure NumPy/Pandas with zero
 SciPy dependency and zero pandas rolling/ewm calls (compliant with
@@ -54,6 +55,78 @@ def _rolling_sum_2d(values: np.ndarray, window: int, min_periods: int) -> np.nda
             s = np.sum(np.where(fin, sub, 0.0), axis=0)
             out[t] = np.where(cnt >= min_periods, s, np.nan)
     return out
+
+
+def _cross_sectional_zscore(values: np.ndarray) -> np.ndarray:
+    """Strictly row-wise cross-sectional z-score (NaN-safe, zero-std safe)."""
+    arr = np.asarray(values, dtype=np.float64)
+    out = np.full_like(arr, np.nan, dtype=np.float64)
+    for t in range(arr.shape[0]):
+        row = arr[t]
+        fin = np.isfinite(row)
+        cnt = int(np.sum(fin))
+        if cnt < 2:
+            continue
+        vals = row[fin]
+        mu = float(np.mean(vals))
+        sd = float(np.std(vals, ddof=1))
+        if sd > 1e-12:
+            out[t, fin] = (vals - mu) / sd
+    return out
+
+
+def _ind_demean(values: np.ndarray, sw_l1: pd.DataFrame) -> np.ndarray:
+    """Strictly row-wise within-industry cross-sectional demean (zero lookahead).
+
+    For each date row ``t``, subtracts the cross-sectional mean of finite values
+    sharing the same industry label in ``sw_l1.iloc[t]``. Entries with missing
+    industry labels fall back to the overall cross-sectional mean at row ``t``.
+    """
+    arr = np.asarray(values, dtype=np.float64)
+    ind_arr = sw_l1.to_numpy(dtype=object)
+    n_rows, n_cols = arr.shape
+    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    for t in range(n_rows):
+        row = arr[t]
+        fin = np.isfinite(row)
+        if not np.any(fin):
+            continue
+        overall_mean = float(np.mean(row[fin]))
+        ind_row = ind_arr[t]
+        groups: dict[str, list[int]] = {}
+        missing_idx: list[int] = []
+        for j in np.flatnonzero(fin):
+            lbl = ind_row[j]
+            if lbl is None or (isinstance(lbl, float) and not np.isfinite(lbl)):
+                missing_idx.append(int(j))
+                continue
+            key = str(lbl).strip()
+            if not key or key.lower() in ("nan", "none", "nat"):
+                missing_idx.append(int(j))
+            else:
+                groups.setdefault(key, []).append(int(j))
+        for idxs in groups.values():
+            idx_arr = np.asarray(idxs, dtype=np.intp)
+            grp_mean = float(np.mean(row[idx_arr]))
+            out[t, idx_arr] = row[idx_arr] - grp_mean
+        if missing_idx:
+            m_arr = np.asarray(missing_idx, dtype=np.intp)
+            out[t, m_arr] = row[m_arr] - overall_mean
+    return out
+
+
+def _daily_returns(close: pd.DataFrame) -> np.ndarray:
+    """Strictly causal 1-day simple returns hardened against zero/negative/inf prices."""
+    c = np.asarray(close.to_numpy(dtype=np.float64), dtype=np.float64)
+    c = np.where(np.isfinite(c) & (c > 0.0), c, np.nan)
+    ret = np.full_like(c, np.nan, dtype=np.float64)
+    if c.shape[0] > 1:
+        prev = c[:-1]
+        curr = c[1:]
+        valid = np.isfinite(prev) & np.isfinite(curr) & (prev > 0.0)
+        np.divide(curr, prev, out=ret[1:], where=valid)
+        ret[1:] = np.where(valid, ret[1:] - 1.0, np.nan)
+    return ret
 
 
 def _neg_pv_corr_20d(close: pd.DataFrame, volume: pd.DataFrame) -> pd.DataFrame:
@@ -131,6 +204,66 @@ def _shadow_balance_20d(
     return _as_df(rolling_mean_2d(daily_bal, 20, min_periods=15), close)
 
 
+def _ind_neutral_low_vol_60d(close: pd.DataFrame, sw_l1: pd.DataFrame) -> pd.DataFrame:
+    """T03_S04: indneutralize(rank(negate(ts_std(returns, 60))), industry)."""
+    ret = _daily_returns(close)
+    std60 = rolling_std_2d(ret, 60, ddof=1, min_periods=30)
+    ranked = cross_sectional_rank_pct(_as_df(-std60, close)).to_numpy(dtype=np.float64)
+    neutral = _ind_demean(ranked, sw_l1)
+    return _as_df(neutral, close)
+
+
+def _ind_neutral_rev3m_low_vol_60d(
+    close: pd.DataFrame,
+    sw_l1: pd.DataFrame,
+) -> pd.DataFrame:
+    """T03_S11: rank(zscore(negate(indneutralize(mom_3m, industry))) - zscore(ts_std(returns, 60)))."""
+    c = np.asarray(close.to_numpy(dtype=np.float64), dtype=np.float64)
+    c = np.where(np.isfinite(c) & (c > 0.0), c, np.nan)
+    mom_3m = np.full_like(c, np.nan, dtype=np.float64)
+    if c.shape[0] > 60:
+        prev60 = c[:-60]
+        curr = c[60:]
+        valid = np.isfinite(prev60) & np.isfinite(curr) & (prev60 > 0.0)
+        np.divide(curr, prev60, out=mom_3m[60:], where=valid)
+        mom_3m[60:] = np.where(valid, mom_3m[60:] - 1.0, np.nan)
+
+    ret = _daily_returns(close)
+    std60 = rolling_std_2d(ret, 60, ddof=1, min_periods=30)
+
+    ind_mom = _ind_demean(mom_3m, sw_l1)
+    combo = _cross_sectional_zscore(-ind_mom) - _cross_sectional_zscore(std60)
+    return cross_sectional_rank_pct(_as_df(combo, close))
+
+
+def _ind_neutral_ov_minus_id_20d(
+    open_: pd.DataFrame,
+    close: pd.DataFrame,
+    pre_close: pd.DataFrame,
+    sw_l1: pd.DataFrame,
+) -> pd.DataFrame:
+    """T06_S09: indneutralize(rank(ov_sum_20 - id_sum_20), industry)."""
+    o = np.asarray(open_.to_numpy(dtype=np.float64), dtype=np.float64)
+    c = np.asarray(close.to_numpy(dtype=np.float64), dtype=np.float64)
+    p = np.asarray(pre_close.to_numpy(dtype=np.float64), dtype=np.float64)
+
+    valid_ov = np.isfinite(o) & np.isfinite(p) & (o > 0.0) & (p > 0.0)
+    valid_id = np.isfinite(c) & np.isfinite(o) & (c > 0.0) & (o > 0.0)
+
+    ov_ret = np.full_like(c, np.nan)
+    id_ret = np.full_like(c, np.nan)
+    np.divide(o, p, out=ov_ret, where=valid_ov)
+    ov_ret = np.where(valid_ov, ov_ret - 1.0, np.nan)
+    np.divide(c, o, out=id_ret, where=valid_id)
+    id_ret = np.where(valid_id, id_ret - 1.0, np.nan)
+
+    ov_sum = _rolling_sum_2d(ov_ret, window=20, min_periods=15)
+    id_sum = _rolling_sum_2d(id_ret, window=20, min_periods=15)
+    ranked = cross_sectional_rank_pct(_as_df(ov_sum - id_sum, close)).to_numpy(dtype=np.float64)
+    neutral = _ind_demean(ranked, sw_l1)
+    return _as_df(neutral, close)
+
+
 _ADMITTED_V10_FACTORS: tuple[FactorSpec, ...] = (
     FactorSpec(
         name="neg_pv_corr_20d",
@@ -167,6 +300,38 @@ _ADMITTED_V10_FACTORS: tuple[FactorSpec, ...] = (
         category="microstructure",
         aliases=("SHADOW_BALANCE_20D",),
         description="20d mean candlestick (lower_shadow - upper_shadow) / (high - low); double-pass admitted MAIN_POOL",
+    ),
+    FactorSpec(
+        name="ind_neutral_low_vol_60d",
+        compute=_ind_neutral_low_vol_60d,
+        inputs={"close": "daily.close", "sw_l1": "industry.sw_l1"},
+        lookback=61,
+        category="volatility",
+        aliases=("IND_NEUTRAL_LOW_VOL_60D", "T03_S04"),
+        description="Industry-neutral rank of negative 60d return volatility; 12Y True-PIT CSI1800+Barra-5 PASS_12Y_MAIN_POOL",
+    ),
+    FactorSpec(
+        name="ind_neutral_rev3m_low_vol_60d",
+        compute=_ind_neutral_rev3m_low_vol_60d,
+        inputs={"close": "daily.close", "sw_l1": "industry.sw_l1"},
+        lookback=61,
+        category="volatility",
+        aliases=("IND_NEUTRAL_REV3M_LOW_VOL_60D", "T03_S11"),
+        description="Rank of zscore(-indneutralize(mom_3m)) - zscore(std_60d); 12Y True-PIT PASS_12Y_GATE_ONLY tail-risk filter",
+    ),
+    FactorSpec(
+        name="ind_neutral_ov_minus_id_20d",
+        compute=_ind_neutral_ov_minus_id_20d,
+        inputs={
+            "open_": "daily.open",
+            "close": "daily.close",
+            "pre_close": "daily.pre_close",
+            "sw_l1": "industry.sw_l1",
+        },
+        lookback=20,
+        category="microstructure",
+        aliases=("IND_NEUTRAL_OV_MINUS_ID_20D", "T06_S09"),
+        description="Industry-neutral rank of 20d overnight minus intraday return sum; 12Y True-PIT PASS_12Y_GATE_ONLY tail-killer",
     ),
 )
 

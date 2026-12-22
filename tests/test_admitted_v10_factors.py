@@ -1,4 +1,4 @@
-"""Unit, causality, and edge-case tests for admitted_v10 microstructure factors."""
+"""Unit, causality, and edge-case tests for admitted_v10 microstructure & 12Y PIT factors."""
 
 from __future__ import annotations
 
@@ -13,10 +13,13 @@ ADMITTED_V10_NAMES = [
     "overnight_intraday_rank_decomp_20d",
     "amount_stability_20d",
     "shadow_balance_20d",
+    "ind_neutral_low_vol_60d",
+    "ind_neutral_rev3m_low_vol_60d",
+    "ind_neutral_ov_minus_id_20d",
 ]
 
 
-def _make_inputs(n_days: int = 80, n_stocks: int = 16, seed: int = 123) -> dict[str, pd.DataFrame]:
+def _make_inputs(n_days: int = 100, n_stocks: int = 16, seed: int = 123) -> dict[str, pd.DataFrame]:
     rng = np.random.default_rng(seed)
     dates = pd.bdate_range("2025-01-02", periods=n_days)
     cols = [f"S{i:02d}" for i in range(n_stocks)]
@@ -28,6 +31,12 @@ def _make_inputs(n_days: int = 80, n_stocks: int = 16, seed: int = 123) -> dict[
     low = np.minimum(open_, close) * (1.0 - rng.uniform(0.002, 0.025, size=(n_days, n_stocks)))
     volume = pd.DataFrame(rng.lognormal(mean=14.0, sigma=0.5, size=(n_days, n_stocks)), index=dates, columns=cols)
     amount = volume * close
+    industries = [f"IND_{i % 4}" for i in range(n_stocks)]
+    sw_l1 = pd.DataFrame(
+        np.tile(np.array(industries, dtype=object), (n_days, 1)),
+        index=dates,
+        columns=cols,
+    )
     return {
         "daily.open": open_,
         "daily.high": high,
@@ -36,6 +45,7 @@ def _make_inputs(n_days: int = 80, n_stocks: int = 16, seed: int = 123) -> dict[
         "daily.pre_close": pre_close,
         "daily.volume": volume,
         "daily.amount": amount,
+        "industry.sw_l1": sw_l1,
     }
 
 
@@ -48,17 +58,18 @@ def test_registered_and_non_empty(name: str) -> None:
     out = spec.compute(**kwargs)
     assert isinstance(out, pd.DataFrame)
     assert out.shape == inputs["daily.close"].shape
-    assert np.isfinite(out.iloc[25:].to_numpy()).mean() > 0.90
+    warmup = max(25, spec.lookback + 2)
+    assert np.isfinite(out.iloc[warmup:].to_numpy()).mean() > 0.90
 
 
 @pytest.mark.parametrize("name", ADMITTED_V10_NAMES)
 def test_strict_pit_truncation_causality(name: str) -> None:
     """Truncating future rows after t must produce bit-identical values at <= t."""
     spec = CATALOG.get(name)
-    inputs = _make_inputs(n_days=80)
+    inputs = _make_inputs(n_days=100)
     full = spec.compute(**{arg: inputs[key] for arg, key in spec.inputs.items()})
 
-    cutoff = 50
+    cutoff = 75
     trunc = spec.compute(**{arg: inputs[key].iloc[:cutoff] for arg, key in spec.inputs.items()})
     pd.testing.assert_frame_equal(full.iloc[:cutoff], trunc, check_exact=False, atol=1e-12, rtol=1e-12)
 
@@ -66,7 +77,7 @@ def test_strict_pit_truncation_causality(name: str) -> None:
 @pytest.mark.parametrize("name", ADMITTED_V10_NAMES)
 def test_hardening_against_zero_negative_and_inf(name: str) -> None:
     spec = CATALOG.get(name)
-    inputs = _make_inputs(n_days=50, n_stocks=8)
+    inputs = _make_inputs(n_days=90, n_stocks=8)
     for k in inputs:
         inputs[k] = inputs[k].copy()
     inputs["daily.close"].iloc[10, 0] = 0.0
@@ -74,7 +85,20 @@ def test_hardening_against_zero_negative_and_inf(name: str) -> None:
     inputs["daily.high"].iloc[15, 2] = inputs["daily.low"].iloc[15, 2]  # zero range
     inputs["daily.volume"].iloc[18, 3] = np.inf
     inputs["daily.amount"].iloc[20, 4] = 0.0
+    inputs["industry.sw_l1"].iloc[70, 0] = None
+    inputs["industry.sw_l1"].iloc[70, 1] = np.nan
 
     out = spec.compute(**{arg: inputs[key] for arg, key in spec.inputs.items()})
     arr = out.to_numpy(dtype=np.float64)
     assert not np.isinf(arr).any(), f"{name} produced non-finite +/-inf values"
+
+
+def test_ind_neutral_low_vol_60d_zero_industry_mean() -> None:
+    """Within each industry group, ind_neutral_low_vol_60d must average to ~0."""
+    spec = CATALOG.get("ind_neutral_low_vol_60d")
+    inputs = _make_inputs(n_days=80, n_stocks=16)
+    out = spec.compute(**{arg: inputs[key] for arg, key in spec.inputs.items()})
+    last_row = out.iloc[-1]
+    ind_row = inputs["industry.sw_l1"].iloc[-1]
+    for grp, grp_vals in last_row.groupby(ind_row):
+        assert abs(float(grp_vals.mean())) < 1e-12, f"Industry {grp} mean not zero"
