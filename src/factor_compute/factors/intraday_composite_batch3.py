@@ -63,6 +63,13 @@ def _yoy_growth_arr(arr: np.ndarray, lag: int = 252) -> np.ndarray:
     return _safe_div_arr(arr - prev, np.abs(prev))
 
 
+def _batch3_chunk_size(
+    n_cols: int, window: int, bytes_budget: int = 32 * 1024 * 1024
+) -> int:
+    denom = max(1, int(n_cols) * int(window) * 8)
+    return max(1, min(256, bytes_budget // denom))
+
+
 def _rolling_sum_arr(
     arr: np.ndarray, window: int, min_periods: int | None = None
 ) -> np.ndarray:
@@ -72,11 +79,15 @@ def _rolling_sum_arr(
     if n_rows == 0 or window <= 0:
         return out
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        finite = np.isfinite(win)
-        cnt = np.sum(finite, axis=2)
-        s = np.sum(np.where(finite, win, 0.0), axis=2)
-        out[window - 1 :] = np.where(cnt >= min_p, s, np.nan)
+        n_win = n_rows - window + 1
+        step = _batch3_chunk_size(n_cols, window)
+        for s0 in range(0, n_win, step):
+            s1 = min(n_win, s0 + step)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            finite = np.isfinite(win)
+            cnt = np.sum(finite, axis=2)
+            s = np.sum(np.where(finite, win, 0.0), axis=2)
+            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_p, s, np.nan)
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sub = arr[: t + 1]
@@ -96,12 +107,18 @@ def _rolling_mean_arr(
     if n_rows == 0 or window <= 0:
         return out
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        finite = np.isfinite(win)
-        cnt = np.sum(finite, axis=2)
-        s = np.sum(np.where(finite, win, 0.0), axis=2)
+        n_win = n_rows - window + 1
+        step = _batch3_chunk_size(n_cols, window)
         with np.errstate(divide="ignore", invalid="ignore"):
-            out[window - 1 :] = np.where(cnt >= min_p, s / cnt, np.nan)
+            for s0 in range(0, n_win, step):
+                s1 = min(n_win, s0 + step)
+                win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+                finite = np.isfinite(win)
+                cnt = np.sum(finite, axis=2)
+                s = np.sum(np.where(finite, win, 0.0), axis=2)
+                out[window - 1 + s0 : window - 1 + s1] = np.where(
+                    cnt >= min_p, s / cnt, np.nan
+                )
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sub = arr[: t + 1]
@@ -126,16 +143,22 @@ def _rolling_var_arr(
     if n_rows == 0 or window <= 0:
         return out
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        finite = np.isfinite(win)
-        cnt = np.sum(finite, axis=2)
-        s = np.sum(np.where(finite, win, 0.0), axis=2)
+        n_win = n_rows - window + 1
+        step = _batch3_chunk_size(n_cols, window)
         with np.errstate(divide="ignore", invalid="ignore"):
-            mean = s / cnt
-            diff = np.where(finite, win - mean[:, :, None], 0.0)
-            denom = cnt - ddof
-            var = np.sum(diff * diff, axis=2) / denom
-            out[window - 1 :] = np.where((cnt >= min_p) & (denom > 0), var, np.nan)
+            for s0 in range(0, n_win, step):
+                s1 = min(n_win, s0 + step)
+                win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+                finite = np.isfinite(win)
+                cnt = np.sum(finite, axis=2)
+                s = np.sum(np.where(finite, win, 0.0), axis=2)
+                mean = s / cnt
+                diff = np.where(finite, win - mean[:, :, None], 0.0)
+                denom = cnt - ddof
+                var = np.sum(diff * diff, axis=2) / denom
+                out[window - 1 + s0 : window - 1 + s1] = np.where(
+                    (cnt >= min_p) & (denom > 0), var, np.nan
+                )
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sub = arr[: t + 1]
@@ -171,11 +194,15 @@ def _rolling_min_arr(
     if n_rows == 0 or window <= 0:
         return out
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        finite = np.isfinite(win)
-        cnt = np.sum(finite, axis=2)
-        mn = np.min(np.where(finite, win, np.inf), axis=2)
-        out[window - 1 :] = np.where(cnt >= min_p, mn, np.nan)
+        n_win = n_rows - window + 1
+        step = _batch3_chunk_size(n_cols, window)
+        for s0 in range(0, n_win, step):
+            s1 = min(n_win, s0 + step)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            finite = np.isfinite(win)
+            cnt = np.sum(finite, axis=2)
+            mn = np.min(np.where(finite, win, np.inf), axis=2)
+            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_p, mn, np.nan)
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sub = arr[: t + 1]
@@ -195,11 +222,15 @@ def _rolling_max_arr(
     if n_rows == 0 or window <= 0:
         return out
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        finite = np.isfinite(win)
-        cnt = np.sum(finite, axis=2)
-        mx = np.max(np.where(finite, win, -np.inf), axis=2)
-        out[window - 1 :] = np.where(cnt >= min_p, mx, np.nan)
+        n_win = n_rows - window + 1
+        step = _batch3_chunk_size(n_cols, window)
+        for s0 in range(0, n_win, step):
+            s1 = min(n_win, s0 + step)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            finite = np.isfinite(win)
+            cnt = np.sum(finite, axis=2)
+            mx = np.max(np.where(finite, win, -np.inf), axis=2)
+            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_p, mx, np.nan)
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sub = arr[: t + 1]
@@ -238,23 +269,28 @@ def _rolling_corr_arr(
     if n_rows == 0 or window <= 1:
         return out
     if n_rows >= window:
-        wx = sliding_window_view(x, window, axis=0)
-        wy = sliding_window_view(y, window, axis=0)
-        valid = np.isfinite(wx) & np.isfinite(wy)
-        cnt = np.sum(valid, axis=2)
-        sx = np.sum(np.where(valid, wx, 0.0), axis=2)
-        sy = np.sum(np.where(valid, wy, 0.0), axis=2)
+        n_win = n_rows - window + 1
+        step = _batch3_chunk_size(n_cols, window)
         with np.errstate(divide="ignore", invalid="ignore"):
-            mx = sx / cnt
-            my = sy / cnt
-            dx = np.where(valid, wx - mx[:, :, None], 0.0)
-            dy = np.where(valid, wy - my[:, :, None], 0.0)
-            cov = np.sum(dx * dy, axis=2)
-            vx = np.sum(dx * dx, axis=2)
-            vy = np.sum(dy * dy, axis=2)
-            denom = np.sqrt(vx * vy)
-            corr = np.where((cnt >= min_p) & (denom > 1e-12), cov / denom, np.nan)
-        out[window - 1 :] = corr
+            for s0 in range(0, n_win, step):
+                s1 = min(n_win, s0 + step)
+                wx = sliding_window_view(x[s0 : s1 + window - 1], window, axis=0)
+                wy = sliding_window_view(y[s0 : s1 + window - 1], window, axis=0)
+                valid = np.isfinite(wx) & np.isfinite(wy)
+                cnt = np.sum(valid, axis=2)
+                sx = np.sum(np.where(valid, wx, 0.0), axis=2)
+                sy = np.sum(np.where(valid, wy, 0.0), axis=2)
+                mx = sx / cnt
+                my = sy / cnt
+                dx = np.where(valid, wx - mx[:, :, None], 0.0)
+                dy = np.where(valid, wy - my[:, :, None], 0.0)
+                cov = np.sum(dx * dy, axis=2)
+                vx = np.sum(dx * dx, axis=2)
+                vy = np.sum(dy * dy, axis=2)
+                denom = np.sqrt(vx * vy)
+                out[window - 1 + s0 : window - 1 + s1] = np.where(
+                    (cnt >= min_p) & (denom > 1e-12), cov / denom, np.nan
+                )
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sx_w = x[: t + 1]
@@ -283,17 +319,23 @@ def _rolling_cov_1d_arr(
     if n_rows == 0 or window <= 1:
         return out
     if n_rows >= window:
-        wx = sliding_window_view(x, window, axis=0)
-        wy = sliding_window_view(y, window, axis=0)
-        valid = np.isfinite(wx) & np.isfinite(wy)
-        cnt = np.sum(valid, axis=2)
+        n_win = n_rows - window + 1
+        step = _batch3_chunk_size(n_cols, window)
         with np.errstate(divide="ignore", invalid="ignore"):
-            mx = np.sum(np.where(valid, wx, 0.0), axis=2) / cnt
-            my = np.sum(np.where(valid, wy, 0.0), axis=2) / cnt
-            dx = np.where(valid, wx - mx[:, :, None], 0.0)
-            dy = np.where(valid, wy - my[:, :, None], 0.0)
-            cov = np.sum(dx * dy, axis=2) / (cnt - 1)
-            out[window - 1 :] = np.where((cnt >= min_p) & (cnt > 1), cov, np.nan)
+            for s0 in range(0, n_win, step):
+                s1 = min(n_win, s0 + step)
+                wx = sliding_window_view(x[s0 : s1 + window - 1], window, axis=0)
+                wy = sliding_window_view(y[s0 : s1 + window - 1], window, axis=0)
+                valid = np.isfinite(wx) & np.isfinite(wy)
+                cnt = np.sum(valid, axis=2)
+                mx = np.sum(np.where(valid, wx, 0.0), axis=2) / cnt
+                my = np.sum(np.where(valid, wy, 0.0), axis=2) / cnt
+                dx = np.where(valid, wx - mx[:, :, None], 0.0)
+                dy = np.where(valid, wy - my[:, :, None], 0.0)
+                cov = np.sum(dx * dy, axis=2) / (cnt - 1)
+                out[window - 1 + s0 : window - 1 + s1] = np.where(
+                    (cnt >= min_p) & (cnt > 1), cov, np.nan
+                )
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sx_w = x[: t + 1]
@@ -320,17 +362,23 @@ def _rolling_skew_arr(
     if n_rows < min_p or window < 3:
         return out
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        valid = np.isfinite(win)
-        cnt = np.sum(valid, axis=2).astype(np.float64)
+        n_win = n_rows - window + 1
+        step = _batch3_chunk_size(n_cols, window)
         with np.errstate(divide="ignore", invalid="ignore"):
-            mean = np.sum(np.where(valid, win, 0.0), axis=2) / cnt
-            d = np.where(valid, win - mean[:, :, None], 0.0)
-            m2 = np.sum(d * d, axis=2) / (cnt - 1.0)
-            s = np.sqrt(m2)
-            m3 = np.sum(d * d * d, axis=2)
-            skew = (cnt / ((cnt - 1.0) * (cnt - 2.0))) * (m3 / (s ** 3))
-            out[window - 1 :] = np.where((cnt >= min_p) & (s > 1e-12), skew, np.nan)
+            for s0 in range(0, n_win, step):
+                s1 = min(n_win, s0 + step)
+                win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+                valid = np.isfinite(win)
+                cnt = np.sum(valid, axis=2).astype(np.float64)
+                mean = np.sum(np.where(valid, win, 0.0), axis=2) / cnt
+                d = np.where(valid, win - mean[:, :, None], 0.0)
+                m2 = np.sum(d * d, axis=2) / (cnt - 1.0)
+                s = np.sqrt(m2)
+                m3 = np.sum(d * d * d, axis=2)
+                skew = (cnt / ((cnt - 1.0) * (cnt - 2.0))) * (m3 / (s ** 3))
+                out[window - 1 + s0 : window - 1 + s1] = np.where(
+                    (cnt >= min_p) & (s > 1e-12), skew, np.nan
+                )
     return out
 
 
@@ -344,16 +392,22 @@ def _rolling_kurt_arr(
     if n_rows < min_p or window < 4:
         return out
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        valid = np.isfinite(win)
-        cnt = np.sum(valid, axis=2).astype(np.float64)
+        n_win = n_rows - window + 1
+        step = _batch3_chunk_size(n_cols, window)
         with np.errstate(divide="ignore", invalid="ignore"):
-            mean = np.sum(np.where(valid, win, 0.0), axis=2) / cnt
-            d = np.where(valid, win - mean[:, :, None], 0.0)
-            m2 = np.sum(d * d, axis=2) / cnt
-            m4 = np.sum(d ** 4, axis=2) / cnt
-            kurt = m4 / (m2 * m2) - 3.0
-            out[window - 1 :] = np.where((cnt >= min_p) & (m2 > 1e-12), kurt, np.nan)
+            for s0 in range(0, n_win, step):
+                s1 = min(n_win, s0 + step)
+                win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+                valid = np.isfinite(win)
+                cnt = np.sum(valid, axis=2).astype(np.float64)
+                mean = np.sum(np.where(valid, win, 0.0), axis=2) / cnt
+                d = np.where(valid, win - mean[:, :, None], 0.0)
+                m2 = np.sum(d * d, axis=2) / cnt
+                m4 = np.sum(d ** 4, axis=2) / cnt
+                kurt = m4 / (m2 * m2) - 3.0
+                out[window - 1 + s0 : window - 1 + s1] = np.where(
+                    (cnt >= min_p) & (m2 > 1e-12), kurt, np.nan
+                )
     return out
 
 
@@ -460,24 +514,29 @@ def _compute_half_life(close: pd.DataFrame) -> pd.DataFrame:
     window = 20
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     if n_rows >= window:
-        wy = sliding_window_view(ret, window, axis=0)
-        wx = sliding_window_view(prev, window, axis=0)
-        valid = np.isfinite(wx) & np.isfinite(wy)
-        cnt = np.sum(valid, axis=2)
+        n_win = n_rows - window + 1
+        step = _batch3_chunk_size(n_cols, window)
         with np.errstate(divide="ignore", invalid="ignore"):
-            mx = np.sum(np.where(valid, wx, 0.0), axis=2) / cnt
-            my = np.sum(np.where(valid, wy, 0.0), axis=2) / cnt
-            dx = np.where(valid, wx - mx[:, :, None], 0.0)
-            dy = np.where(valid, wy - my[:, :, None], 0.0)
-            num = np.sum(dx * dy, axis=2)
-            den = np.sum(dx * dx, axis=2)
-            phi = np.where((cnt >= 5) & (den > 1e-12), num / den, np.nan)
-            hl = np.where(
-                np.isfinite(phi),
-                np.where((phi > 0.0) & (phi < 1.0), -math.log(2.0) / np.log(np.where((phi > 0.0) & (phi < 1.0), phi, 0.5)), 0.0),
-                np.nan,
-            )
-        out[window - 1 :] = hl
+            for s0 in range(0, n_win, step):
+                s1 = min(n_win, s0 + step)
+                wy = sliding_window_view(ret[s0 : s1 + window - 1], window, axis=0)
+                wx = sliding_window_view(prev[s0 : s1 + window - 1], window, axis=0)
+                valid = np.isfinite(wx) & np.isfinite(wy)
+                cnt = np.sum(valid, axis=2)
+                mx = np.sum(np.where(valid, wx, 0.0), axis=2) / cnt
+                my = np.sum(np.where(valid, wy, 0.0), axis=2) / cnt
+                dx = np.where(valid, wx - mx[:, :, None], 0.0)
+                dy = np.where(valid, wy - my[:, :, None], 0.0)
+                num = np.sum(dx * dy, axis=2)
+                den = np.sum(dx * dx, axis=2)
+                phi = np.where((cnt >= 5) & (den > 1e-12), num / den, np.nan)
+                in_unit = (phi > 0.0) & (phi < 1.0)
+                hl = np.where(
+                    np.isfinite(phi),
+                    np.where(in_unit, -math.log(2.0) / np.log(np.where(in_unit, phi, 0.5)), 0.0),
+                    np.nan,
+                )
+                out[window - 1 + s0 : window - 1 + s1] = hl
     return _wrap(out, close)
 
 
