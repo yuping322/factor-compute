@@ -462,7 +462,13 @@ class ParquetStorePanelProvider(PanelProvider):
     def _load_event(self, reference: str, dates: pd.DatetimeIndex, syms: list[str]) -> pd.DataFrame:
         if reference in ("event.audit_opinion_type", "event.audit_opinion"):
             df = self._read_table("audit_opinion").copy()
-            df["pub_date"] = pd.to_datetime(df["report_date"], errors="coerce") + pd.Timedelta(days=120)
+            fallback_pub = pd.to_datetime(df["report_date"], errors="coerce") + pd.Timedelta(days=120)
+            ann_col = "announce_date" if "announce_date" in df.columns else ("ann_date" if "ann_date" in df.columns else None)
+            if ann_col is not None:
+                ann_dt = pd.to_datetime(df[ann_col], errors="coerce")
+                df["pub_date"] = ann_dt.where(ann_dt.notna(), fallback_pub)
+            else:
+                df["pub_date"] = fallback_pub
             df["score"] = _encode_audit_opinion(df["opinion_type"])
             return _as_of_panel(df, value_field="score", evaluation_dates=dates, instruments=syms, date_field="report_date", require_published=True)
 
@@ -487,14 +493,20 @@ class ParquetStorePanelProvider(PanelProvider):
         ):
             df = self._read_table("restricted_release").copy()
             col = _EVENT_FIELDS[reference]
-            df["pub_date"] = df["release_date"]
+            ann_col = "announce_date" if "announce_date" in df.columns else ("ann_date" if "ann_date" in df.columns else None)
+            if ann_col is not None:
+                ann_dt = pd.to_datetime(df[ann_col], errors="coerce")
+                rel_dt = pd.to_datetime(df["release_date"], errors="coerce")
+                df["pub_date"] = ann_dt.where(ann_dt.notna(), rel_dt)
+            else:
+                df["pub_date"] = df["release_date"]
             return _as_of_panel(df, value_field=col, evaluation_dates=dates, instruments=syms, date_field="release_date", require_published=True).fillna(0.0)
 
         if reference == "event.pledge_ratio":
             df = self._read_table("equity_pledge").copy()
             col = "total_pledge_ratio" if "total_pledge_ratio" in df.columns and df["total_pledge_ratio"].notna().any() else "pledge_ratio"
             df["pub_date"] = df["announce_date"]
-            return _as_of_panel(df, value_field=col, evaluation_dates=dates, instruments=syms, date_field="announce_date", require_published=True).fillna(0.0)
+            return _as_of_panel(df, value_field=col, evaluation_dates=dates, instruments=syms, date_field="announce_date", require_published=True)
 
         if reference == "event.repurchase_amount":
             df = self._read_table("repurchase").copy()

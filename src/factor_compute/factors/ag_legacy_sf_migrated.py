@@ -32,11 +32,15 @@ def _rolling_max_2d(values: np.ndarray, window: int, min_periods: int | None = N
     mp = window if min_periods is None else min_periods
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     if n_rows >= window >= 1:
-        win = sliding_window_view(arr, window, axis=0)
-        fin = np.isfinite(win)
-        cnt = np.sum(fin, axis=2)
-        mx = np.max(np.where(fin, win, -np.inf), axis=2)
-        out[window - 1 :] = np.where(cnt >= mp, mx, np.nan)
+        n_win = n_rows - window + 1
+        step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
+        for s0 in range(0, n_win, step):
+            s1 = min(n_win, s0 + step)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            fin = np.isfinite(win)
+            cnt = np.sum(fin, axis=2)
+            mx = np.max(np.where(fin, win, -np.inf), axis=2)
+            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= mp, mx, np.nan)
     return out
 
 

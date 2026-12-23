@@ -64,11 +64,15 @@ def _rolling_sum_2d(arr: np.ndarray, window: int, min_periods: int = 1) -> np.nd
         s = np.where(valid, seg, 0.0).sum(axis=0)
         out[t] = np.where(cnt >= min_p, s, np.nan)
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)  # (n_rows-w+1, n_cols, w)
-        valid = np.isfinite(win)
-        cnt = valid.sum(axis=2)
-        s = np.where(valid, win, 0.0).sum(axis=2)
-        out[window - 1 :] = np.where(cnt >= min_p, s, np.nan)
+        n_win = n_rows - window + 1
+        step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
+        for s0 in range(0, n_win, step):
+            s1 = min(n_win, s0 + step)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            valid = np.isfinite(win)
+            cnt = valid.sum(axis=2)
+            s = np.where(valid, win, 0.0).sum(axis=2)
+            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_p, s, np.nan)
     return out
 
 
@@ -87,12 +91,16 @@ def _rolling_mean_2d(arr: np.ndarray, window: int, min_periods: int = 1) -> np.n
         with np.errstate(divide="ignore", invalid="ignore"):
             out[t] = np.where(cnt >= min_p, s / cnt, np.nan)
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        valid = np.isfinite(win)
-        cnt = valid.sum(axis=2)
-        s = np.where(valid, win, 0.0).sum(axis=2)
+        n_win = n_rows - window + 1
+        step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
         with np.errstate(divide="ignore", invalid="ignore"):
-            out[window - 1 :] = np.where(cnt >= min_p, s / cnt, np.nan)
+            for s0 in range(0, n_win, step):
+                s1 = min(n_win, s0 + step)
+                win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+                valid = np.isfinite(win)
+                cnt = valid.sum(axis=2)
+                s = np.where(valid, win, 0.0).sum(axis=2)
+                out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_p, s / cnt, np.nan)
     return out
 
 
@@ -114,15 +122,19 @@ def _rolling_std_2d(arr: np.ndarray, window: int, min_periods: int = 2) -> np.nd
             var = np.where(cnt >= min_p, (diff * diff).sum(axis=0) / (cnt - 1.0), np.nan)
             out[t] = np.sqrt(np.maximum(var, 0.0))
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        valid = np.isfinite(win)
-        cnt = valid.sum(axis=2)
-        s = np.where(valid, win, 0.0).sum(axis=2)
+        n_win = n_rows - window + 1
+        step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
         with np.errstate(divide="ignore", invalid="ignore"):
-            mean = np.where(cnt > 0, s / cnt, np.nan)
-            diff = np.where(valid, win - mean[:, :, None], 0.0)
-            var = np.where(cnt >= min_p, (diff * diff).sum(axis=2) / (cnt - 1.0), np.nan)
-            out[window - 1 :] = np.sqrt(np.maximum(var, 0.0))
+            for s0 in range(0, n_win, step):
+                s1 = min(n_win, s0 + step)
+                win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+                valid = np.isfinite(win)
+                cnt = valid.sum(axis=2)
+                s = np.where(valid, win, 0.0).sum(axis=2)
+                mean = np.where(cnt > 0, s / cnt, np.nan)
+                diff = np.where(valid, win - mean[:, :, None], 0.0)
+                var = np.where(cnt >= min_p, (diff * diff).sum(axis=2) / (cnt - 1.0), np.nan)
+                out[window - 1 + s0 : window - 1 + s1] = np.sqrt(np.maximum(var, 0.0))
     return out
 
 
@@ -547,22 +559,28 @@ def _analyst_attention(report_count: pd.DataFrame) -> pd.DataFrame:
 
 
 def _insider_buy_intensity(
-    buy_amount: pd.DataFrame, circ_mcap: pd.DataFrame
+    buy_amount: pd.DataFrame,
+    circ_mcap: pd.DataFrame,
+    close: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     b = _arr(buy_amount)
     m = _arr(circ_mcap)
+    val = b * _arr(close) if close is not None else b
     with np.errstate(divide="ignore", invalid="ignore"):
-        res = np.where(m != 0.0, b / m, np.nan)
+        res = np.where(m != 0.0, val / m, np.nan)
     return _wrap(res, buy_amount)
 
 
 def _insider_sell_intensity(
-    sell_amount: pd.DataFrame, circ_mcap: pd.DataFrame
+    sell_amount: pd.DataFrame,
+    circ_mcap: pd.DataFrame,
+    close: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     s = _arr(sell_amount)
     m = _arr(circ_mcap)
+    val = s * _arr(close) if close is not None else s
     with np.errstate(divide="ignore", invalid="ignore"):
-        res = np.where(m != 0.0, s / m, np.nan)
+        res = np.where(m != 0.0, val / m, np.nan)
     return _wrap(res, sell_amount)
 
 
@@ -642,6 +660,7 @@ _NEWS_CORE_SPECS = (
         {
             "buy_amount": "event.insider_buy_amount",
             "circ_mcap": "valuation.circulating_market_cap",
+            "close": "daily.close",
         },
         lookback=0,
         category="behavioral",
@@ -663,6 +682,7 @@ _NEWS_CORE_SPECS = (
         {
             "sell_amount": "event.insider_sell_amount",
             "circ_mcap": "valuation.circulating_market_cap",
+            "close": "daily.close",
         },
         lookback=0,
         category="behavioral",

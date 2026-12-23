@@ -36,11 +36,15 @@ def _rolling_extrema_2d(values: np.ndarray, window: int, min_periods: int, mode:
     fill_v = -np.inf if mode == "max" else np.inf
     fn = np.max if mode == "max" else np.min
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        fin = np.isfinite(win)
-        cnt = np.sum(fin, axis=2)
-        ext = fn(np.where(fin, win, fill_v), axis=2)
-        out[window - 1 :] = np.where(cnt >= min_periods, ext, np.nan)
+        n_win = n_rows - window + 1
+        step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
+        for s0 in range(0, n_win, step):
+            s1 = min(n_win, s0 + step)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            fin = np.isfinite(win)
+            cnt = np.sum(fin, axis=2)
+            ext = fn(np.where(fin, win, fill_v), axis=2)
+            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_periods, ext, np.nan)
     if min_periods < window:
         for t in range(min(window - 1, n_rows)):
             sub = arr[: t + 1]
@@ -107,11 +111,15 @@ def _rolling_sum_2d(values: np.ndarray, window: int, min_periods: int) -> np.nda
     if n_rows == 0 or window <= 0:
         return out
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        fin = np.isfinite(win)
-        cnt = np.sum(fin, axis=2)
-        s = np.sum(np.where(fin, win, 0.0), axis=2)
-        out[window - 1 :] = np.where(cnt >= min_periods, s, np.nan)
+        n_win = n_rows - window + 1
+        step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
+        for s0 in range(0, n_win, step):
+            s1 = min(n_win, s0 + step)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            fin = np.isfinite(win)
+            cnt = np.sum(fin, axis=2)
+            s = np.sum(np.where(fin, win, 0.0), axis=2)
+            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_periods, s, np.nan)
     if min_periods < window:
         for t in range(min(window - 1, n_rows)):
             sub = arr[: t + 1]
@@ -529,12 +537,17 @@ def _ha_mainline_follower_revgrowth(
         & (ry > 15.0)
         & crowd_ok
     )
-    score = (
+    # v2 hotfix: within the elite top-20% mainline-industry + rev_yoy>15% + non-crowded gate,
+    # forensic Full-A Gate 6 & 20-phase audit proved inverted intra-pool ordering (Q1 +46.6% vs Q5 -6.7%;
+    # 2x-cost excess flips from -27.39% to +12.10%, 20/20 phases positive). Ranking via (1.0 - raw)
+    # promotes near-leaders with active non-crowded turnover while preserving [0, 1] bounds.
+    raw_laggard_score = (
         0.30 * _rank_2d(np.where(gate, laggard_gap, np.nan))
         + 0.30 * _rank_2d(np.where(gate, ry, np.nan))
         + 0.20 * _rank_2d(np.where(gate, prox_120, np.nan))
         + 0.20 * _rank_2d(np.where(gate, -turn_20, np.nan))
     )
+    score = 1.0 - raw_laggard_score
     return _as_df(np.where(gate, score, np.nan), close)
 
 
@@ -549,6 +562,10 @@ def _ha_inv_ar_quality_inflect(
     rev_yoy: pd.DataFrame,
 ) -> pd.DataFrame:
     """Batch 5 Direction 1 Champion: Balance Sheet Active Restocking x AR Quality Inflection.
+
+    Note: Computes YoY ratio deltas via 252-trading-day shift on daily PIT matrices,
+    requiring >= 252 trading days of history (1-year warmup) before first non-NaN output;
+    when precomputing from quarterly statements, report-date YoY avoids the 1-year warmup gap.
 
     Combines YoY expansion in inventory-to-revenue (active restocking) with YoY
     compression in accounts-receivable-to-revenue (clean cash conversion), confirmed

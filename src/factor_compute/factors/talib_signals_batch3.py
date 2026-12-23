@@ -104,27 +104,42 @@ def _sliding_view(arr: np.ndarray, window: int) -> np.ndarray | None:
 def _rolling_sum_2d(arr: np.ndarray, window: int) -> np.ndarray:
     n_rows, n_cols = arr.shape
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    sw = _sliding_view(arr, window)
-    if sw is not None:
-        out[window - 1 :] = np.sum(sw, axis=-1)
+    if window <= 0 or n_rows < window:
+        return out
+    n_win = n_rows - window + 1
+    step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
+    for s0 in range(0, n_win, step):
+        s1 = min(n_win, s0 + step)
+        sw = np.lib.stride_tricks.sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+        out[window - 1 + s0 : window - 1 + s1] = np.sum(sw, axis=-1)
     return out
 
 
 def _rolling_mean_2d(arr: np.ndarray, window: int) -> np.ndarray:
     n_rows, n_cols = arr.shape
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    sw = _sliding_view(arr, window)
-    if sw is not None:
-        out[window - 1 :] = np.mean(sw, axis=-1)
+    if window <= 0 or n_rows < window:
+        return out
+    n_win = n_rows - window + 1
+    step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
+    for s0 in range(0, n_win, step):
+        s1 = min(n_win, s0 + step)
+        sw = np.lib.stride_tricks.sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+        out[window - 1 + s0 : window - 1 + s1] = np.mean(sw, axis=-1)
     return out
 
 
 def _rolling_var_2d(arr: np.ndarray, window: int, ddof: int = 0) -> np.ndarray:
     n_rows, n_cols = arr.shape
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    sw = _sliding_view(arr, window)
-    if sw is not None:
-        out[window - 1 :] = np.var(sw, axis=-1, ddof=ddof)
+    if window <= 0 or n_rows < window:
+        return out
+    n_win = n_rows - window + 1
+    step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
+    for s0 in range(0, n_win, step):
+        s1 = min(n_win, s0 + step)
+        sw = np.lib.stride_tricks.sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+        out[window - 1 + s0 : window - 1 + s1] = np.var(sw, axis=-1, ddof=ddof)
     return out
 
 

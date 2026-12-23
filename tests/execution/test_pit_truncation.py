@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from factor_compute import CATALOG, rank_ema
 from factor_compute.execution import apply_causal_rank_ema

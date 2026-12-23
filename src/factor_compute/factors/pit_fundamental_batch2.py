@@ -172,8 +172,6 @@ def _barra_resid_vol_ann(close: pd.DataFrame) -> pd.DataFrame:
 
 
 def _barra_cumulative_range(close: pd.DataFrame) -> pd.DataFrame:
-    log_c = np.log(close.where(close > 0))
-    z_max = log_c.shift(0)
     # Strictly causal 252-day cumulative log-return range
     ret = _returns(close)
     cum = panel_sum(np.log1p(ret.clip(lower=-0.99)), window=21)
@@ -425,11 +423,15 @@ def _gs_close_max_div_min_1m(close: pd.DataFrame) -> pd.DataFrame:
     out = np.full((t_len, n_cols), np.nan, dtype=float)
     w = 20
     if t_len >= w:
-        win = np.lib.stride_tricks.sliding_window_view(arr, w, axis=0)
+        n_win = t_len - w + 1
+        step = max(1, int(32_000_000 // max(1, n_cols * w * 8)))
         with np.errstate(all="ignore"):
-            mx = np.nanmax(win, axis=2)
-            mn = np.nanmin(win, axis=2)
-            out[w - 1 :] = np.where(mn > 0, mx / mn, np.nan)
+            for s0 in range(0, n_win, step):
+                s1 = min(n_win, s0 + step)
+                win = np.lib.stride_tricks.sliding_window_view(arr[s0 : s1 + w - 1], w, axis=0)
+                mx = np.nanmax(win, axis=2)
+                mn = np.nanmin(win, axis=2)
+                out[w - 1 + s0 : w - 1 + s1] = np.where(mn > 0, mx / mn, np.nan)
     return pd.DataFrame(out, index=close.index, columns=close.columns)
 
 

@@ -7,6 +7,13 @@ from .high_attack_right_tail import _HIGH_ATTACK_RIGHT_TAIL_FACTORS
 from .ag_candidate_migrated import _AG_CANDIDATE_MIGRATED_FACTORS
 from .ag_legacy_sf_migrated import _AG_LEGACY_SF_MIGRATED_FACTORS
 from .conditional_regime_v11 import _CONDITIONAL_REGIME_V11_FACTORS
+from .cluster_graph_batch4 import _CLUSTER_GRAPH_BATCH4_FACTORS
+from .consensus_revision_batch4 import _CONSENSUS_REVISION_BATCH4_FACTORS
+from .regime_extreme_batch4 import _REGIME_EXTREME_BATCH4_FACTORS
+from .risk_gates_v12 import _RISK_GATES_V12_FACTORS
+from .chip_inst_batch5 import _CHIP_INST_BATCH5_FACTORS
+from .fundamental_depth_batch5 import _FUNDAMENTAL_DEPTH_BATCH5_FACTORS
+from .macro_beta_batch5 import _MACRO_BETA_BATCH5_FACTORS
 from .alpha import _QLIB_ALPHA_FACTORS
 from .alpha191_batch2 import _ALPHA191_BATCH2_FACTORS
 from .behavioral import _BEHAVIORAL_FACTORS
@@ -133,6 +140,13 @@ FACTORS = (
     + _AG_CANDIDATE_MIGRATED_FACTORS
     + _AG_LEGACY_SF_MIGRATED_FACTORS
     + _CONDITIONAL_REGIME_V11_FACTORS
+    + _RISK_GATES_V12_FACTORS
+    + _CONSENSUS_REVISION_BATCH4_FACTORS
+    + _CLUSTER_GRAPH_BATCH4_FACTORS
+    + _REGIME_EXTREME_BATCH4_FACTORS
+    + _CHIP_INST_BATCH5_FACTORS
+    + _FUNDAMENTAL_DEPTH_BATCH5_FACTORS
+    + _MACRO_BETA_BATCH5_FACTORS
 )
 
 __all__ = ["FACTORS"]

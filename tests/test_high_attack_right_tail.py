@@ -128,3 +128,39 @@ def test_strict_pit_causality_and_no_inf(spec) -> None:
         rtol=0.0,
         atol=1e-12,
     )
+
+
+def test_ha_mainline_follower_v2_prefers_near_leader_over_deep_laggard() -> None:
+    """v2 hotfix regression: inside the mainline gate, near-leader + active turnover outranks deep laggard."""
+    dates = pd.bdate_range("2025-01-02", periods=140)
+    cols = [f"S{i}" for i in range(15)]
+    # 5 industries x 3 stocks; industry IND0 is the strong top-20% momentum industry
+    sw = pd.DataFrame(
+        [[f"IND{j // 3}" for j in range(15)] for _ in range(len(dates))],
+        index=dates,
+        columns=cols,
+    )
+    close_arr = np.full((len(dates), 15), 10.0)
+    t = np.arange(len(dates), dtype=float)
+    # Weak industries IND1..IND4: flat/slight drift
+    for j in range(3, 15):
+        close_arr[:, j] = 10.0 * (1.0 + 0.0002 * t)
+    # Strong industry IND0: S0 leader (+90%), S1 near-leader (+75%), S2 deep laggard (+25%)
+    close_arr[:, 0] = 10.0 * (1.0 + 0.0065 * t)
+    close_arr[:, 1] = 10.0 * (1.0 + 0.0055 * t)
+    close_arr[:, 2] = 10.0 * (1.0 + 0.0020 * t)
+    close = pd.DataFrame(close_arr, index=dates, columns=cols)
+    high = close * 1.01
+    # S1 has higher (non-crowded) turnover than S2; S3..S14 have slightly higher turnover so S1/S2 pass <=85% gate
+    tr_vals = np.full((len(dates), 15), 3.0)
+    tr_vals[:, 0] = 2.5
+    tr_vals[:, 1] = 2.2  # active near-leader
+    tr_vals[:, 2] = 0.8  # dead laggard
+    turn = pd.DataFrame(tr_vals, index=dates, columns=cols)
+    rev_yoy = pd.DataFrame(30.0, index=dates, columns=cols)
+
+    spec = next(s for s in _HIGH_ATTACK_RIGHT_TAIL_FACTORS if s.name == "ha_mainline_follower_revgrowth")
+    out = spec.compute(close=close, high=high, turnover_rate=turn, rev_yoy=rev_yoy, sw_l1=sw)
+    last = out.iloc[-1]
+    assert np.isfinite(last["S1"]) and np.isfinite(last["S2"])
+    assert last["S1"] > last["S2"], f"Expected near-leader S1 ({last['S1']}) > deep laggard S2 ({last['S2']})"
