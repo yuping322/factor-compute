@@ -1,4 +1,4 @@
-"""Tests for High-Attack Right-Tail causal factors (Batches 1-4 deduplicated)."""
+"""Tests for High-Attack Right-Tail causal factors (Batches 1-5 deduplicated)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from factor_compute.factors.high_attack_right_tail import (
 )
 
 
-def _make_synthetic_inputs(seed: int = 42, n_days: int = 280, n_stocks: int = 24) -> dict[str, pd.DataFrame]:
+def _make_synthetic_inputs(seed: int = 42, n_days: int = 320, n_stocks: int = 30) -> dict[str, pd.DataFrame]:
     rng = np.random.default_rng(seed)
     dates = pd.bdate_range("2025-01-02", periods=n_days)
     syms = [f"{600000 + i:06d}.SH" for i in range(n_stocks)]
@@ -49,6 +49,16 @@ def _make_synthetic_inputs(seed: int = 42, n_days: int = 280, n_stocks: int = 24
     mb = rng.uniform(1e6, 5e7, size=(n_days, n_stocks))
     mr = rng.uniform(1e6, 4.5e7, size=(n_days, n_stocks))
     bal = np.cumsum(np.maximum(mb - mr, 0.0), axis=0) + 1e8
+    rev = rng.uniform(5e8, 5e9, size=(n_days, n_stocks))
+    inv = rev * (rng.uniform(0.10, 0.30, size=(n_days, n_stocks)) + np.linspace(0.0, 0.06, n_days)[:, None])
+    ar = rev * (rng.uniform(0.08, 0.25, size=(n_days, n_stocks)) - np.linspace(0.0, 0.04, n_days)[:, None])
+    inds = ["电子", "计算机", "电力设备", "医药生物", "机械设备", "汽车"]
+    sw_arr = np.tile(np.array([inds[i % len(inds)] for i in range(n_stocks)], dtype=object), (n_days, 1))
+    # Ensure positive trend drift so unbroken momentum gates populate cleanly
+    close = close * np.exp(np.linspace(0.0, 0.35, n_days)[:, None])
+    open_ = open_ * np.exp(np.linspace(0.0, 0.35, n_days)[:, None])
+    high = high * np.exp(np.linspace(0.0, 0.35, n_days)[:, None])
+    low = low * np.exp(np.linspace(0.0, 0.35, n_days)[:, None])
 
     return {
         "daily.open": df(open_),
@@ -69,6 +79,10 @@ def _make_synthetic_inputs(seed: int = 42, n_days: int = 280, n_stocks: int = 24
         "margin.buy": df(mb),
         "margin.repay": df(mr),
         "margin.balance": df(bal),
+        "pit.inventory": df(inv),
+        "pit.accounts_receivable": df(ar),
+        "pit.operating_revenue": df(rev),
+        "industry.sw_l1": pd.DataFrame(sw_arr, index=dates, columns=syms),
     }
 
 
@@ -77,7 +91,7 @@ def test_zero_collision_with_existing_fc_catalog() -> None:
     snap = json.loads(snap_path.read_text(encoding="utf-8"))
     existing = set(snap["list_order"])
     new_names = [s.name for s in _HIGH_ATTACK_RIGHT_TAIL_FACTORS]
-    assert len(new_names) == len(set(new_names)) == 9
+    assert len(new_names) == len(set(new_names)) == 11
     assert set(new_names) <= existing and len(snap["list_order"]) == len(existing)
 
 
@@ -96,11 +110,14 @@ def test_strict_pit_causality_and_no_inf(spec) -> None:
     assert (finite_vals >= 0.0).all() and (finite_vals <= 1.0).all()
 
     # Strict PIT future-perturbation truncation invariance at t_cut = 200
-    t_cut = 200
+    t_cut = 280
     perturbed_kwargs = {}
     for arg, df in kwargs.items():
         p = df.copy()
-        p.iloc[t_cut + 1 :] = p.iloc[t_cut + 1 :] * 9.7 + 123.45
+        if pd.api.types.is_numeric_dtype(p.iloc[:, 0]):
+            p.iloc[t_cut + 1 :] = p.iloc[t_cut + 1 :] * 9.7 + 123.45
+        else:
+            p.iloc[t_cut + 1 :] = "国防军工"
         perturbed_kwargs[arg] = p
     pert_out = spec.compute(**perturbed_kwargs)
 

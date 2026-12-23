@@ -1,4 +1,4 @@
-"""Factor family: High-Attack Barbell Right-Tail Offensive Alphas (Batches 1-4).
+"""Factor family: High-Attack Barbell Right-Tail Offensive Alphas (Batches 1-5).
 
 Every factor in this module was mined and deduplicated under the High-Attack
 Evaluation Standard (Top-10/Top-20 net-of-cost CAGR, Sortino, Right-Tail Hit
@@ -454,6 +454,154 @@ def _ha_margin_clean_accel(
     return _as_df(_rank_2d(np.where(gate, raw, np.nan)), close)
 
 
+
+def _ha_mainline_follower_revgrowth(
+    close: pd.DataFrame,
+    high: pd.DataFrame,
+    turnover_rate: pd.DataFrame,
+    rev_yoy: pd.DataFrame,
+    sw_l1: pd.DataFrame,
+) -> pd.DataFrame:
+    """Batch 5 Direction 4 Champion: Mainline Leader-Follower Fundamental Diffusion.
+
+    Within top-20% 60d-momentum industries (strictly row-wise industry median return),
+    selects unbroken stocks (ret_60 > 0 and close / 120d-high > 0.78) that lag their
+    industry 95th-percentile leader (ind_lead_60 - ret_60 > 0) with strong PIT revenue
+    growth (rev_yoy > 15%) and non-crowded 20d turnover (rank(turn_20) <= 0.85).
+    """
+    c = _to_np(close)
+    h = _to_np(high)
+    tr = _to_np(turnover_rate)
+    ry = _to_np(rev_yoy)
+
+    c60 = _shift_2d(c, 60)
+    ret_60 = np.where((c60 > 0) & np.isfinite(c60), c / c60 - 1.0, np.nan)
+    h120 = rolling_max_2d(h, 120, 40)
+    prox_120 = np.where((h120 > 0) & np.isfinite(h120), c / h120, np.nan)
+    turn_20 = rolling_mean_2d(tr, 20, 5)
+    turn_20_pct = _rank_2d(turn_20)
+    crowd_ok = (turn_20_pct <= 0.85) | ~np.isfinite(turn_20_pct)
+
+    # Strictly row-wise per-industry 60d median & 95th-percentile leader return
+    n_rows, n_cols = c.shape
+    sw_vals = sw_l1.to_numpy(dtype=object)
+    ind_mom = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    ind_lead = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    for t in range(n_rows):
+        row_ret = ret_60[t]
+        if not np.isfinite(row_ret).any():
+            continue
+        row_ind = sw_vals[t]
+        groups: dict[str, list[int]] = {}
+        for j in range(n_cols):
+            lbl = row_ind[j]
+            if lbl is None or (isinstance(lbl, float) and np.isnan(lbl)):
+                continue
+            key = str(lbl).strip()
+            if not key or key.lower() == "nan":
+                continue
+            groups.setdefault(key, []).append(j)
+        if not groups:
+            continue
+        for idxs in groups.values():
+            vals = row_ret[idxs]
+            fin = vals[np.isfinite(vals)]
+            if fin.size == 0:
+                continue
+            med = float(np.median(fin))
+            q95 = float(np.quantile(fin, 0.95))
+            ind_mom[t, idxs] = med
+            ind_lead[t, idxs] = q95
+
+    ind_mom_rank = _rank_2d(ind_mom)
+    laggard_gap = ind_lead - ret_60
+
+    gate = (
+        np.isfinite(ind_mom_rank)
+        & (ind_mom_rank >= 0.80)
+        & np.isfinite(laggard_gap)
+        & (laggard_gap > 0.0)
+        & np.isfinite(ret_60)
+        & (ret_60 > 0.0)
+        & np.isfinite(prox_120)
+        & (prox_120 > 0.78)
+        & np.isfinite(ry)
+        & (ry > 15.0)
+        & crowd_ok
+    )
+    score = (
+        0.30 * _rank_2d(np.where(gate, laggard_gap, np.nan))
+        + 0.30 * _rank_2d(np.where(gate, ry, np.nan))
+        + 0.20 * _rank_2d(np.where(gate, prox_120, np.nan))
+        + 0.20 * _rank_2d(np.where(gate, -turn_20, np.nan))
+    )
+    return _as_df(np.where(gate, score, np.nan), close)
+
+
+def _ha_inv_ar_quality_inflect(
+    close: pd.DataFrame,
+    high: pd.DataFrame,
+    turnover_rate: pd.DataFrame,
+    circ_mv: pd.DataFrame,
+    inventory: pd.DataFrame,
+    accounts_receivable: pd.DataFrame,
+    operating_revenue: pd.DataFrame,
+    rev_yoy: pd.DataFrame,
+) -> pd.DataFrame:
+    """Batch 5 Direction 1 Champion: Balance Sheet Active Restocking x AR Quality Inflection.
+
+    Combines YoY expansion in inventory-to-revenue (active restocking) with YoY
+    compression in accounts-receivable-to-revenue (clean cash conversion), confirmed
+    by 60d skip-5 clean momentum and 120d high proximity in small-mid caps with
+    operating_revenue_yoy > 15% and non-crowded turnover.
+    """
+    c = _to_np(close)
+    h = _to_np(high)
+    tr = _to_np(turnover_rate)
+    mv = _to_np(circ_mv)
+    inv = _to_np(inventory)
+    ar = _to_np(accounts_receivable)
+    rev = _to_np(operating_revenue)
+    ry = _to_np(rev_yoy)
+
+    c5 = _shift_2d(c, 5)
+    c65 = _shift_2d(c, 65)
+    ret_60_s5 = np.where((c65 > 0) & np.isfinite(c65), c5 / c65 - 1.0, np.nan)
+    h120 = rolling_max_2d(h, 120, 40)
+    prox_120 = np.where((h120 > 0) & np.isfinite(h120), c / h120, np.nan)
+    turn_20 = rolling_mean_2d(tr, 20, 5)
+    turn_20_pct = _rank_2d(turn_20)
+    crowd_ok = (turn_20_pct <= 0.85) | ~np.isfinite(turn_20_pct)
+
+    mv_pct = _rank_2d(mv)
+    mv_smallmid = ((mv_pct >= 0.05) & (mv_pct <= 0.70)) | ~np.isfinite(mv_pct)
+
+    inv_rev = np.where((rev > 0) & np.isfinite(rev) & np.isfinite(inv), inv / rev, np.nan)
+    ar_rev = np.where((rev > 0) & np.isfinite(rev) & np.isfinite(ar), ar / rev, np.nan)
+    inv_rev_yoy = inv_rev - _shift_2d(inv_rev, 252)
+    ar_rev_yoy = ar_rev - _shift_2d(ar_rev, 252)
+
+    gate = (
+        mv_smallmid
+        & crowd_ok
+        & np.isfinite(ry)
+        & (ry > 15.0)
+        & np.isfinite(ar_rev_yoy)
+        & (ar_rev_yoy <= 0.02)
+        & np.isfinite(inv_rev_yoy)
+        & np.isfinite(ret_60_s5)
+        & (ret_60_s5 > 0.0)
+        & np.isfinite(prox_120)
+    )
+    score = (
+        0.30 * _rank_2d(np.where(gate, inv_rev_yoy, np.nan))
+        + 0.20 * _rank_2d(np.where(gate, -ar_rev_yoy, np.nan))
+        + 0.25 * _rank_2d(np.where(gate, ret_60_s5, np.nan))
+        + 0.25 * _rank_2d(np.where(gate, prox_120, np.nan))
+    )
+    return _as_df(np.where(gate, score, np.nan), close)
+
+
 _HIGH_ATTACK_RIGHT_TAIL_FACTORS: tuple[FactorSpec, ...] = (
     FactorSpec(
         name="ha_ps_rev_accel_smallmid",
@@ -588,6 +736,39 @@ _HIGH_ATTACK_RIGHT_TAIL_FACTORS: tuple[FactorSpec, ...] = (
         category="high_attack",
         aliases=("HA_MARGIN_CLEAN_ACCEL",),
         description="High-Attack Batch 3 Leveraged Flow Champion: 20d net margin buy intensity / circ_mv + 60d skip-5 + 120d high proximity",
+    ),
+    FactorSpec(
+        name="ha_mainline_follower_revgrowth",
+        compute=_ha_mainline_follower_revgrowth,
+        inputs={
+            "close": "daily.close",
+            "high": "daily.high",
+            "turnover_rate": "daily.turnover_rate",
+            "rev_yoy": "pit.operating_revenue_yoy",
+            "sw_l1": "industry.sw_l1",
+        },
+        lookback=120,
+        category="high_attack",
+        aliases=("HA_MAINLINE_FOLLOWER_REVGROWTH",),
+        description="High-Attack Batch 5 Direction 4 Champion: Top-20% 60d-momentum industry unbroken leader-laggard diffusion with PIT revenue growth > 15% and low turnover crowding",
+    ),
+    FactorSpec(
+        name="ha_inv_ar_quality_inflect",
+        compute=_ha_inv_ar_quality_inflect,
+        inputs={
+            "close": "daily.close",
+            "high": "daily.high",
+            "turnover_rate": "daily.turnover_rate",
+            "circ_mv": "valuation.circulating_market_cap",
+            "inventory": "pit.inventory",
+            "accounts_receivable": "pit.accounts_receivable",
+            "operating_revenue": "pit.operating_revenue",
+            "rev_yoy": "pit.operating_revenue_yoy",
+        },
+        lookback=252,
+        category="high_attack",
+        aliases=("HA_INV_AR_QUALITY_INFLECT",),
+        description="High-Attack Batch 5 Direction 1 Champion: Balance sheet active restocking (inv/rev YoY up) x AR quality improvement (ar/rev YoY <= 0.02) confirmed by 60d skip-5 momentum and 120d high proximity",
     ),
 )
 
