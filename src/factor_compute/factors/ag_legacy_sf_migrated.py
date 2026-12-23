@@ -21,7 +21,7 @@ _EPS = 1e-8
 def _diff_2d(values: np.ndarray, periods: int) -> np.ndarray:
     arr = np.asarray(values, dtype=np.float64)
     out = np.full_like(arr, np.nan, dtype=np.float64)
-    if arr.shape[0] > periods and periods >= 1:
+    if arr.shape[0] > periods >= 1:
         out[periods:] = arr[periods:] - arr[:-periods]
     return out
 
@@ -31,7 +31,7 @@ def _rolling_max_2d(values: np.ndarray, window: int, min_periods: int | None = N
     n_rows, n_cols = arr.shape
     mp = window if min_periods is None else min_periods
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    if n_rows >= window and window >= 1:
+    if n_rows >= window >= 1:
         win = sliding_window_view(arr, window, axis=0)
         fin = np.isfinite(win)
         cnt = np.sum(fin, axis=2)

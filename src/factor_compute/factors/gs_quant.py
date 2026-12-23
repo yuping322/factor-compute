@@ -14,6 +14,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 from ..model import FactorSpec
 from ._panel_ops import (
+    _row_chunk_size,
     rolling_corr_2d,
     rolling_kurt_2d,
     rolling_mean_2d,
@@ -73,11 +74,18 @@ def _gs_downside_dev(close: pd.DataFrame, *, window: int = 60) -> pd.DataFrame:
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     if n_rows < window:
         return _wrap(out, close)
-    win = sliding_window_view(neg, window, axis=0)
-    cnt = np.sum(np.isfinite(win), axis=2)
+    n_win = n_rows - window + 1
+    step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
+    min_p = max(10, window // 2)
     with np.errstate(invalid="ignore", divide="ignore"):
-        sq = np.nansum(win * win, axis=2) / cnt
-        out[window - 1 :] = np.where(cnt >= max(10, window // 2), np.sqrt(np.maximum(sq, 0.0)) * np.sqrt(252.0), np.nan)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            win = sliding_window_view(neg[s0 : s1 + window - 1], window, axis=0)
+            cnt = np.sum(np.isfinite(win), axis=2)
+            sq = np.nansum(win * win, axis=2) / cnt
+            out[window - 1 + s0 : window - 1 + s1] = np.where(
+                cnt >= min_p, np.sqrt(np.maximum(sq, 0.0)) * np.sqrt(252.0), np.nan
+            )
     return _wrap(out, close)
 
 
@@ -96,13 +104,20 @@ def _gs_omega(close: pd.DataFrame, *, window: int = 60) -> pd.DataFrame:
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     if n_rows < window:
         return _wrap(out, close)
-    win = sliding_window_view(r, window, axis=0)
-    valid = np.isfinite(win)
-    cnt = np.sum(valid, axis=2)
-    gains = np.sum(np.where(valid & (win > 0), win, 0.0), axis=2)
-    losses = np.sum(np.where(valid & (win < 0), -win, 0.0), axis=2)
+    n_win = n_rows - window + 1
+    step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
+    min_p = max(10, window // 2)
     with np.errstate(invalid="ignore", divide="ignore"):
-        out[window - 1 :] = np.where((cnt >= max(10, window // 2)) & (losses > 1e-12), gains / losses, np.nan)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            win = sliding_window_view(r[s0 : s1 + window - 1], window, axis=0)
+            valid = np.isfinite(win)
+            cnt = np.sum(valid, axis=2)
+            gains = np.sum(np.where(valid & (win > 0), win, 0.0), axis=2)
+            losses = np.sum(np.where(valid & (win < 0), -win, 0.0), axis=2)
+            out[window - 1 + s0 : window - 1 + s1] = np.where(
+                (cnt >= min_p) & (losses > 1e-12), gains / losses, np.nan
+            )
     return _wrap(out, close)
 
 
@@ -112,24 +127,33 @@ def _gs_var_es(close: pd.DataFrame, *, window: int = 60, q: float = 0.05, is_es:
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     if n_rows < window:
         return _wrap(out, close)
-    win = sliding_window_view(r, window, axis=0)
-    valid = np.isfinite(win)
-    cnt = np.sum(valid, axis=2)
-    # Sort with NaNs pushed to +inf
-    ws = np.where(valid, win, np.inf)
-    ws_sorted = np.sort(ws, axis=2)
+    n_win = n_rows - window + 1
+    step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
+    min_p = max(10, window // 2)
     k = max(1, int(np.floor(window * q)))
-    if not is_es:
-        val = ws_sorted[:, :, k - 1]
-    else:
-        tail = ws_sorted[:, :, :k]
-        tail_clean = np.where(np.isfinite(tail), tail, np.nan)
-        with np.errstate(invalid="ignore"):
-            _fin = np.isfinite(tail_clean)
-            _cnt = _fin.sum(axis=2)
-            with np.errstate(all="ignore"):
-                val = np.where(_cnt > 0, np.where(_fin, tail_clean, 0.0).sum(axis=2) / np.maximum(_cnt, 1), np.nan)
-    out[window - 1 :] = np.where((cnt >= max(10, window // 2)) & np.isfinite(val), val, np.nan)
+    for s0 in range(0, n_win, step):
+        s1 = min(s0 + step, n_win)
+        win = sliding_window_view(r[s0 : s1 + window - 1], window, axis=0)
+        valid = np.isfinite(win)
+        cnt = np.sum(valid, axis=2)
+        # Sort with NaNs pushed to +inf
+        ws = np.where(valid, win, np.inf)
+        ws_sorted = np.sort(ws, axis=2)
+        if not is_es:
+            val = ws_sorted[:, :, k - 1]
+        else:
+            tail = ws_sorted[:, :, :k]
+            tail_clean = np.where(np.isfinite(tail), tail, np.nan)
+            with np.errstate(invalid="ignore"):
+                _fin = np.isfinite(tail_clean)
+                _cnt = _fin.sum(axis=2)
+                with np.errstate(all="ignore"):
+                    val = np.where(
+                        _cnt > 0,
+                        np.where(_fin, tail_clean, 0.0).sum(axis=2) / np.maximum(_cnt, 1),
+                        np.nan,
+                    )
+        out[window - 1 + s0 : window - 1 + s1] = np.where((cnt >= min_p) & np.isfinite(val), val, np.nan)
     return _wrap(out, close)
 
 
@@ -163,11 +187,17 @@ def _drawdown_panel(close: pd.DataFrame, *, window: int = 252) -> np.ndarray:
         return dd
     # Causal rolling max over up to `window` trailing rows
     if n_rows >= window:
-        win = sliding_window_view(c, window, axis=0)
-        with np.errstate(invalid="ignore"):
-            rmax = np.nanmax(win, axis=2)
-        with np.errstate(invalid="ignore", divide="ignore"):
-            dd[window - 1 :] = np.where(rmax > 0, c[window - 1 :] / rmax - 1.0, np.nan)
+        n_win = n_rows - window + 1
+        step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            win = sliding_window_view(c[s0 : s1 + window - 1], window, axis=0)
+            with np.errstate(invalid="ignore"):
+                rmax = np.nanmax(win, axis=2)
+            with np.errstate(invalid="ignore", divide="ignore"):
+                dd[window - 1 + s0 : window - 1 + s1] = np.where(
+                    rmax > 0, c[window - 1 + s0 : window - 1 + s1] / rmax - 1.0, np.nan
+                )
     # Warm-up causal expanding max for rows < window - 1
     running = np.full(n_cols, -np.inf, dtype=np.float64)
     for t in range(min(window - 1, n_rows)):
@@ -184,9 +214,13 @@ def _gs_max_drawdown(close: pd.DataFrame, *, window: int = 60) -> pd.DataFrame:
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     if n_rows < window:
         return _wrap(out, close)
-    win = sliding_window_view(dd, window, axis=0)
+    n_win = n_rows - window + 1
+    step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
     with np.errstate(invalid="ignore"):
-        out[window - 1 :] = np.nanmin(win, axis=2)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            win = sliding_window_view(dd[s0 : s1 + window - 1], window, axis=0)
+            out[window - 1 + s0 : window - 1 + s1] = np.nanmin(win, axis=2)
     return _wrap(out, close)
 
 

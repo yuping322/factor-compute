@@ -13,6 +13,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 import pandas as pd
 
 from ..model import FactorSpec
+from ._panel_ops import _row_chunk_size
 
 
 # ---------------------------------------------------------------------------
@@ -60,11 +61,15 @@ def _window_sum_2d(
     if n_rows == 0 or window <= 0:
         return out
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        valid = np.isfinite(win)
-        cnt = np.sum(valid, axis=2)
-        s = np.sum(np.where(valid, win, 0.0), axis=2)
-        out[window - 1 :] = np.where(cnt >= min_p, s, np.nan)
+        n_win = n_rows - window + 1
+        step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            valid = np.isfinite(win)
+            cnt = np.sum(valid, axis=2)
+            s = np.sum(np.where(valid, win, 0.0), axis=2)
+            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_p, s, np.nan)
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sub = arr[: t + 1]
@@ -84,12 +89,16 @@ def _window_mean_2d(
     if n_rows == 0 or window <= 0:
         return out
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        valid = np.isfinite(win)
-        cnt = np.sum(valid, axis=2)
-        s = np.sum(np.where(valid, win, 0.0), axis=2)
+        n_win = n_rows - window + 1
+        step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
         with np.errstate(divide="ignore", invalid="ignore"):
-            out[window - 1 :] = np.where(cnt >= min_p, s / cnt, np.nan)
+            for s0 in range(0, n_win, step):
+                s1 = min(s0 + step, n_win)
+                win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+                valid = np.isfinite(win)
+                cnt = np.sum(valid, axis=2)
+                s = np.sum(np.where(valid, win, 0.0), axis=2)
+                out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_p, s / cnt, np.nan)
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sub = arr[: t + 1]
@@ -114,16 +123,20 @@ def _window_std_2d(
     if n_rows == 0 or window <= ddof:
         return out
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        valid = np.isfinite(win)
-        cnt = np.sum(valid, axis=2)
-        s = np.sum(np.where(valid, win, 0.0), axis=2)
+        n_win = n_rows - window + 1
+        step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
         with np.errstate(divide="ignore", invalid="ignore"):
-            mean = np.where(cnt > 0, s / cnt, np.nan)
-            diff = np.where(valid, win - mean[:, :, None], 0.0)
-            ss = np.sum(diff * diff, axis=2)
-            var = np.where(cnt >= min_p, ss / (cnt - ddof), np.nan)
-            out[window - 1 :] = np.sqrt(np.maximum(var, 0.0))
+            for s0 in range(0, n_win, step):
+                s1 = min(s0 + step, n_win)
+                win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+                valid = np.isfinite(win)
+                cnt = np.sum(valid, axis=2)
+                s = np.sum(np.where(valid, win, 0.0), axis=2)
+                mean = np.where(cnt > 0, s / cnt, np.nan)
+                diff = np.where(valid, win - mean[:, :, None], 0.0)
+                ss = np.sum(diff * diff, axis=2)
+                var = np.where(cnt >= min_p, ss / (cnt - ddof), np.nan)
+                out[window - 1 + s0 : window - 1 + s1] = np.sqrt(np.maximum(var, 0.0))
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sub = arr[: t + 1]
@@ -148,11 +161,15 @@ def _window_max_2d(
     if n_rows == 0 or window <= 0:
         return out
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        valid = np.isfinite(win)
-        cnt = np.sum(valid, axis=2)
-        mx = np.max(np.where(valid, win, -np.inf), axis=2)
-        out[window - 1 :] = np.where(cnt >= min_p, mx, np.nan)
+        n_win = n_rows - window + 1
+        step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            valid = np.isfinite(win)
+            cnt = np.sum(valid, axis=2)
+            mx = np.max(np.where(valid, win, -np.inf), axis=2)
+            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_p, mx, np.nan)
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sub = arr[: t + 1]
@@ -172,11 +189,15 @@ def _window_min_2d(
     if n_rows == 0 or window <= 0:
         return out
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        valid = np.isfinite(win)
-        cnt = np.sum(valid, axis=2)
-        mn = np.min(np.where(valid, win, np.inf), axis=2)
-        out[window - 1 :] = np.where(cnt >= min_p, mn, np.nan)
+        n_win = n_rows - window + 1
+        step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            valid = np.isfinite(win)
+            cnt = np.sum(valid, axis=2)
+            mn = np.min(np.where(valid, win, np.inf), axis=2)
+            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_p, mn, np.nan)
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sub = arr[: t + 1]

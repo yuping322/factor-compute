@@ -8,6 +8,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 from ..model import FactorSpec
 from ._panel_ops import (
+    _row_chunk_size,
     cross_sectional_rank_pct,
     rolling_corr_2d,
     rolling_cov_2d,
@@ -39,22 +40,25 @@ def _smart_money_window(close: pd.DataFrame, volume: pd.DataFrame, *, window: in
         return pd.DataFrame(out, index=close.index, columns=close.columns)
 
     k = max(1, int(np.ceil(window * 0.2)))
-    wc = sliding_window_view(c, window, axis=0)  # (T-w+1, N, w)
-    wv = sliding_window_view(v, window, axis=0)
-    ws = sliding_window_view(s_score, window, axis=0)
-    ws_clean = np.where(np.isfinite(ws), ws, -np.inf)
-
-    order = np.argsort(ws_clean, axis=2)[:, :, -k:]
-    top_c = np.take_along_axis(wc, order, axis=2)
-    top_v = np.take_along_axis(wv, order, axis=2)
-
+    n_win = n_rows - window + 1
+    step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
     with np.errstate(invalid="ignore", divide="ignore"):
-        all_v = np.nansum(wv, axis=2)
-        all_vwap = np.nansum(wc * wv, axis=2) / all_v
-        smart_v = np.nansum(top_v, axis=2)
-        smart_vwap = np.nansum(top_c * top_v, axis=2) / smart_v
-        q = np.where((all_vwap > 0) & (smart_v > 0), smart_vwap / all_vwap - 1.0, np.nan)
-        out[window - 1 :] = q
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            wc = sliding_window_view(c[s0 : s1 + window - 1], window, axis=0)
+            wv = sliding_window_view(v[s0 : s1 + window - 1], window, axis=0)
+            ws = sliding_window_view(s_score[s0 : s1 + window - 1], window, axis=0)
+            ws_clean = np.where(np.isfinite(ws), ws, -np.inf)
+            order = np.argsort(ws_clean, axis=2)[:, :, -k:]
+            top_c = np.take_along_axis(wc, order, axis=2)
+            top_v = np.take_along_axis(wv, order, axis=2)
+            all_v = np.nansum(wv, axis=2)
+            all_vwap = np.nansum(wc * wv, axis=2) / all_v
+            smart_v = np.nansum(top_v, axis=2)
+            smart_vwap = np.nansum(top_c * top_v, axis=2) / smart_v
+            out[window - 1 + s0 : window - 1 + s1] = np.where(
+                (all_vwap > 0) & (smart_v > 0), smart_vwap / all_vwap - 1.0, np.nan
+            )
 
     return pd.DataFrame(out, index=close.index, columns=close.columns)
 

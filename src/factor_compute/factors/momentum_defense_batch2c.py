@@ -13,6 +13,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 from ..model import FactorSpec
 from ._panel_ops import (
+    _row_chunk_size,
     causal_ema_2d,
     rolling_corr_2d,
     rolling_cov_2d,
@@ -59,10 +60,14 @@ def panel_sum(
     if n_rows == 0 or window <= 0:
         return pd.DataFrame(out, index=frame.index, columns=frame.columns)
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)
-        cnt = np.sum(np.isfinite(win), axis=2)
-        s = np.nansum(win, axis=2)
-        out[window - 1 :] = np.where(cnt >= min_p, s, np.nan)
+        n_win = n_rows - window + 1
+        step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            cnt = np.sum(np.isfinite(win), axis=2)
+            s = np.nansum(win, axis=2)
+            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_p, s, np.nan)
     if min_p < window:
         for t in range(min(window - 1, n_rows)):
             sub = arr[: t + 1]
@@ -89,11 +94,16 @@ def panel_max(frame: pd.DataFrame, window: int) -> pd.DataFrame:
     n_rows, n_cols = arr.shape
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     if n_rows >= window and window > 0:
-        win = sliding_window_view(arr, window, axis=0)
-        cnt = np.sum(np.isfinite(win), axis=2)
-        filled = np.where(np.isfinite(win), win, -np.inf)
-        mx = np.max(filled, axis=2)
-        out[window - 1 :] = np.where(cnt >= max(1, window // 2), mx, np.nan)
+        n_win = n_rows - window + 1
+        step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
+        min_p = max(1, window // 2)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            cnt = np.sum(np.isfinite(win), axis=2)
+            filled = np.where(np.isfinite(win), win, -np.inf)
+            mx = np.max(filled, axis=2)
+            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_p, mx, np.nan)
     return pd.DataFrame(out, index=frame.index, columns=frame.columns)
 
 
@@ -102,11 +112,16 @@ def panel_min(frame: pd.DataFrame, window: int) -> pd.DataFrame:
     n_rows, n_cols = arr.shape
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     if n_rows >= window and window > 0:
-        win = sliding_window_view(arr, window, axis=0)
-        cnt = np.sum(np.isfinite(win), axis=2)
-        filled = np.where(np.isfinite(win), win, np.inf)
-        mn = np.min(filled, axis=2)
-        out[window - 1 :] = np.where(cnt >= max(1, window // 2), mn, np.nan)
+        n_win = n_rows - window + 1
+        step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
+        min_p = max(1, window // 2)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            cnt = np.sum(np.isfinite(win), axis=2)
+            filled = np.where(np.isfinite(win), win, np.inf)
+            mn = np.min(filled, axis=2)
+            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_p, mn, np.nan)
     return pd.DataFrame(out, index=frame.index, columns=frame.columns)
 
 
@@ -141,26 +156,31 @@ def _panel_ols_slope_r2(
             pd.DataFrame(slope_out, index=frame.index, columns=frame.columns),
             pd.DataFrame(r2_out, index=frame.index, columns=frame.columns),
         )
-    win = sliding_window_view(arr, window, axis=0)  # (T-w+1, N, w)
-    valid = np.isfinite(win)
-    cnt = np.sum(valid, axis=2)
+    n_win = n_rows - window + 1
+    step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
+    min_p = max(3, window // 2)
     x = np.arange(window, dtype=np.float64)[None, None, :]
     with np.errstate(invalid="ignore", divide="ignore"):
-        x_sum = np.sum(np.where(valid, x, 0.0), axis=2)
-        y_sum = np.sum(np.where(valid, win, 0.0), axis=2)
-        mx = x_sum / cnt
-        my = y_sum / cnt
-        dx = np.where(valid, x - mx[:, :, None], 0.0)
-        dy = np.where(valid, win - my[:, :, None], 0.0)
-        sxx = np.sum(dx * dx, axis=2)
-        syy = np.sum(dy * dy, axis=2)
-        sxy = np.sum(dx * dy, axis=2)
-        slope = np.where(sxx > 1e-12, sxy / sxx, np.nan)
-        r2 = np.where((sxx > 1e-12) & (syy > 1e-12), (sxy * sxy) / (sxx * syy), 0.0)
-        r2 = np.clip(r2, 0.0, 1.0)
-        ok = cnt >= max(3, window // 2)
-        slope_out[window - 1 :] = np.where(ok, slope, np.nan)
-        r2_out[window - 1 :] = np.where(ok, r2, np.nan)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+            valid = np.isfinite(win)
+            cnt = np.sum(valid, axis=2)
+            x_sum = np.sum(np.where(valid, x, 0.0), axis=2)
+            y_sum = np.sum(np.where(valid, win, 0.0), axis=2)
+            mx = x_sum / cnt
+            my = y_sum / cnt
+            dx = np.where(valid, x - mx[:, :, None], 0.0)
+            dy = np.where(valid, win - my[:, :, None], 0.0)
+            sxx = np.sum(dx * dx, axis=2)
+            syy = np.sum(dy * dy, axis=2)
+            sxy = np.sum(dx * dy, axis=2)
+            slope = np.where(sxx > 1e-12, sxy / sxx, np.nan)
+            r2 = np.where((sxx > 1e-12) & (syy > 1e-12), (sxy * sxy) / (sxx * syy), 0.0)
+            r2 = np.clip(r2, 0.0, 1.0)
+            ok = cnt >= min_p
+            slope_out[window - 1 + s0 : window - 1 + s1] = np.where(ok, slope, np.nan)
+            r2_out[window - 1 + s0 : window - 1 + s1] = np.where(ok, r2, np.nan)
     return (
         pd.DataFrame(slope_out, index=frame.index, columns=frame.columns),
         pd.DataFrame(r2_out, index=frame.index, columns=frame.columns),
@@ -328,29 +348,32 @@ def _residual_momentum_12_1(close: pd.DataFrame) -> pd.DataFrame:
     skip = 21
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     if n_rows >= win_len + skip:
-        wr = sliding_window_view(r_arr, win_len, axis=0)  # (T-w+1, N, w)
-        wm = sliding_window_view(m_arr, win_len, axis=0)
-        valid = np.isfinite(wr) & np.isfinite(wm)
-        cnt = np.sum(valid, axis=2)
+        n_eff = n_rows - skip - (win_len - 1)
+        step = _row_chunk_size(n_cols, win_len, bytes_budget=32 * 1024 * 1024)
         with np.errstate(invalid="ignore", divide="ignore"):
-            mr = np.sum(np.where(valid, wr, 0.0), axis=2) / cnt
-            mm = np.sum(np.where(valid, wm, 0.0), axis=2) / cnt
-            dr = np.where(valid, wr - mr[:, :, None], 0.0)
-            dm = np.where(valid, wm - mm[:, :, None], 0.0)
-            var_m = np.sum(dm * dm, axis=2)
-            cov_rm = np.sum(dr * dm, axis=2)
-            beta = np.where(var_m > 1e-12, cov_rm / var_m, 0.0)
-            resid = np.where(valid, wr - beta[:, :, None] * wm, np.nan)
-            mean_res = np.sum(np.where(valid, resid, 0.0), axis=2) / cnt
-            d_res = np.where(valid, resid - mean_res[:, :, None], 0.0)
-            std_res = np.sqrt(
-                np.maximum(np.sum(d_res * d_res, axis=2) / np.maximum(cnt - 1, 1), 0.0)
-            )
-            rmom = np.where(std_res > 1e-12, mean_res / std_res, 0.0)
-            rmom = np.where(cnt >= win_len // 2, rmom, np.nan)
-        # Shift by `skip` days (exclude most recent 21 trading days)
-        end_idx = n_rows - skip
-        out[win_len - 1 + skip :] = rmom[: end_idx - (win_len - 1)]
+            for s0 in range(0, n_eff, step):
+                s1 = min(s0 + step, n_eff)
+                wr = sliding_window_view(r_arr[s0 : s1 + win_len - 1], win_len, axis=0)
+                wm = sliding_window_view(m_arr[s0 : s1 + win_len - 1], win_len, axis=0)
+                valid = np.isfinite(wr) & np.isfinite(wm)
+                cnt = np.sum(valid, axis=2)
+                mr = np.sum(np.where(valid, wr, 0.0), axis=2) / cnt
+                mm = np.sum(np.where(valid, wm, 0.0), axis=2) / cnt
+                dr = np.where(valid, wr - mr[:, :, None], 0.0)
+                dm = np.where(valid, wm - mm[:, :, None], 0.0)
+                var_m = np.sum(dm * dm, axis=2)
+                cov_rm = np.sum(dr * dm, axis=2)
+                beta = np.where(var_m > 1e-12, cov_rm / var_m, 0.0)
+                resid = np.where(valid, wr - beta[:, :, None] * wm, np.nan)
+                mean_res = np.sum(np.where(valid, resid, 0.0), axis=2) / cnt
+                d_res = np.where(valid, resid - mean_res[:, :, None], 0.0)
+                std_res = np.sqrt(
+                    np.maximum(np.sum(d_res * d_res, axis=2) / np.maximum(cnt - 1, 1), 0.0)
+                )
+                rmom = np.where(std_res > 1e-12, mean_res / std_res, 0.0)
+                out[win_len - 1 + skip + s0 : win_len - 1 + skip + s1] = np.where(
+                    cnt >= win_len // 2, rmom, np.nan
+                )
     return pd.DataFrame(out, index=close.index, columns=close.columns)
 
 
@@ -993,29 +1016,30 @@ def _salience_str(close: pd.DataFrame, window: int, delta: float = 0.7) -> pd.Da
     if n_rows < window or window < 3:
         return pd.DataFrame(out, index=close.index, columns=close.columns)
 
-    wr = sliding_window_view(r_arr, window, axis=0)  # (T-w+1, N, w)
-    ws = sliding_window_view(sigma, window, axis=0)
-    valid = np.isfinite(wr) & np.isfinite(ws)
-    cnt = np.sum(valid, axis=2)
-
-    # Descending rank of salience within each window (1 = highest salience)
-    # Invalid entries pushed to -inf so they receive the largest rank
-    s_safe = np.where(valid, ws, -np.inf)
-    order = np.argsort(-s_safe, axis=2)
-    ranks = np.empty_like(order, dtype=np.float64)
-    idx_t = np.arange(order.shape[0])[:, None, None]
-    idx_n = np.arange(order.shape[1])[None, :, None]
-    ranks[idx_t, idx_n, order] = np.arange(1, window + 1, dtype=np.float64)[
-        None, None, :
-    ]
-    w_raw = np.where(valid, delta**ranks, 0.0)
-    w_sum = np.sum(w_raw, axis=2, keepdims=True)
+    n_win = n_rows - window + 1
+    step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
+    min_p = max(3, window // 2)
+    rank_vals = np.arange(1, window + 1, dtype=np.float64)[None, None, :]
+    idx_n = np.arange(n_cols)[None, :, None]
     with np.errstate(invalid="ignore", divide="ignore"):
-        w_norm = np.where(w_sum > 1e-12, w_raw / w_sum, 0.0)
-        str_ret = np.sum(w_norm * np.where(valid, wr, 0.0), axis=2)
-        ew_ret = np.sum(np.where(valid, wr, 0.0), axis=2) / cnt
-        val = str_ret - ew_ret
-        out[window - 1 :] = np.where(cnt >= max(3, window // 2), val, np.nan)
+        for s0 in range(0, n_win, step):
+            s1 = min(s0 + step, n_win)
+            wr = sliding_window_view(r_arr[s0 : s1 + window - 1], window, axis=0)
+            ws = sliding_window_view(sigma[s0 : s1 + window - 1], window, axis=0)
+            valid = np.isfinite(wr) & np.isfinite(ws)
+            cnt = np.sum(valid, axis=2)
+            s_safe = np.where(valid, ws, -np.inf)
+            order = np.argsort(-s_safe, axis=2)
+            ranks = np.empty_like(order, dtype=np.float64)
+            idx_t = np.arange(s1 - s0)[:, None, None]
+            ranks[idx_t, idx_n, order] = rank_vals
+            w_raw = np.where(valid, delta**ranks, 0.0)
+            w_sum = np.sum(w_raw, axis=2, keepdims=True)
+            w_norm = np.where(w_sum > 1e-12, w_raw / w_sum, 0.0)
+            str_ret = np.sum(w_norm * np.where(valid, wr, 0.0), axis=2)
+            ew_ret = np.sum(np.where(valid, wr, 0.0), axis=2) / cnt
+            val = str_ret - ew_ret
+            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_p, val, np.nan)
     return pd.DataFrame(out, index=close.index, columns=close.columns)
 
 
@@ -1144,17 +1168,21 @@ def _max_drawdown_20(close: pd.DataFrame) -> pd.DataFrame:
     window = 20
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     if n_rows >= window:
-        win = sliding_window_view(arr, window, axis=0)  # (T-w+1, N, w)
-        valid = np.isfinite(win) & (win > 0)
-        cnt = np.sum(valid, axis=2)
-        filled = np.where(valid, win, -np.inf)
-        cummax = np.maximum.accumulate(filled, axis=2)
+        n_win = n_rows - window + 1
+        step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
         with np.errstate(invalid="ignore", divide="ignore"):
-            dd = np.where(valid & (cummax > 0), win / cummax - 1.0, np.inf)
-            mdd = np.min(dd, axis=2)
-            out[window - 1 :] = np.where(
-                (cnt >= window // 2) & np.isfinite(mdd), mdd, np.nan
-            )
+            for s0 in range(0, n_win, step):
+                s1 = min(s0 + step, n_win)
+                win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+                valid = np.isfinite(win) & (win > 0)
+                cnt = np.sum(valid, axis=2)
+                filled = np.where(valid, win, -np.inf)
+                cummax = np.maximum.accumulate(filled, axis=2)
+                dd = np.where(valid & (cummax > 0), win / cummax - 1.0, np.inf)
+                mdd = np.min(dd, axis=2)
+                out[window - 1 + s0 : window - 1 + s1] = np.where(
+                    (cnt >= window // 2) & np.isfinite(mdd), mdd, np.nan
+                )
     return pd.DataFrame(out, index=close.index, columns=close.columns)
 
 

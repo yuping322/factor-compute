@@ -199,8 +199,8 @@ def _bbands_lower(close, *, window: int, nbdev: float = 2.0):
 
 
 def _talib_beta(high, low, *, window: int):
-    x = high.pct_change()
-    y = low.pct_change()
+    x = high.pct_change(fill_method=None)
+    y = low.pct_change(fill_method=None)
     sx = qi.ts_sum(x, window=window)
     sy = qi.ts_sum(y, window=window)
     sxy = qi.ts_sum(x * y, window=window)
@@ -261,7 +261,7 @@ def _talib_trix(close, *, window: int):
     e1 = qi.ema_seeded(close, window=window)
     e2 = qi.ema_seeded(e1, window=window, skip=window - 1)
     e3 = qi.ema_seeded(e2, window=window, skip=2 * (window - 1))
-    return e3.pct_change() * 100.0
+    return e3.pct_change(fill_method=None) * 100.0
 
 
 def _talib_t3(close, *, window: int, vfactor: float = 0.7):
