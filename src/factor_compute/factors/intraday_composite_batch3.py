@@ -246,18 +246,15 @@ def _rolling_quantile_arr(
 ) -> np.ndarray:
     n_rows, n_cols = arr.shape
     min_p = window if min_periods is None else min_periods
-    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    if n_rows == 0 or window <= 0:
-        return out
-    for t in range(n_rows):
-        start = max(0, t - window + 1)
-        sub = arr[start : t + 1]
-        for j in range(n_cols):
-            col = sub[:, j]
-            valid = col[np.isfinite(col)]
-            if len(valid) >= min_p:
-                out[t, j] = float(np.quantile(valid, q))
-    return out
+    if n_rows == 0 or n_cols == 0 or window <= 0:
+        return np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    clean = np.where(np.isfinite(arr), arr, np.nan)
+    return (
+        pd.DataFrame(clean)
+        .rolling(window=window, min_periods=min_p)
+        .quantile(q)
+        .to_numpy(dtype=np.float64)
+    )
 
 
 def _rolling_corr_arr(
@@ -1134,18 +1131,35 @@ def _ff3_rolling_60(
         f_smb = smb[sl]
         f_hml = hml[sl]
         f_ok = np.isfinite(f_mkt) & np.isfinite(f_smb) & np.isfinite(f_hml)
-        if np.sum(f_ok) < 20:
+        n_fok = int(np.sum(f_ok))
+        if n_fok < 20:
             continue
         X_full = np.column_stack([ones, f_mkt, f_smb, f_hml])
-        Y_win = ret[sl]
-        for j in range(n_cols):
-            y_j = Y_win[:, j]
-            ok = f_ok & np.isfinite(y_j)
-            n_ok = int(np.sum(ok))
-            if n_ok < 20:
-                continue
-            X = X_full[ok]
-            y = y_j[ok]
+        X_fok = X_full[f_ok]
+        Y_fok = ret[sl][f_ok]  # (n_fok, n_cols)
+        fin_y = np.isfinite(Y_fok)
+        cnt_y = fin_y.sum(axis=0)
+
+        # Fast BLAS path: all columns with complete finite data on f_ok
+        full_cols = np.flatnonzero(cnt_y == n_fok)
+        if len(full_cols) > 0:
+            Y_sub = Y_fok[:, full_cols]
+            beta, _, _, _ = np.linalg.lstsq(X_fok, Y_sub, rcond=None)
+            resid = Y_sub - X_fok @ beta
+            if mode == "ivol":
+                out[t, full_cols] = np.std(resid, axis=0, ddof=1)
+            else:
+                ss_res = np.sum(resid * resid, axis=0)
+                y_c = Y_sub - np.mean(Y_sub, axis=0, keepdims=True)
+                ss_tot = np.sum(y_c * y_c, axis=0)
+                out[t, full_cols] = np.where(ss_tot > 1e-12, ss_res / np.where(ss_tot > 1e-12, ss_tot, 1.0), 1.0)
+
+        # Fallback only for columns with partial NaNs (>= 20 valid obs)
+        part_cols = np.flatnonzero((cnt_y >= 20) & (cnt_y < n_fok))
+        for j in part_cols:
+            ok = fin_y[:, j]
+            X = X_fok[ok]
+            y = Y_fok[ok, j]
             beta, _, _, _ = np.linalg.lstsq(X, y, rcond=None)
             resid = y - X @ beta
             if mode == "ivol":

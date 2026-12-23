@@ -448,11 +448,15 @@ def _industry_group_ids(sw_l1: pd.DataFrame) -> np.ndarray:
                 # Continuous synthetic float panel: bucket into 4 deterministic sectors
                 out[t, valid] = np.floor(np.abs(vals)).astype(np.int64) % 4
         return out
-    # String / object / categorical panel
-    for t in range(n_rows):
-        for j in range(n_cols):
-            out[t, j] = _normalize_sw_cell(raw[t, j])
-    return out
+    # String / object / categorical panel: map unique labels once
+    flat = raw.ravel()
+    codes, uniques = pd.factorize(flat, sort=False)
+    lut = np.array([_normalize_sw_cell(u) for u in uniques], dtype=np.int64)
+    valid_c = codes >= 0
+    out_flat = np.full(flat.shape, -1, dtype=np.int64)
+    if len(lut) > 0 and np.any(valid_c):
+        out_flat[valid_c] = lut[codes[valid_c]]
+    return out_flat.reshape(n_rows, n_cols)
 
 
 def _group_stat_rowwise(
@@ -619,12 +623,8 @@ def _build_industry_dummy_specs() -> list[FactorSpec]:
                 )
                 arr = np.where(code == _target_idx, 1.0, 0.0)
                 return _wrap(arr, sw_l1)
-            out = np.zeros((n_rows, n_cols), dtype=np.float64)
-            for t in range(n_rows):
-                for j in range(n_cols):
-                    if _normalize_sw_cell(raw[t, j]) == _target_idx:
-                        out[t, j] = 1.0
-            return _wrap(out, sw_l1)
+            codes = _industry_group_ids(sw_l1)
+            return _wrap(np.where(codes == _target_idx, 1.0, 0.0), sw_l1)
 
         specs.append(
             _make_spec(
@@ -1282,18 +1282,22 @@ def _audit_opinion_score(opinion: pd.DataFrame) -> pd.DataFrame:
     if np.issubdtype(raw.dtype, np.number):
         arr = raw.astype(np.float64, copy=False)
         return _wrap(np.where(np.isfinite(arr), np.clip(arr, -1.0, 1.0), np.nan), opinion)
-    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    for t in range(n_rows):
-        for j in range(n_cols):
-            val = raw[t, j]
-            if val is None or (isinstance(val, float) and not np.isfinite(val)):
-                continue
-            s = str(val).strip()
-            if s in _AUDIT_OPINION_MAP:
-                out[t, j] = _AUDIT_OPINION_MAP[s]
-            else:
-                out[t, j] = 0.0
-    return _wrap(out, opinion)
+    flat = raw.ravel()
+    codes, uniques = pd.factorize(flat, sort=False)
+    lut = np.array(
+        [
+            np.nan
+            if (u is None or (isinstance(u, float) and not np.isfinite(u)))
+            else _AUDIT_OPINION_MAP.get(str(u).strip(), 0.0)
+            for u in uniques
+        ],
+        dtype=np.float64,
+    )
+    out_flat = np.full(flat.shape, np.nan, dtype=np.float64)
+    valid_c = codes >= 0
+    if len(lut) > 0 and np.any(valid_c):
+        out_flat[valid_c] = lut[codes[valid_c]]
+    return _wrap(out_flat.reshape(n_rows, n_cols), opinion)
 
 
 def _performance_surprise(

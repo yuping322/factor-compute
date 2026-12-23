@@ -8,7 +8,6 @@ compliant with ``tools/check_architecture.py`` (no ``.rolling`` or ``.ewm``).
 from __future__ import annotations
 
 from collections import OrderedDict
-from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pandas as pd
@@ -317,7 +316,7 @@ def compute_chip_panels(
     *,
     n_bins: int = 60,
 ) -> dict[str, pd.DataFrame]:
-    """Compute all 4 triangular-PDF chip panels once and cache by input identity."""
+    """Compute all 4 triangular-PDF chip panels once (vectorized across stocks)."""
 
     key = (
         id(close),
@@ -338,7 +337,6 @@ def compute_chip_panels(
     h_arr = high.reindex_like(close).to_numpy(dtype=np.float64)
     l_arr = low.reindex_like(close).to_numpy(dtype=np.float64)
     t_arr = turnover.reindex_like(close).to_numpy(dtype=np.float64)
-    # Normalize percentage turnover (e.g. 2.5 -> 0.025) if median > 0.5
     finite_t = t_arr[np.isfinite(t_arr) & (t_arr > 0)]
     if len(finite_t) > 0 and float(np.median(finite_t)) > 0.5:
         t_arr = t_arr / 100.0
@@ -349,26 +347,104 @@ def compute_chip_panels(
     ckdw_m = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     prp_m = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
 
-    def _run_col(j: int) -> tuple[int, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-        a, y, k, p = _chip_single_stock(
-            c_arr[:, j], h_arr[:, j], l_arr[:, j], t_arr[:, j], n_bins=n_bins
-        )
-        return j, a, y, k, p
+    min_days = 20
+    if n_rows >= min_days and n_cols > 0:
+        valid_c = np.isfinite(c_arr) & (c_arr > 0)
+        active_cols = np.flatnonzero(valid_c.sum(axis=0) >= min_days)
+        if len(active_cols) > 0:
+            n_grid = max(n_bins, 120)
+            exp_grid = np.exp(np.linspace(-2.5, 2.5, n_grid, dtype=np.float64))
+            # Process stocks in chunks of 512 to keep peak RAM < 10 MB
+            chunk = 512
+            for c0 in range(0, len(active_cols), chunk):
+                cols = active_cols[c0 : c0 + chunk]
+                m = len(cols)
+                cc = c_arr[:, cols]
+                hh = h_arr[:, cols]
+                ll = l_arr[:, cols]
+                tt = t_arr[:, cols]
+                vc = valid_c[:, cols]
 
-    if n_cols >= 8:
-        with ThreadPoolExecutor(max_workers=min(8, n_cols)) as ex:
-            for j, a, y, k, p in ex.map(_run_col, range(n_cols)):
-                asr_m[:, j] = a
-                cyqk_m[:, j] = y
-                ckdw_m[:, j] = k
-                prp_m[:, j] = p
-    else:
-        for j in range(n_cols):
-            _, a, y, k, p = _run_col(j)
-            asr_m[:, j] = a
-            cyqk_m[:, j] = y
-            ckdw_m[:, j] = k
-            prp_m[:, j] = p
+                first_idx = np.argmax(vc, axis=0)
+                p0 = cc[first_idx, np.arange(m)]
+                grid = p0[:, None] * exp_grid[None, :]  # (m, n_grid)
+                chips = np.zeros((m, n_grid), dtype=np.float64)
+                initialized = np.zeros(m, dtype=bool)
+
+                for t in range(n_rows):
+                    c = cc[t]
+                    ok = vc[t]
+                    if not np.any(ok):
+                        continue
+                    h = np.where(np.isfinite(hh[t]) & (hh[t] >= c), hh[t], c)
+                    l = np.where(np.isfinite(ll[t]) & (ll[t] > 0) & (ll[t] <= c), ll[t], c)
+                    tr = np.where(np.isfinite(tt[t]) & (tt[t] > 0), tt[t], 0.01)
+                    tr = np.clip(tr, 0.0005, 0.95)
+
+                    c_col = c[:, None]
+                    h_col = h[:, None]
+                    l_col = l[:, None]
+                    mid_col = 0.5 * (h_col + l_col)
+                    spread_ok = (h > l + 1e-8)
+
+                    d_left = np.maximum(mid_col - l_col, 1e-8)
+                    d_right = np.maximum(h_col - mid_col, 1e-8)
+                    left = np.where((grid >= l_col) & (grid <= mid_col), (grid - l_col) / d_left, 0.0)
+                    right = np.where((grid > mid_col) & (grid <= h_col), (h_col - grid) / d_right, 0.0)
+                    pdf = np.where(spread_ok[:, None], left + right, 0.0)
+
+                    s_pdf = pdf.sum(axis=1)
+                    need_pt = ok & (s_pdf <= 0.0)
+                    if np.any(need_pt):
+                        pt_rows = np.flatnonzero(need_pt)
+                        pt_idx = np.argmin(np.abs(grid[pt_rows] - c_col[pt_rows]), axis=1)
+                        pdf[pt_rows, :] = 0.0
+                        pdf[pt_rows, pt_idx] = 1.0
+                        s_pdf[pt_rows] = 1.0
+
+                    norm_pdf = np.divide(pdf, s_pdf[:, None], out=np.zeros_like(pdf), where=(s_pdf[:, None] > 0))
+                    upd_init = ok & (~initialized)
+                    upd_step = ok & initialized
+                    if np.any(upd_init):
+                        chips[upd_init] = norm_pdf[upd_init]
+                        initialized[upd_init] = True
+                    if np.any(upd_step):
+                        tr_s = tr[upd_step, None]
+                        chips[upd_step] = chips[upd_step] * (1.0 - tr_s) + norm_pdf[upd_step] * tr_s
+
+                    if t < min_days - 1:
+                        continue
+
+                    total = chips.sum(axis=1)
+                    emit = ok & (total > 1e-12)
+                    if not np.any(emit):
+                        continue
+
+                    e_idx = np.flatnonzero(emit)
+                    w = chips[e_idx] / total[e_idx, None]
+                    g_e = grid[e_idx]
+                    c_e = c[e_idx]
+                    c_e_col = c_e[:, None]
+
+                    asr_e = np.sum(np.where((g_e >= c_e_col * 0.9) & (g_e <= c_e_col * 1.1), w, 0.0), axis=1)
+                    cyqk_e = np.sum(np.where(g_e <= c_e_col, w, 0.0), axis=1)
+                    avg_cost = np.sum(w * g_e, axis=1)
+                    valid_avg = avg_cost > 1e-8
+                    ckdw_e = np.where(valid_avg, (c_e - avg_cost) / np.where(valid_avg, avg_cost, 1.0), np.nan)
+
+                    cdf = np.cumsum(w, axis=1)
+                    q10_i = np.minimum(np.sum(cdf < 0.10, axis=1), n_grid - 1)
+                    q90_i = np.minimum(np.sum(cdf < 0.90, axis=1), n_grid - 1)
+                    r_e = np.arange(len(e_idx))
+                    q10 = g_e[r_e, q10_i]
+                    q90 = g_e[r_e, q90_i]
+                    prp_e = np.where(valid_avg, (q90 - q10) / np.where(valid_avg, avg_cost, 1.0), np.nan)
+
+                    out_cols = cols[e_idx]
+                    asr_m[t, out_cols] = asr_e
+                    cyqk_m[t, out_cols] = cyqk_e
+                    ckdw_m[t, out_cols] = ckdw_e
+                    prp_m[t, out_cols] = prp_e
 
     result = {
         "chip_asr": pd.DataFrame(asr_m, index=close.index, columns=close.columns),

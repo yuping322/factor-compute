@@ -1045,56 +1045,78 @@ def _as_of_panel(
         raise QDataProviderError(f"qdata PIT field {value_field!r} has no publication dates")
 
     symbols = list(dict.fromkeys(str(s) for s in instruments)) if instruments else sorted(data["symbol"].dropna().unique())
+    sym_to_col = {s: i for i, s in enumerate(symbols)}
     valid = data.dropna(subset=[date_field, "pub_date", value_field])
     eval_ns = evaluation_dates.asi8
-    result_cols: dict[str, np.ndarray] = {}
+    n_eval = len(eval_ns)
+    n_syms = len(symbols)
+    out_mat = np.full((n_eval, n_syms), np.nan, dtype=np.float64)
 
-    if not valid.empty:
-        valid = valid.copy()
-        d_ns = valid[date_field].astype("int64").to_numpy()
-        p_ns = valid["pub_date"].astype("int64").to_numpy()
-        valid["_eff"] = np.maximum(d_ns, p_ns)
-        valid["_d"] = d_ns
-        valid["_p"] = p_ns
-        valid = valid.sort_values(["symbol", "_eff", "_d", "_p"], kind="mergesort")
+    if not valid.empty and n_eval > 0 and n_syms > 0:
+        v_all = pd.to_numeric(valid[value_field], errors="coerce").to_numpy(dtype=np.float64)
+        fin_mask = np.isfinite(v_all)
+        if np.any(fin_mask):
+            sym_codes = valid["symbol"].map(sym_to_col).to_numpy(dtype=np.float64)
+            keep = fin_mask & np.isfinite(sym_codes)
+            if np.any(keep):
+                sc = sym_codes[keep].astype(np.int64)
+                d_ns = valid[date_field].astype("int64").to_numpy()[keep]
+                p_ns = valid["pub_date"].astype("int64").to_numpy()[keep]
+                eff_all = np.maximum(d_ns, p_ns)
+                val_all = v_all[keep]
 
-        for sym, grp in valid.groupby("symbol", sort=False):
-            eff = grp["_eff"].to_numpy()
-            d_arr = grp["_d"].to_numpy()
-            p_arr = grp["_p"].to_numpy()
-            v_arr = pd.to_numeric(grp[value_field], errors="coerce").to_numpy(dtype=float)
+                order = np.lexsort((p_ns, d_ns, eff_all, sc))
+                sc = sc[order]
+                eff_all = eff_all[order]
+                d_ns = d_ns[order]
+                p_ns = p_ns[order]
+                val_all = val_all[order]
 
-            win_eff: list[int] = []
-            win_val: list[float] = []
-            best_d = -1
-            best_p = -1
-            for e_i, d_i, p_i, v_i in zip(eff, d_arr, p_arr, v_arr):
-                if np.isnan(v_i):
-                    continue
-                if (d_i > best_d) or (d_i == best_d and p_i >= best_p):
-                    best_d = d_i
-                    best_p = p_i
-                    if win_eff and win_eff[-1] == e_i:
-                        win_val[-1] = v_i
+                splits = np.flatnonzero(np.diff(sc)) + 1
+                starts = np.concatenate(([0], splits))
+                ends = np.concatenate((splits, [len(sc)]))
+
+                for s0, s1 in zip(starts, ends):
+                    col_idx = int(sc[s0])
+                    eff = eff_all[s0:s1]
+                    d_arr = d_ns[s0:s1]
+                    v_arr = val_all[s0:s1]
+                    if s1 - s0 == 1:
+                        eff_np = eff
+                        val_np = v_arr
+                    elif np.all(d_arr[1:] >= d_arr[:-1]) and np.all(eff[1:] > eff[:-1]):
+                        # Fast path (99%+ of stocks): strictly increasing eff & non-decreasing report_date
+                        eff_np = eff
+                        val_np = v_arr
                     else:
-                        win_eff.append(e_i)
-                        win_val.append(v_i)
+                        p_arr = p_ns[s0:s1]
+                        win_eff: list[int] = []
+                        win_val: list[float] = []
+                        best_d = -1
+                        best_p = -1
+                        for k in range(len(eff)):
+                            d_i = int(d_arr[k])
+                            p_i = int(p_arr[k])
+                            if (d_i > best_d) or (d_i == best_d and p_i >= best_p):
+                                best_d = d_i
+                                best_p = p_i
+                                e_i = int(eff[k])
+                                if win_eff and win_eff[-1] == e_i:
+                                    win_val[-1] = float(v_arr[k])
+                                else:
+                                    win_eff.append(e_i)
+                                    win_val.append(float(v_arr[k]))
+                        if not win_eff:
+                            continue
+                        eff_np = np.asarray(win_eff, dtype=np.int64)
+                        val_np = np.asarray(win_val, dtype=np.float64)
 
-            if not win_eff:
-                continue
-            eff_np = np.asarray(win_eff, dtype=np.int64)
-            val_np = np.asarray(win_val, dtype=float)
-            idx = np.searchsorted(eff_np, eval_ns, side="right") - 1
-            col = np.full(len(eval_ns), np.nan, dtype=float)
-            mask = idx >= 0
-            col[mask] = val_np[idx[mask]]
-            result_cols[str(sym)] = col
+                    idx = np.searchsorted(eff_np, eval_ns, side="right") - 1
+                    mask = idx >= 0
+                    if np.any(mask):
+                        out_mat[mask, col_idx] = val_np[idx[mask]]
 
-    out_data = {
-        sym: result_cols.get(sym, np.full(len(eval_ns), np.nan, dtype=float))
-        for sym in symbols
-    }
-    output = pd.DataFrame(out_data, index=evaluation_dates, dtype=float)
+    output = pd.DataFrame(out_mat, index=evaluation_dates, columns=symbols, dtype=float)
     output.columns.name = None
     return output
 
