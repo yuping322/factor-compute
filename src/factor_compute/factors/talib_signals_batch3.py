@@ -146,27 +146,42 @@ def _rolling_var_2d(arr: np.ndarray, window: int, ddof: int = 0) -> np.ndarray:
 def _rolling_std_2d(arr: np.ndarray, window: int, ddof: int = 0) -> np.ndarray:
     n_rows, n_cols = arr.shape
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    sw = _sliding_view(arr, window)
-    if sw is not None:
-        out[window - 1 :] = np.std(sw, axis=-1, ddof=ddof)
+    if window <= 0 or n_rows < window:
+        return out
+    n_win = n_rows - window + 1
+    step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
+    for s0 in range(0, n_win, step):
+        s1 = min(n_win, s0 + step)
+        sw = np.lib.stride_tricks.sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+        out[window - 1 + s0 : window - 1 + s1] = np.std(sw, axis=-1, ddof=ddof)
     return out
 
 
 def _rolling_max_2d(arr: np.ndarray, window: int) -> np.ndarray:
     n_rows, n_cols = arr.shape
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    sw = _sliding_view(arr, window)
-    if sw is not None:
-        out[window - 1 :] = np.max(sw, axis=-1)
+    if window <= 0 or n_rows < window:
+        return out
+    n_win = n_rows - window + 1
+    step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
+    for s0 in range(0, n_win, step):
+        s1 = min(n_win, s0 + step)
+        sw = np.lib.stride_tricks.sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+        out[window - 1 + s0 : window - 1 + s1] = np.max(sw, axis=-1)
     return out
 
 
 def _rolling_min_2d(arr: np.ndarray, window: int) -> np.ndarray:
     n_rows, n_cols = arr.shape
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    sw = _sliding_view(arr, window)
-    if sw is not None:
-        out[window - 1 :] = np.min(sw, axis=-1)
+    if window <= 0 or n_rows < window:
+        return out
+    n_win = n_rows - window + 1
+    step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
+    for s0 in range(0, n_win, step):
+        s1 = min(n_win, s0 + step)
+        sw = np.lib.stride_tricks.sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
+        out[window - 1 + s0 : window - 1 + s1] = np.min(sw, axis=-1)
     return out
 
 
@@ -174,12 +189,17 @@ def _rolling_argmax_2d(arr: np.ndarray, window: int) -> np.ndarray:
     """Position in ``[0, window-1]`` of the window maximum (0=oldest, W-1=current)."""
     n_rows, n_cols = arr.shape
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    sw = _sliding_view(arr, window)
-    if sw is not None:
+    if window <= 0 or n_rows < window:
+        return out
+    n_win = n_rows - window + 1
+    step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
+    for s0 in range(0, n_win, step):
+        s1 = min(n_win, s0 + step)
+        sw = np.lib.stride_tricks.sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
         valid = np.all(np.isfinite(sw), axis=-1)
         safe = np.where(np.isfinite(sw), sw, -np.inf)
         idx = np.argmax(safe, axis=-1).astype(np.float64)
-        out[window - 1 :] = np.where(valid, idx, np.nan)
+        out[window - 1 + s0 : window - 1 + s1] = np.where(valid, idx, np.nan)
     return out
 
 
@@ -187,12 +207,17 @@ def _rolling_argmin_2d(arr: np.ndarray, window: int) -> np.ndarray:
     """Position in ``[0, window-1]`` of the window minimum (0=oldest, W-1=current)."""
     n_rows, n_cols = arr.shape
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    sw = _sliding_view(arr, window)
-    if sw is not None:
+    if window <= 0 or n_rows < window:
+        return out
+    n_win = n_rows - window + 1
+    step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
+    for s0 in range(0, n_win, step):
+        s1 = min(n_win, s0 + step)
+        sw = np.lib.stride_tricks.sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
         valid = np.all(np.isfinite(sw), axis=-1)
         safe = np.where(np.isfinite(sw), sw, np.inf)
         idx = np.argmin(safe, axis=-1).astype(np.float64)
-        out[window - 1 :] = np.where(valid, idx, np.nan)
+        out[window - 1 + s0 : window - 1 + s1] = np.where(valid, idx, np.nan)
     return out
 
 
@@ -370,16 +395,20 @@ def _cci_2d(
     tp = (high + low + close) / 3.0
     n_rows, n_cols = tp.shape
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    sw = _sliding_view(tp, window)
-    if sw is None:
+    if window <= 0 or n_rows < window:
         return out
-    mean_tp = np.mean(sw, axis=-1)
-    mad = np.mean(np.abs(sw - mean_tp[..., None]), axis=-1)
-    denom = 0.015 * mad
+    n_win = n_rows - window + 1
+    step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
     with np.errstate(divide="ignore", invalid="ignore"):
-        out[window - 1 :] = np.where(
-            np.abs(denom) > 1e-12, (tp[window - 1 :] - mean_tp) / denom, 0.0
-        )
+        for s0 in range(0, n_win, step):
+            s1 = min(n_win, s0 + step)
+            sw = np.lib.stride_tricks.sliding_window_view(tp[s0 : s1 + window - 1], window, axis=0)
+            mean_tp = np.mean(sw, axis=-1)
+            mad = np.mean(np.abs(sw - mean_tp[..., None]), axis=-1)
+            denom = 0.015 * mad
+            out[window - 1 + s0 : window - 1 + s1] = np.where(
+                np.abs(denom) > 1e-12, (tp[window - 1 + s0 : window - 1 + s1] - mean_tp) / denom, 0.0
+            )
     return out
 
 
@@ -489,17 +518,21 @@ def _linreg_components_2d(
     n_rows, n_cols = close.shape
     slope = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     intercept = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    sw = _sliding_view(close, window)
-    if sw is None:
+    if window <= 0 or n_rows < window:
         return slope, intercept
     x = np.arange(window, dtype=np.float64)
     x_mean = (window - 1.0) / 2.0
     x_c = x - x_mean
     denom = float(np.sum(x_c * x_c))
-    y_mean = np.mean(sw, axis=-1)
-    sl = np.tensordot(sw, x_c, axes=([-1], [0])) / denom
-    slope[window - 1 :] = sl
-    intercept[window - 1 :] = y_mean - sl * x_mean
+    n_win = n_rows - window + 1
+    step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
+    for s0 in range(0, n_win, step):
+        s1 = min(n_win, s0 + step)
+        sw = np.lib.stride_tricks.sliding_window_view(close[s0 : s1 + window - 1], window, axis=0)
+        y_mean = np.mean(sw, axis=-1)
+        sl = np.tensordot(sw, x_c, axes=([-1], [0])) / denom
+        slope[window - 1 + s0 : window - 1 + s1] = sl
+        intercept[window - 1 + s0 : window - 1 + s1] = y_mean - sl * x_mean
     return slope, intercept
 
 
