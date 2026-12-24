@@ -29,7 +29,7 @@ def _cgo_panel(
 
     # Process in bounded time chunks so 9Y Full-A never allocates multi-GB 3D tensors
     n_win = n_rows - window + 1
-    chunk = 64
+    chunk = max(1, int(4_000_000 // max(1, n_cols * window)))
     for c0 in range(0, n_win, chunk):
         c1 = min(c0 + chunk, n_win)
         wp = sliding_window_view(p[c0 : c1 + window - 1], window, axis=0)

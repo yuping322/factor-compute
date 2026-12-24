@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from numpy.lib.stride_tricks import sliding_window_view
 
 from factor_compute.factors._panel_ops import (
     cross_sectional_rank_pct,
@@ -44,25 +43,12 @@ def _rolling_extrema_2d(
     a: np.ndarray, window: int, mode: str, min_periods: int = 5
 ) -> np.ndarray:
     t, n = a.shape
-    out = np.full((t, n), np.nan, dtype=np.float64)
     if t == 0 or window <= 0:
-        return out
-    is_max = mode == "max"
-    fill_val = -np.inf if is_max else np.inf
-    for i in range(min(window - 1, t)):
-        sl = a[: i + 1]
-        cnt = np.sum(np.isfinite(sl), axis=0)
-        ok = cnt >= min_periods
-        if np.any(ok):
-            out[i, ok] = np.nanmax(sl[:, ok], axis=0) if is_max else np.nanmin(sl[:, ok], axis=0)
-    if t >= window:
-        win = sliding_window_view(a, window_shape=window, axis=0)
-        cnt = np.sum(np.isfinite(win), axis=2)
-        ok = cnt >= min_periods
-        filled = np.where(np.isfinite(win), win, fill_val)
-        ext = np.max(filled, axis=2) if is_max else np.min(filled, axis=2)
-        out[window - 1 :] = np.where(ok, ext, np.nan)
-    return out
+        return np.full((t, n), np.nan, dtype=np.float64)
+    clean = np.where(np.isfinite(a), a, np.nan)
+    rol = pd.DataFrame(clean).rolling(window, min_periods=min_periods)
+    res = rol.max() if mode == "max" else rol.min()
+    return res.to_numpy(dtype=np.float64, copy=True)
 
 
 def _cond_st_net_cash_to_mv(

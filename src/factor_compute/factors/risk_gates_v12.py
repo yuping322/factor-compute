@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from numpy.lib.stride_tricks import sliding_window_view
 
 from factor_compute.model import FactorSpec
 
@@ -54,34 +53,30 @@ def _rolling_sum_2d(a: np.ndarray, window: int, min_periods: int = 1) -> np.ndar
 
 def _rolling_max_2d(a: np.ndarray, window: int, min_periods: int = 20) -> np.ndarray:
     t, n = a.shape
-    out = np.full((t, n), np.nan, dtype=np.float64)
     if t == 0 or window <= 0:
-        return out
-    for i in range(min(window - 1, t)):
-        sl = a[: i + 1]
-        cnt = np.sum(np.isfinite(sl), axis=0)
-        ok = cnt >= min_periods
-        if np.any(ok):
-            out[i, ok] = np.nanmax(sl[:, ok], axis=0)
-    if t >= window:
-        win = sliding_window_view(a, window_shape=window, axis=0)  # (t-w+1, n, w)
-        cnt = np.sum(np.isfinite(win), axis=2)
-        ok = cnt >= min_periods
-        filled = np.where(np.isfinite(win), win, -np.inf)
-        mx = np.max(filled, axis=2)
-        out[window - 1 :] = np.where(ok, mx, np.nan)
-    return out
+        return np.full((t, n), np.nan, dtype=np.float64)
+    clean = np.where(np.isfinite(a), a, np.nan)
+    return pd.DataFrame(clean).rolling(window, min_periods=min_periods).max().to_numpy(dtype=np.float64, copy=True)
 
 
 def _is_financial_mask(industry: pd.DataFrame) -> np.ndarray:
     vals = industry.to_numpy(dtype=object, copy=False)
-    mask = np.zeros(vals.shape, dtype=bool)
-    for r in range(vals.shape[0]):
-        for c in range(vals.shape[1]):
-            v = vals[r, c]
-            if v is not None and str(v).strip() in _FINANCIAL_SW_L1:
-                mask[r, c] = True
-    return mask
+    flat = vals.ravel()
+    uniques, inv = np.unique(
+        [str(v).strip() if v is not None else "" for v in flat],
+        return_inverse=True,
+    ) if flat.size <= 200_000 else (None, None)
+    if uniques is not None:
+        hit = np.isin(uniques, list(_FINANCIAL_SW_L1))
+        return hit[inv].reshape(vals.shape)
+    # Fast vectorized path for large 10Y panels: factorize unique values via pandas
+    s = pd.Series(flat)
+    codes, cats = pd.factorize(s, sort=False)
+    hit = np.array([isinstance(c, str) and c.strip() in _FINANCIAL_SW_L1 for c in cats], dtype=bool)
+    mask = np.zeros(flat.size, dtype=bool)
+    valid = codes >= 0
+    mask[valid] = hit[codes[valid]]
+    return mask.reshape(vals.shape)
 
 
 def _gate_insider_net_sell_20d(
