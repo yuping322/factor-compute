@@ -39,11 +39,29 @@ _OUT = Path(__file__).parents[1] / "tests" / "data" / "factor_values_snapshot.js
 _NON_FINITE_SENTINEL = np.float64(1e18)
 
 
+def _canonicalize_sigfigs(values: np.ndarray, *, sig: int = 6) -> np.ndarray:
+    """Canonicalize finite values to ``sig`` significant digits (scale-invariant)."""
+    out = np.full(values.shape, _NON_FINITE_SENTINEL, dtype=np.float64)
+    finite = np.isfinite(values)
+    if not np.any(finite):
+        return out
+    v_fin = values[finite]
+    canon = np.zeros_like(v_fin, dtype=np.float64)
+    nonzero = np.abs(v_fin) >= 1e-12
+    if np.any(nonzero):
+        v_nz = v_fin[nonzero]
+        exp = np.floor(np.log10(np.abs(v_nz)))
+        scale = np.power(10.0, (sig - 1) - exp)
+        rounded = np.round(v_nz * scale) / scale
+        canon[nonzero] = np.where(rounded == 0.0, 0.0, rounded)
+    out[finite] = np.where(canon == 0.0, 0.0, canon)
+    return out
+
+
 def _fingerprint(result: pd.Series | pd.DataFrame) -> dict:
     frame = result.to_frame() if isinstance(result, pd.Series) else result
     values = frame.to_numpy(dtype=float, na_value=np.nan)
-    rounded = np.round(values, 9)
-    canon = np.where(np.isfinite(rounded), rounded, _NON_FINITE_SENTINEL)
+    canon = _canonicalize_sigfigs(values, sig=6)
     digest = hashlib.sha256(canon.tobytes()).hexdigest()
     return {
         "columns": [str(c) for c in frame.columns],

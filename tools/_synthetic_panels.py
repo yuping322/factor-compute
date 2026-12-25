@@ -57,7 +57,9 @@ def synthetic_panels() -> dict[str, pd.DataFrame]:
 
     log_returns = rng.normal(0.0002, 0.02, size=(n, k))
     close = pd.DataFrame(
-        100.0 * np.exp(np.cumsum(log_returns, axis=0)), index=dates, columns=SYMBOLS
+        np.round(100.0 * np.exp(np.cumsum(log_returns, axis=0)), 4),
+        index=dates,
+        columns=SYMBOLS,
     )
     open_ = close.shift(1).bfill() * (1 + rng.normal(0, 0.003, size=(n, k)))
     intraday_range = close.abs() * rng.uniform(0.005, 0.02, size=(n, k))
@@ -72,7 +74,9 @@ def synthetic_panels() -> dict[str, pd.DataFrame]:
         columns=SYMBOLS,
     )
     volume = pd.DataFrame(
-        rng.lognormal(14, 0.5, size=(n, k)), index=dates, columns=SYMBOLS
+        np.round(rng.lognormal(14, 0.5, size=(n, k)), 2),
+        index=dates,
+        columns=SYMBOLS,
     )
     amount = volume * close
     turnover_rate = pd.DataFrame(
