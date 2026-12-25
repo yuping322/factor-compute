@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping, Sequence
 
 import pandas as pd
@@ -37,7 +38,7 @@ def get_factors(
 
 def get_factors_from_qdata(
     names: Sequence[str] | str,
-    qdata_root: str,
+    qdata_root: str | None = None,
     *,
     snapshot: str = "latest",
     start: str | None = None,
@@ -50,8 +51,11 @@ def get_factors_from_qdata(
 
     from .qdata_provider import QDataPanelProvider
 
+    resolved_root = qdata_root or os.environ.get("QDATA_ROOT") or os.environ.get("QDATA_MARKET_DATA_DIR")
+    if not resolved_root:
+        raise ValueError("qdata_root is required unless QDATA_ROOT or QDATA_MARKET_DATA_DIR is set")
     provider = QDataPanelProvider.from_root(
-        qdata_root,
+        resolved_root,
         snapshot=snapshot,
         instruments=symbols or (),
         strict=strict,

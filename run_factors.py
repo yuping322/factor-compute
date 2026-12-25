@@ -46,12 +46,32 @@ def _csv_values(value: str | None) -> tuple[str, ...]:
     return tuple(dict.fromkeys(item.strip() for item in value.split(",") if item.strip()))
 
 
+def _resolve_default_qdata_root() -> str | None:
+    return os.environ.get("QDATA_ROOT") or os.environ.get("QDATA_MARKET_DATA_DIR")
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--provider",
+        choices=("qdata", "parquet", "tushare", "composite"),
+        default=os.environ.get("FACTOR_COMPUTE_PROVIDER", "qdata"),
+        help="data provider backend (default: qdata; fallbacks: parquet, tushare, composite)",
+    )
+    parser.add_argument(
         "--qdata-root",
-        default=os.environ.get("QDATA_ROOT"),
-        help="qdata root containing committed snapshots (or QDATA_ROOT)",
+        default=_resolve_default_qdata_root(),
+        help="qdata root containing committed snapshots (or QDATA_ROOT / QDATA_MARKET_DATA_DIR)",
+    )
+    parser.add_argument(
+        "--parquet-root",
+        default=None,
+        help="fallback Parquet store root when --provider is parquet or composite (defaults to --qdata-root)",
+    )
+    parser.add_argument(
+        "--tushare-token",
+        default=None,
+        help="Tushare Pro token when --provider is tushare or composite (or TUSHARE_TOKEN)",
     )
     parser.add_argument(
         "--snapshot", default="latest", help="snapshot id, default: latest"
@@ -175,22 +195,57 @@ def _write_result(frame: pd.DataFrame, path: Path) -> None:
         raise ValueError("--save must end in .parquet, .pq, or .csv")
 
 
+def _build_provider(args: argparse.Namespace, symbols: tuple[str, ...]):
+    from factor_compute import QDataPanelProvider
+    from factor_compute.parquet_tushare_provider import (
+        CompositePanelProvider,
+        ParquetStorePanelProvider,
+        TusharePanelProvider,
+    )
+
+    provider_name = getattr(args, "provider", "qdata") or "qdata"
+    if provider_name == "qdata":
+        qdata_root = args.qdata_root or _resolve_default_qdata_root()
+        if not qdata_root:
+            raise ValueError(
+                "--qdata-root is required for default provider 'qdata' unless "
+                "QDATA_ROOT or QDATA_MARKET_DATA_DIR is set (or switch with --provider)"
+            )
+        return QDataPanelProvider.from_root(
+            qdata_root,
+            snapshot=args.snapshot,
+            instruments=symbols,
+            strict=not args.no_strict,
+        )
+    if provider_name == "parquet":
+        parquet_root = getattr(args, "parquet_root", None) or args.qdata_root or _resolve_default_qdata_root()
+        if not parquet_root:
+            raise ValueError("--parquet-root or --qdata-root is required for --provider parquet")
+        return ParquetStorePanelProvider(parquet_root, instruments=symbols)
+    if provider_name == "tushare":
+        return TusharePanelProvider(token=getattr(args, "tushare_token", None), instruments=symbols)
+    if provider_name == "composite":
+        parquet_root = getattr(args, "parquet_root", None) or args.qdata_root or _resolve_default_qdata_root()
+        if not parquet_root:
+            raise ValueError("--parquet-root or --qdata-root is required for --provider composite")
+        return CompositePanelProvider(
+            [
+                ParquetStorePanelProvider(parquet_root, instruments=symbols),
+                TusharePanelProvider(token=getattr(args, "tushare_token", None), instruments=symbols),
+            ]
+        )
+    raise ValueError(f"unsupported provider: {provider_name!r}")
+
+
 def run(args: argparse.Namespace) -> int:
-    if not args.qdata_root:
-        raise ValueError("--qdata-root is required unless QDATA_ROOT is set")
     if pd.Timestamp(args.start) > pd.Timestamp(args.end):
         raise ValueError("--start must be on or before --end")
 
     _add_local_sources()
-    from factor_compute import CATALOG, QDataPanelProvider, get_factors
+    from factor_compute import CATALOG, get_factors
 
     symbols = _csv_values(args.symbols)
-    provider = QDataPanelProvider.from_root(
-        args.qdata_root,
-        snapshot=args.snapshot,
-        instruments=symbols,
-        strict=not args.no_strict,
-    )
+    provider = _build_provider(args, symbols)
     names = _factor_names(args, CATALOG)
     selected, skipped = _select_names(
         names,
@@ -210,7 +265,7 @@ def run(args: argparse.Namespace) -> int:
         provider, lookbacks, args.start, args.end
     )
 
-    print(f"qdata snapshot: {provider.snapshot_id}")
+    print(f"provider: {getattr(args, 'provider', 'qdata')} (snapshot: {getattr(provider, 'snapshot_id', 'n/a')})")
     print(f"evaluation range: {args.start} -> {args.end}")
     print(f"symbols: {args.symbols or 'all'}")
     print(f"coverage: {'partial allowed' if args.no_strict else 'strict'}")
