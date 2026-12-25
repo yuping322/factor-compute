@@ -1733,6 +1733,43 @@
     "cr_mr_5d",
     "cr_lf_3d",
     "cd_gr_5d",
+    "gate_insider_net_sell_20d",
+    "gate_pledge_ratio_high",
+    "gate_pledge_margin_call_risk",
+    "gate_goodwill_to_equity",
+    "gate_double_high_cash_debt",
+    "gate_audit_opinion_nonstandard",
+    "gate_ar_inv_surge_anomaly",
+    "gate_ocf_ni_divergence_2q",
+    "gate_deducted_loss_streak_2y",
+    "cons_eps_fy1_fy2_rev_accel_20_60",
+    "cons_eps_disp_conv_rev_20d",
+    "cons_target_upside_vol_adj_20d",
+    "cons_report_surge_price_unreacted_20d",
+    "cl_lead_lag_cross_mom_5_20",
+    "cl_rel_ep_divergence",
+    "cl_rel_rev_growth_spread",
+    "cl_mom_crowding_fade_20d",
+    "cl_flow_diffusion_10d",
+    "cl_residual_alpha_stability_60d",
+    "cond_st_net_cash_to_mv",
+    "cond_st_cash_moat_low_lev",
+    "cond_st_left_tail_cvar_resilience_60d",
+    "cond_st_liquidity_buffer_amihud_20d",
+    "cond_ro_mainline_dominance_20d",
+    "cond_ro_vol_contraction_breakout_15d",
+    "chip_lhb_inst_vs_retail_20d",
+    "chip_inst_crowding_change_60d",
+    "chip_inst_breadth_concentration_60d",
+    "chip_lockup_overhang_ratio_60d",
+    "fund_fcf_to_ev_pit",
+    "fund_capex_to_dep_inflection_pit",
+    "fund_contract_liab_to_rev_chg_pit",
+    "fund_cash_sales_quality_pit",
+    "macro_beta_bond10y_60d",
+    "macro_beta_usdcny_60d",
+    "macro_beta_term_spread_60d",
+    "macro_beta_shibor3m_60d",
     "raw_daily_close_lag0",
     "raw_daily_close_lag1",
     "raw_daily_close_lag2",
@@ -3560,6 +3597,10 @@
     "chip_ckdw": "chip_ckdw",
     "chip_cost_depth": "chip_cost_depth",
     "chip_cyqk_c": "chip_cyqk_c",
+    "chip_inst_breadth_concentration_60d": "chip_inst_breadth_concentration_60d",
+    "chip_inst_crowding_change_60d": "chip_inst_crowding_change_60d",
+    "chip_lhb_inst_vs_retail_20d": "chip_lhb_inst_vs_retail_20d",
+    "chip_lockup_overhang_ratio_60d": "chip_lockup_overhang_ratio_60d",
     "chip_prp": "chip_prp",
     "chip_turnover_z": "chip_turnover_z",
     "chip_vwap_gap_20d": "chip_vwap_gap_20d",
@@ -3569,10 +3610,16 @@
     "ckdw": "chip_ckdw",
     "cl_centrality_inv": "cl_centrality_inv",
     "cl_cohesion_rev_20d": "cl_cohesion_rev_20d",
+    "cl_flow_diffusion_10d": "cl_flow_diffusion_10d",
+    "cl_lead_lag_cross_mom_5_20": "cl_lead_lag_cross_mom_5_20",
+    "cl_mom_crowding_fade_20d": "cl_mom_crowding_fade_20d",
+    "cl_rel_ep_divergence": "cl_rel_ep_divergence",
+    "cl_rel_rev_growth_spread": "cl_rel_rev_growth_spread",
     "cl_resid_low_turn": "cl_resid_low_turn",
     "cl_resid_low_turn_vol": "cl_resid_low_turn_vol",
     "cl_resid_low_vol": "cl_resid_low_vol",
     "cl_resid_rev_20d": "cl_resid_rev_20d",
+    "cl_residual_alpha_stability_60d": "cl_residual_alpha_stability_60d",
     "clo_5d_60d": "clo_5d_60d",
     "close": "close",
     "close_cross_rank": "close_cross_rank",
@@ -3611,12 +3658,22 @@
     "cond_rf_repurchase_intensity": "cond_rf_repurchase_intensity",
     "cond_rf_shareholder_concentration_change": "cond_rf_shareholder_concentration_change",
     "cond_ro_breakout_efficiency_20d": "cond_ro_breakout_efficiency_20d",
+    "cond_ro_mainline_dominance_20d": "cond_ro_mainline_dominance_20d",
     "cond_ro_margin_buy_momentum_10d": "cond_ro_margin_buy_momentum_10d",
     "cond_ro_retail_crowd_fade_10d": "cond_ro_retail_crowd_fade_10d",
     "cond_ro_super_large_flow_accel_10d": "cond_ro_super_large_flow_accel_10d",
     "cond_ro_up_vol_skew_20d": "cond_ro_up_vol_skew_20d",
+    "cond_ro_vol_contraction_breakout_15d": "cond_ro_vol_contraction_breakout_15d",
+    "cond_st_cash_moat_low_lev": "cond_st_cash_moat_low_lev",
+    "cond_st_left_tail_cvar_resilience_60d": "cond_st_left_tail_cvar_resilience_60d",
+    "cond_st_liquidity_buffer_amihud_20d": "cond_st_liquidity_buffer_amihud_20d",
+    "cond_st_net_cash_to_mv": "cond_st_net_cash_to_mv",
     "cons": "news_consensus",
     "cons_60": "consolidation_60",
+    "cons_eps_disp_conv_rev_20d": "cons_eps_disp_conv_rev_20d",
+    "cons_eps_fy1_fy2_rev_accel_20_60": "cons_eps_fy1_fy2_rev_accel_20_60",
+    "cons_report_surge_price_unreacted_20d": "cons_report_surge_price_unreacted_20d",
+    "cons_target_upside_vol_adj_20d": "cons_target_upside_vol_adj_20d",
     "consensus_coverage_change_20d": "consensus_coverage_change_20d",
     "consensus_dispersion_change_20d": "consensus_dispersion_change_20d",
     "consensus_eps_revision_20d": "consensus_eps_revision_20d",
@@ -3936,6 +3993,10 @@
     "force_index_ma": "force_index_ma",
     "forward_earnings_yield": "predicted_earnings_to_price_ratio",
     "fscore": "F_SCORE",
+    "fund_capex_to_dep_inflection_pit": "fund_capex_to_dep_inflection_pit",
+    "fund_cash_sales_quality_pit": "fund_cash_sales_quality_pit",
+    "fund_contract_liab_to_rev_chg_pit": "fund_contract_liab_to_rev_chg_pit",
+    "fund_fcf_to_ev_pit": "fund_fcf_to_ev_pit",
     "future_return_1d": "future_return_1d",
     "fx_beta": "fx_beta",
     "fx_ts_mom": "fx_ts_momentum",
@@ -3945,6 +4006,15 @@
     "g/pe": "G_PER",
     "g_per": "G_PER",
     "garman_klass_vol_20": "garman_klass_vol_20",
+    "gate_ar_inv_surge_anomaly": "gate_ar_inv_surge_anomaly",
+    "gate_audit_opinion_nonstandard": "gate_audit_opinion_nonstandard",
+    "gate_deducted_loss_streak_2y": "gate_deducted_loss_streak_2y",
+    "gate_double_high_cash_debt": "gate_double_high_cash_debt",
+    "gate_goodwill_to_equity": "gate_goodwill_to_equity",
+    "gate_insider_net_sell_20d": "gate_insider_net_sell_20d",
+    "gate_ocf_ni_divergence_2q": "gate_ocf_ni_divergence_2q",
+    "gate_pledge_margin_call_risk": "gate_pledge_margin_call_risk",
+    "gate_pledge_ratio_high": "gate_pledge_ratio_high",
     "gdhs_low_vol_20d": "gdhs_low_vol_20d",
     "gdp_yoy": "gdp_yoy",
     "gdp同比": "gdp_yoy",
@@ -4262,6 +4332,10 @@
     "macd_talib": "talib_MACD",
     "macdc": "macdc",
     "machinery": "machinery",
+    "macro_beta_bond10y_60d": "macro_beta_bond10y_60d",
+    "macro_beta_shibor3m_60d": "macro_beta_shibor3m_60d",
+    "macro_beta_term_spread_60d": "macro_beta_term_spread_60d",
+    "macro_beta_usdcny_60d": "macro_beta_usdcny_60d",
     "macro_composite": "macro_composite",
     "macro_composite_z": "macro_composite_z",
     "macro_defensive_composite": "macro_defensive_composite",
@@ -6870,7 +6944,7 @@
     "龙虎榜跟随机构": "dt_follow_inst"
   },
   "migration_report": {
-    "active_specs": 2876,
+    "active_specs": 2913,
     "legacy_alias_entries": 2852,
     "legacy_literal_names": 2919,
     "legacy_registration_records": 2960,
@@ -6880,7 +6954,7 @@
     "manifest_unresolved": 41,
     "pending_specs": 0,
     "provider_specs": 1,
-    "pure_specs": 2875
+    "pure_specs": 2912
   },
   "provider_breakdown": {
     "unclassified": 1
@@ -13296,6 +13370,49 @@
       "lookback": 60,
       "status": "active"
     },
+    "chip_inst_breadth_concentration_60d": {
+      "aliases": [],
+      "category": "behavioral",
+      "inputs": {
+        "inst_count": "shareholder.inst_count",
+        "top3_hold_ratio": "shareholder.top3_hold_ratio"
+      },
+      "lookback": 60,
+      "status": "active"
+    },
+    "chip_inst_crowding_change_60d": {
+      "aliases": [],
+      "category": "behavioral",
+      "inputs": {
+        "inst_hold_ratio": "shareholder.inst_hold_ratio",
+        "top10_hhi": "shareholder.top10_hhi"
+      },
+      "lookback": 60,
+      "status": "active"
+    },
+    "chip_lhb_inst_vs_retail_20d": {
+      "aliases": [],
+      "category": "behavioral",
+      "inputs": {
+        "circ_mcap": "valuation.circulating_market_cap",
+        "inst_net": "lhb.inst_net_amount",
+        "retail_net": "lhb.retail_net_amount"
+      },
+      "lookback": 21,
+      "status": "active"
+    },
+    "chip_lockup_overhang_ratio_60d": {
+      "aliases": [],
+      "category": "behavioral",
+      "inputs": {
+        "amount": "daily.amount",
+        "close": "daily.close",
+        "turnover_rate": "daily.turnover_rate",
+        "volume": "daily.volume"
+      },
+      "lookback": 60,
+      "status": "active"
+    },
     "chip_prp": {
       "aliases": [
         "PRP",
@@ -13397,6 +13514,59 @@
       "lookback": 60,
       "status": "active"
     },
+    "cl_flow_diffusion_10d": {
+      "aliases": [],
+      "category": "cluster",
+      "inputs": {
+        "amount": "daily.amount",
+        "circ_mcap": "valuation.circulating_market_cap",
+        "close": "daily.close",
+        "large_inflow": "money_flow.large_net_inflow",
+        "super_large_inflow": "money_flow.super_large_net_inflow"
+      },
+      "lookback": 65,
+      "status": "active"
+    },
+    "cl_lead_lag_cross_mom_5_20": {
+      "aliases": [],
+      "category": "cluster",
+      "inputs": {
+        "circ_mcap": "valuation.circulating_market_cap",
+        "close": "daily.close"
+      },
+      "lookback": 65,
+      "status": "active"
+    },
+    "cl_mom_crowding_fade_20d": {
+      "aliases": [],
+      "category": "cluster",
+      "inputs": {
+        "amount": "daily.amount",
+        "close": "daily.close"
+      },
+      "lookback": 272,
+      "status": "active"
+    },
+    "cl_rel_ep_divergence": {
+      "aliases": [],
+      "category": "cluster",
+      "inputs": {
+        "close": "daily.close",
+        "pe_ttm": "valuation.pe_ttm"
+      },
+      "lookback": 61,
+      "status": "active"
+    },
+    "cl_rel_rev_growth_spread": {
+      "aliases": [],
+      "category": "cluster",
+      "inputs": {
+        "close": "daily.close",
+        "operating_revenue": "pit.operating_revenue"
+      },
+      "lookback": 252,
+      "status": "active"
+    },
     "cl_resid_low_turn": {
       "aliases": [
         "CL_RESID_LOW_TURN"
@@ -13441,6 +13611,15 @@
         "close": "daily.close"
       },
       "lookback": 60,
+      "status": "active"
+    },
+    "cl_residual_alpha_stability_60d": {
+      "aliases": [],
+      "category": "cluster",
+      "inputs": {
+        "close": "daily.close"
+      },
+      "lookback": 120,
       "status": "active"
     },
     "clo_5d_60d": {
@@ -13760,6 +13939,17 @@
       "lookback": 21,
       "status": "active"
     },
+    "cond_ro_mainline_dominance_20d": {
+      "aliases": [],
+      "category": "conditional_regime",
+      "inputs": {
+        "amount": "daily.amount",
+        "close": "daily.close",
+        "industry": "industry.sw_l1"
+      },
+      "lookback": 21,
+      "status": "active"
+    },
     "cond_ro_margin_buy_momentum_10d": {
       "aliases": [],
       "category": "conditional_risk_on",
@@ -13799,6 +13989,109 @@
         "volume": "daily.volume"
       },
       "lookback": 21,
+      "status": "active"
+    },
+    "cond_ro_vol_contraction_breakout_15d": {
+      "aliases": [],
+      "category": "conditional_regime",
+      "inputs": {
+        "close": "daily.close",
+        "high": "daily.high",
+        "low": "daily.low",
+        "volume": "daily.volume"
+      },
+      "lookback": 61,
+      "status": "active"
+    },
+    "cond_st_cash_moat_low_lev": {
+      "aliases": [],
+      "category": "conditional_regime",
+      "inputs": {
+        "bonds_payable": "fundamental.bonds_payable",
+        "lt_debt": "fundamental.long_term_debt",
+        "ocf_ttm": "fundamental.net_operate_cash_flow_ttm",
+        "st_loan": "fundamental.short_term_loan",
+        "total_assets": "fundamental.total_assets",
+        "total_liabilities": "fundamental.total_liabilities"
+      },
+      "lookback": 0,
+      "status": "active"
+    },
+    "cond_st_left_tail_cvar_resilience_60d": {
+      "aliases": [],
+      "category": "conditional_regime",
+      "inputs": {
+        "close": "daily.close"
+      },
+      "lookback": 61,
+      "status": "active"
+    },
+    "cond_st_liquidity_buffer_amihud_20d": {
+      "aliases": [],
+      "category": "conditional_regime",
+      "inputs": {
+        "amount": "daily.amount",
+        "close": "daily.close"
+      },
+      "lookback": 21,
+      "status": "active"
+    },
+    "cond_st_net_cash_to_mv": {
+      "aliases": [],
+      "category": "conditional_regime",
+      "inputs": {
+        "bonds_payable": "fundamental.bonds_payable",
+        "cash": "fundamental.cash_equivalents",
+        "lt_debt": "fundamental.long_term_debt",
+        "market_cap": "valuation.market_cap",
+        "st_loan": "fundamental.short_term_loan"
+      },
+      "lookback": 0,
+      "status": "active"
+    },
+    "cons_eps_disp_conv_rev_20d": {
+      "aliases": [],
+      "category": "consensus",
+      "inputs": {
+        "eps_max": "analyst.eps_max",
+        "eps_mean": "analyst.eps_mean",
+        "eps_min": "analyst.eps_min",
+        "num_analysts": "analyst.num_analysts"
+      },
+      "lookback": 21,
+      "status": "active"
+    },
+    "cons_eps_fy1_fy2_rev_accel_20_60": {
+      "aliases": [],
+      "category": "consensus",
+      "inputs": {
+        "close": "daily.close",
+        "eps_fy1": "analyst.eps_mean_fy1",
+        "eps_fy2": "analyst.eps_mean_fy2",
+        "num_analysts": "analyst.num_analysts"
+      },
+      "lookback": 61,
+      "status": "active"
+    },
+    "cons_report_surge_price_unreacted_20d": {
+      "aliases": [],
+      "category": "consensus",
+      "inputs": {
+        "close": "daily.close",
+        "report_count": "analyst.report_count"
+      },
+      "lookback": 81,
+      "status": "active"
+    },
+    "cons_target_upside_vol_adj_20d": {
+      "aliases": [],
+      "category": "consensus",
+      "inputs": {
+        "close": "daily.close",
+        "num_analysts": "analyst.num_analysts",
+        "target_price": "analyst.target_price"
+      },
+      "lookback": 61,
       "status": "active"
     },
     "consensus_coverage_change_20d": {
@@ -16597,6 +16890,49 @@
       "lookback": 13,
       "status": "active"
     },
+    "fund_capex_to_dep_inflection_pit": {
+      "aliases": [],
+      "category": "quality",
+      "inputs": {
+        "dep_amort": "pit.depreciation_amortization",
+        "investing_cf": "pit.investing_cf",
+        "rev_yoy": "pit.operating_revenue_yoy"
+      },
+      "lookback": 252,
+      "status": "active"
+    },
+    "fund_cash_sales_quality_pit": {
+      "aliases": [],
+      "category": "quality",
+      "inputs": {
+        "cash_from_sales_ttm": "fundamental.goods_sale_and_service_render_cash_ttm",
+        "operating_revenue_ttm": "fundamental.operating_revenue_ttm"
+      },
+      "lookback": 0,
+      "status": "active"
+    },
+    "fund_contract_liab_to_rev_chg_pit": {
+      "aliases": [],
+      "category": "growth",
+      "inputs": {
+        "contract_liabilities": "pit.contract_liabilities",
+        "operating_revenue": "pit.operating_revenue"
+      },
+      "lookback": 252,
+      "status": "active"
+    },
+    "fund_fcf_to_ev_pit": {
+      "aliases": [],
+      "category": "quality",
+      "inputs": {
+        "investing_cf": "pit.investing_cf",
+        "market_cap": "valuation.market_cap",
+        "net_debt": "fundamental.net_debt",
+        "ocf_ttm": "fundamental.net_operate_cash_flow_ttm"
+      },
+      "lookback": 0,
+      "status": "active"
+    },
     "future_return_1d": {
       "aliases": [],
       "category": "provider",
@@ -16655,6 +16991,103 @@
         "open_": "daily.open"
       },
       "lookback": 20,
+      "status": "active"
+    },
+    "gate_ar_inv_surge_anomaly": {
+      "aliases": [],
+      "category": "risk_gate",
+      "inputs": {
+        "accounts_receivable": "pit.accounts_receivable",
+        "industry": "industry.sw_l1",
+        "inventory": "pit.inventory",
+        "operating_revenue": "pit.operating_revenue"
+      },
+      "lookback": 252,
+      "status": "active"
+    },
+    "gate_audit_opinion_nonstandard": {
+      "aliases": [],
+      "category": "risk_gate",
+      "inputs": {
+        "audit_opinion": "event.audit_opinion_type"
+      },
+      "lookback": 0,
+      "status": "active"
+    },
+    "gate_deducted_loss_streak_2y": {
+      "aliases": [],
+      "category": "risk_gate",
+      "inputs": {
+        "net_profit_cut": "pit.net_profit_cut"
+      },
+      "lookback": 252,
+      "status": "active"
+    },
+    "gate_double_high_cash_debt": {
+      "aliases": [],
+      "category": "risk_gate",
+      "inputs": {
+        "bonds_payable": "pit.bonds_payable",
+        "cash": "pit.cash_equivalents",
+        "industry": "industry.sw_l1",
+        "interest_income": "pit.interest_income",
+        "lt_debt": "pit.long_term_debt",
+        "st_loan": "pit.short_term_loan",
+        "total_assets": "pit.total_assets"
+      },
+      "lookback": 0,
+      "status": "active"
+    },
+    "gate_goodwill_to_equity": {
+      "aliases": [],
+      "category": "risk_gate",
+      "inputs": {
+        "equity_parent": "pit.equity_parent",
+        "goodwill": "pit.goodwill"
+      },
+      "lookback": 0,
+      "status": "active"
+    },
+    "gate_insider_net_sell_20d": {
+      "aliases": [],
+      "category": "risk_gate",
+      "inputs": {
+        "buy_shares": "event.insider_buy_amount",
+        "circ_mcap": "valuation.circulating_market_cap",
+        "close": "daily.close",
+        "sell_shares": "event.insider_sell_amount"
+      },
+      "lookback": 21,
+      "status": "active"
+    },
+    "gate_ocf_ni_divergence_2q": {
+      "aliases": [],
+      "category": "risk_gate",
+      "inputs": {
+        "industry": "industry.sw_l1",
+        "net_profit": "pit.net_profit",
+        "operating_cf": "pit.operating_cf"
+      },
+      "lookback": 63,
+      "status": "active"
+    },
+    "gate_pledge_margin_call_risk": {
+      "aliases": [],
+      "category": "risk_gate",
+      "inputs": {
+        "close": "daily.close",
+        "pledge_ratio": "event.pledge_ratio"
+      },
+      "lookback": 120,
+      "status": "active"
+    },
+    "gate_pledge_ratio_high": {
+      "aliases": [],
+      "category": "risk_gate",
+      "inputs": {
+        "pledge_ratio": "event.pledge_ratio"
+      },
+      "lookback": 1,
       "status": "active"
     },
     "gdhs_low_vol_20d": {
@@ -18170,7 +18603,8 @@
       "category": "behavioral",
       "inputs": {
         "buy_amount": "event.insider_buy_amount",
-        "circ_mcap": "valuation.circulating_market_cap"
+        "circ_mcap": "valuation.circulating_market_cap",
+        "close": "daily.close"
       },
       "lookback": 0,
       "status": "active"
@@ -18195,6 +18629,7 @@
       "category": "behavioral",
       "inputs": {
         "circ_mcap": "valuation.circulating_market_cap",
+        "close": "daily.close",
         "sell_amount": "event.insider_sell_amount"
       },
       "lookback": 0,
@@ -19412,6 +19847,46 @@
         "sw_l1": "industry.sw_l1"
       },
       "lookback": 0,
+      "status": "active"
+    },
+    "macro_beta_bond10y_60d": {
+      "aliases": [],
+      "category": "macro_beta",
+      "inputs": {
+        "bond_yield_10y": "macro.bond_yield_10y",
+        "close": "daily.close"
+      },
+      "lookback": 62,
+      "status": "active"
+    },
+    "macro_beta_shibor3m_60d": {
+      "aliases": [],
+      "category": "macro_beta",
+      "inputs": {
+        "close": "daily.close",
+        "shibor_3m": "macro.shibor_3m"
+      },
+      "lookback": 62,
+      "status": "active"
+    },
+    "macro_beta_term_spread_60d": {
+      "aliases": [],
+      "category": "macro_beta",
+      "inputs": {
+        "close": "daily.close",
+        "yield_spread_10_2": "macro.yield_spread_10_2"
+      },
+      "lookback": 62,
+      "status": "active"
+    },
+    "macro_beta_usdcny_60d": {
+      "aliases": [],
+      "category": "macro_beta",
+      "inputs": {
+        "close": "daily.close",
+        "usd_cny": "macro.usd_cny"
+      },
+      "lookback": 62,
       "status": "active"
     },
     "macro_composite": {

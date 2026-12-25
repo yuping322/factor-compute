@@ -13,7 +13,6 @@ import pandas as pd
 
 from factor_compute import CATALOG, rank_ema
 from factor_compute.execution import apply_causal_rank_ema
-
 from factor_compute.factors.behavioral import _BEHAVIORAL_FACTORS
 from factor_compute.factors.gs_quant import _GS_QUANT_FACTORS
 from factor_compute.factors.higher_moment import _HIGHER_MOMENT_FACTORS
@@ -182,7 +181,7 @@ def test_all_pure_specs_pit_truncation_invariance() -> None:
             res_full = spec.compute(**kw_full)
             res_trunc = spec.compute(**kw_trunc)
             checked += 1
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - collect all failing factor specs in summary
             errors.append(f"{spec.name}: {type(exc).__name__}: {exc}")
             continue
 

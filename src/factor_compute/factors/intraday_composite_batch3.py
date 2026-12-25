@@ -15,6 +15,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 from factor_compute.model import FactorSpec
 
+from ._panel_ops import rolling_quantile_2d
 
 # ---------------------------------------------------------------------------
 # Pure NumPy strictly causal 2D panel primitives (zero .rolling / .ewm)
@@ -244,17 +245,7 @@ def _rolling_max_arr(
 def _rolling_quantile_arr(
     arr: np.ndarray, window: int, q: float, min_periods: int | None = None
 ) -> np.ndarray:
-    n_rows, n_cols = arr.shape
-    min_p = window if min_periods is None else min_periods
-    if n_rows == 0 or n_cols == 0 or window <= 0:
-        return np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    clean = np.where(np.isfinite(arr), arr, np.nan)
-    return (
-        pd.DataFrame(clean)
-        .rolling(window=window, min_periods=min_p)
-        .quantile(q)
-        .to_numpy(dtype=np.float64)
-    )
+    return rolling_quantile_2d(arr, window=window, q=q, min_periods=min_periods)
 
 
 def _rolling_corr_arr(

@@ -1,8 +1,7 @@
-"""Pure-NumPy vectorized 2D panel operators (strictly causal, zero pandas rolling/ewm).
+"""Pure-NumPy / quant-core vectorized 2D panel operators (strictly causal, zero local .rolling/.ewm).
 
-Kept internal to ``factor_compute.factors`` so frozen ``quant-core`` releases do
-not need to be modified for every newly migrated family, while remaining 100%
-compliant with ``tools/check_architecture.py`` (no ``.rolling`` or ``.ewm``).
+Rolling primitives delegate to ``quant_core.indicators`` so factor modules stay
+100% compliant with ``tools/check_architecture.py`` (no ``.rolling`` or ``.ewm``).
 """
 
 from __future__ import annotations
@@ -12,6 +11,17 @@ from collections import OrderedDict
 import numpy as np
 import pandas as pd
 from numpy.lib.stride_tricks import sliding_window_view
+from quant_core.indicators import (
+    qlib_max,
+    qlib_mean,
+    qlib_min,
+    qlib_quantile,
+    ts_corr,
+    ts_count,
+    ts_cov,
+    ts_std,
+    ts_sum,
+)
 
 
 def causal_ema_2d(values: np.ndarray, span: int) -> np.ndarray:
@@ -45,33 +55,129 @@ def _row_chunk_size(n_cols: int, window: int, bytes_budget: int = 64 * 1024 * 10
     return max(1, min(256, bytes_budget // denom))
 
 
-def rolling_mean_2d(values: np.ndarray, window: int, min_periods: int | None = None) -> np.ndarray:
-    """Strictly causal 2D rolling mean in O(T*N) via Cythonized pandas rolling."""
+def _mask_min_periods(
+    result: pd.DataFrame, df: pd.DataFrame, window: int, min_p: int
+) -> np.ndarray:
+    arr = result.to_numpy(dtype=np.float64, copy=True)
+    if min_p > 1:
+        cnt = ts_count(df.notna(), window=window, min_periods=1).to_numpy(
+            dtype=np.float64, copy=False
+        )
+        arr = np.where(cnt >= min_p, arr, np.nan)
+    return arr
+
+
+def rolling_mean_2d(
+    values: np.ndarray, window: int, min_periods: int | None = None
+) -> np.ndarray:
+    """Strictly causal 2D rolling mean via quant_core.indicators."""
 
     arr = np.asarray(values, dtype=np.float64)
     n_rows, n_cols = arr.shape
     if n_rows == 0 or window <= 0:
         return np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     min_p = window if min_periods is None else max(1, min_periods)
-    clean = np.where(np.isfinite(arr), arr, np.nan)
-    return pd.DataFrame(clean).rolling(window, min_periods=min_p).mean().to_numpy(dtype=np.float64, copy=True)
+    df = pd.DataFrame(np.where(np.isfinite(arr), arr, np.nan))
+    return _mask_min_periods(qlib_mean(df, window=window), df, window, min_p)
 
 
-def rolling_std_2d(
-    values: np.ndarray, window: int, *, ddof: int = 1, min_periods: int | None = None
+def rolling_sum_2d(
+    values: np.ndarray, window: int, min_periods: int | None = None
 ) -> np.ndarray:
-    """Strictly causal 2D rolling standard deviation in O(T*N) via Cythonized pandas rolling."""
+    """Strictly causal 2D rolling sum via quant_core.indicators."""
 
     arr = np.asarray(values, dtype=np.float64)
     n_rows, n_cols = arr.shape
-    if n_rows < window or window <= ddof:
+    if n_rows == 0 or window <= 0:
+        return np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    min_p = window if min_periods is None else max(1, min_periods)
+    df = pd.DataFrame(np.where(np.isfinite(arr), arr, np.nan))
+    return ts_sum(df, window=window, min_periods=min_p).to_numpy(
+        dtype=np.float64, copy=True
+    )
+
+
+def rolling_var_2d(
+    values: np.ndarray, window: int, *, ddof: int = 1, min_periods: int | None = None
+) -> np.ndarray:
+    """Strictly causal 2D rolling variance via quant_core.indicators."""
+
+    arr = np.asarray(values, dtype=np.float64)
+    n_rows, n_cols = arr.shape
+    if n_rows == 0 or window <= ddof:
         return np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     min_p = window if min_periods is None else max(ddof + 1, min_periods)
-    clean = np.where(np.isfinite(arr), arr, np.nan)
-    out = pd.DataFrame(clean).rolling(window, min_periods=min_p).std(ddof=ddof).to_numpy(dtype=np.float64, copy=True)
-    if window > 1:
+    df = pd.DataFrame(np.where(np.isfinite(arr), arr, np.nan))
+    sd = ts_std(df, window=window, ddof=ddof, min_periods=min_p).to_numpy(
+        dtype=np.float64, copy=True
+    )
+    return sd * sd
+
+
+def rolling_std_2d(
+    values: np.ndarray,
+    window: int,
+    *,
+    ddof: int = 1,
+    min_periods: int | None = None,
+    clear_warmup: bool = True,
+) -> np.ndarray:
+    """Strictly causal 2D rolling standard deviation via quant_core.indicators."""
+
+    arr = np.asarray(values, dtype=np.float64)
+    n_rows, n_cols = arr.shape
+    if (clear_warmup and n_rows < window) or n_rows == 0 or window <= ddof:
+        return np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    min_p = window if min_periods is None else max(ddof + 1, min_periods)
+    df = pd.DataFrame(np.where(np.isfinite(arr), arr, np.nan))
+    out = ts_std(df, window=window, ddof=ddof, min_periods=min_p).to_numpy(
+        dtype=np.float64, copy=True
+    )
+    if clear_warmup and window > 1:
         out[: window - 1] = np.nan
     return out
+
+
+def rolling_max_2d(
+    values: np.ndarray, window: int, min_periods: int | None = None
+) -> np.ndarray:
+    """Strictly causal 2D rolling maximum via quant_core.indicators."""
+
+    arr = np.asarray(values, dtype=np.float64)
+    n_rows, n_cols = arr.shape
+    if n_rows == 0 or window <= 0:
+        return np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    min_p = window if min_periods is None else max(1, min_periods)
+    df = pd.DataFrame(np.where(np.isfinite(arr), arr, np.nan))
+    return _mask_min_periods(qlib_max(df, window=window), df, window, min_p)
+
+
+def rolling_min_2d(
+    values: np.ndarray, window: int, min_periods: int | None = None
+) -> np.ndarray:
+    """Strictly causal 2D rolling minimum via quant_core.indicators."""
+
+    arr = np.asarray(values, dtype=np.float64)
+    n_rows, n_cols = arr.shape
+    if n_rows == 0 or window <= 0:
+        return np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    min_p = window if min_periods is None else max(1, min_periods)
+    df = pd.DataFrame(np.where(np.isfinite(arr), arr, np.nan))
+    return _mask_min_periods(qlib_min(df, window=window), df, window, min_p)
+
+
+def rolling_quantile_2d(
+    values: np.ndarray, window: int, q: float, min_periods: int | None = None
+) -> np.ndarray:
+    """Strictly causal 2D rolling quantile via quant_core.indicators."""
+
+    arr = np.asarray(values, dtype=np.float64)
+    n_rows, n_cols = arr.shape
+    if n_rows == 0 or n_cols == 0 or window <= 0:
+        return np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    min_p = window if min_periods is None else max(1, min_periods)
+    df = pd.DataFrame(np.where(np.isfinite(arr), arr, np.nan))
+    return _mask_min_periods(qlib_quantile(df, window=window, q=q), df, window, min_p)
 
 
 def rolling_skew_2d(values: np.ndarray, window: int) -> np.ndarray:
@@ -127,39 +233,53 @@ def rolling_kurt_2d(values: np.ndarray, window: int, *, excess: bool = True) -> 
     return out
 
 
-def rolling_cov_2d(x: np.ndarray, y: np.ndarray, window: int) -> np.ndarray:
-    """Strictly causal 2D rolling sample covariance in O(T*N) via Cythonized pandas rolling."""
+def rolling_cov_2d(
+    x: np.ndarray,
+    y: np.ndarray,
+    window: int,
+    *,
+    min_periods: int | None = None,
+    clear_warmup: bool = True,
+) -> np.ndarray:
+    """Strictly causal 2D rolling sample covariance via quant_core.indicators."""
 
     xa = np.asarray(x, dtype=np.float64)
     ya = np.asarray(y, dtype=np.float64)
     n_rows, n_cols = xa.shape
-    if n_rows < window or window < 2:
+    if (clear_warmup and n_rows < window) or n_rows == 0 or window < 2:
         return np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    min_c = max(3, window // 2)
+    min_c = max(3, window // 2) if min_periods is None else max(2, min_periods)
     valid = np.isfinite(xa) & np.isfinite(ya)
     df_x = pd.DataFrame(np.where(valid, xa, np.nan))
     df_y = pd.DataFrame(np.where(valid, ya, np.nan))
-    out = df_x.rolling(window, min_periods=min_c).cov(df_y, ddof=1).to_numpy(dtype=np.float64, copy=True)
-    if window > 1:
+    out = _mask_min_periods(ts_cov(df_x, df_y, window=window), df_x, window, min_c)
+    if clear_warmup and window > 1:
         out[: window - 1] = np.nan
     return out
 
 
-def rolling_corr_2d(x: np.ndarray, y: np.ndarray, window: int) -> np.ndarray:
-    """Strictly causal 2D rolling Pearson correlation in O(T*N) via Cythonized pandas rolling."""
+def rolling_corr_2d(
+    x: np.ndarray,
+    y: np.ndarray,
+    window: int,
+    *,
+    min_periods: int | None = None,
+    clear_warmup: bool = True,
+) -> np.ndarray:
+    """Strictly causal 2D rolling Pearson correlation via quant_core.indicators."""
 
     xa = np.asarray(x, dtype=np.float64)
     ya = np.asarray(y, dtype=np.float64)
     n_rows, n_cols = xa.shape
-    if n_rows < window or window < 3:
+    if (clear_warmup and n_rows < window) or n_rows == 0 or window < (3 if clear_warmup else 2):
         return np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    min_c = max(3, window // 2)
+    min_c = max(3, window // 2) if min_periods is None else max(2, min_periods)
     valid = np.isfinite(xa) & np.isfinite(ya)
     df_x = pd.DataFrame(np.where(valid, xa, np.nan))
     df_y = pd.DataFrame(np.where(valid, ya, np.nan))
-    out = df_x.rolling(window, min_periods=min_c).corr(df_y).to_numpy(dtype=np.float64, copy=True)
+    out = _mask_min_periods(ts_corr(df_x, df_y, window=window), df_x, window, min_c)
     out = np.where(np.isfinite(out), out, np.nan)
-    if window > 1:
+    if clear_warmup and window > 1:
         out[: window - 1] = np.nan
     return out
 

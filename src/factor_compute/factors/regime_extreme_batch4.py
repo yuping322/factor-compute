@@ -10,7 +10,9 @@ import pandas as pd
 
 from factor_compute.factors._panel_ops import (
     cross_sectional_rank_pct,
+    rolling_max_2d,
     rolling_mean_2d,
+    rolling_min_2d,
     rolling_std_2d,
 )
 from factor_compute.model import FactorSpec
@@ -42,13 +44,9 @@ def _daily_returns(c: np.ndarray) -> np.ndarray:
 def _rolling_extrema_2d(
     a: np.ndarray, window: int, mode: str, min_periods: int = 5
 ) -> np.ndarray:
-    t, n = a.shape
-    if t == 0 or window <= 0:
-        return np.full((t, n), np.nan, dtype=np.float64)
-    clean = np.where(np.isfinite(a), a, np.nan)
-    rol = pd.DataFrame(clean).rolling(window, min_periods=min_periods)
-    res = rol.max() if mode == "max" else rol.min()
-    return res.to_numpy(dtype=np.float64, copy=True)
+    if mode == "max":
+        return rolling_max_2d(a, window=window, min_periods=min_periods)
+    return rolling_min_2d(a, window=window, min_periods=min_periods)
 
 
 def _cond_st_net_cash_to_mv(

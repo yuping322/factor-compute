@@ -21,7 +21,6 @@ from ._panel_ops import (
     rolling_std_2d,
 )
 
-
 # ---------------------------------------------------------------------------
 # Pure NumPy / strictly causal panel primitives (zero pandas .rolling / .ewm)
 # ---------------------------------------------------------------------------
@@ -93,7 +92,7 @@ def panel_max(frame: pd.DataFrame, window: int) -> pd.DataFrame:
     arr = frame.to_numpy(dtype=np.float64, copy=False)
     n_rows, n_cols = arr.shape
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    if n_rows >= window and window > 0:
+    if n_rows >= window > 0:
         n_win = n_rows - window + 1
         step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
         min_p = max(1, window // 2)
@@ -111,7 +110,7 @@ def panel_min(frame: pd.DataFrame, window: int) -> pd.DataFrame:
     arr = frame.to_numpy(dtype=np.float64, copy=False)
     n_rows, n_cols = arr.shape
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    if n_rows >= window and window > 0:
+    if n_rows >= window > 0:
         n_win = n_rows - window + 1
         step = _row_chunk_size(n_cols, window, bytes_budget=32 * 1024 * 1024)
         min_p = max(1, window // 2)

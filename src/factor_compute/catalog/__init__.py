@@ -18,10 +18,14 @@ from .taxonomy import (
 )
 
 __all__ = [
+    "CATALOG",
     "EVAL_DIMENSIONS",
     "MACRO_FAMILIES",
+    "FactorCatalog",
+    "FactorSpec",
     "FactorTaxonomy",
     "classify_category",
     "classify_spec",
+    "factor",
     "summarize_catalog_taxonomy",
-"CATALOG", "FactorCatalog", "FactorSpec", "factor"]
+]

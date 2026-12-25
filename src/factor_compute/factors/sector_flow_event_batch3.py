@@ -8,13 +8,13 @@ calls, and strict point-in-time (PIT) truncation invariance.
 from __future__ import annotations
 
 from collections.abc import Callable
+
 import numpy as np
-from numpy.lib.stride_tricks import sliding_window_view
 import pandas as pd
+from numpy.lib.stride_tricks import sliding_window_view
 
 from ..model import FactorSpec
 from ._panel_ops import _row_chunk_size
-
 
 # ---------------------------------------------------------------------------
 # Pure 2D NumPy strictly causal panel primitives
@@ -612,7 +612,6 @@ def _build_industry_dummy_specs() -> list[FactorSpec]:
             sw_l1: pd.DataFrame, _target_idx: int = idx
         ) -> pd.DataFrame:
             raw = sw_l1.to_numpy(copy=False)
-            n_rows, n_cols = raw.shape
             if np.issubdtype(raw.dtype, np.integer):
                 arr = np.where((raw % 28) == _target_idx, 1.0, 0.0)
                 return _wrap(arr, sw_l1)

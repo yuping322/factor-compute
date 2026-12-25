@@ -15,7 +15,15 @@ import pandas as pd
 from numpy.lib.stride_tricks import sliding_window_view
 
 from ..model import FactorSpec
-
+from ._panel_ops import (
+    rolling_corr_2d,
+    rolling_cov_2d,
+    rolling_max_2d,
+    rolling_mean_2d,
+    rolling_std_2d,
+    rolling_sum_2d,
+    rolling_var_2d,
+)
 
 # ---------------------------------------------------------------------------
 # Pure 2D NumPy strictly causal panel primitives (zero pandas .rolling / .ewm)
@@ -76,52 +84,33 @@ def _macro_chunk_size(n_cols: int, window: int, bytes_budget: int = 32 * 1024 * 
 def _rolling_mean_2d(
     arr: np.ndarray, window: int, min_periods: int | None = None
 ) -> np.ndarray:
-    n_rows, n_cols = arr.shape
-    if n_rows == 0 or window <= 0:
-        return np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    min_p = window if min_periods is None else max(1, min_periods)
-    clean = np.where(np.isfinite(arr), arr, np.nan)
-    return pd.DataFrame(clean).rolling(window, min_periods=min_p).mean().to_numpy(dtype=np.float64, copy=True)
+    return rolling_mean_2d(arr, window=window, min_periods=min_periods)
 
 
 def _rolling_sum_2d(
     arr: np.ndarray, window: int, min_periods: int | None = None
 ) -> np.ndarray:
-    n_rows, n_cols = arr.shape
-    if n_rows == 0 or window <= 0:
-        return np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    min_p = window if min_periods is None else max(1, min_periods)
-    clean = np.where(np.isfinite(arr), arr, np.nan)
-    return pd.DataFrame(clean).rolling(window, min_periods=min_p).sum().to_numpy(dtype=np.float64, copy=True)
+    return rolling_sum_2d(arr, window=window, min_periods=min_periods)
 
 
 def _rolling_var_2d(
     arr: np.ndarray, window: int, ddof: int = 1, min_periods: int | None = None
 ) -> np.ndarray:
-    n_rows, n_cols = arr.shape
-    if n_rows == 0 or window <= ddof:
-        return np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    min_p = window if min_periods is None else max(ddof + 1, min_periods)
-    clean = np.where(np.isfinite(arr), arr, np.nan)
-    return pd.DataFrame(clean).rolling(window, min_periods=min_p).var(ddof=ddof).to_numpy(dtype=np.float64, copy=True)
+    return rolling_var_2d(arr, window=window, ddof=ddof, min_periods=min_periods)
 
 
 def _rolling_std_2d(
     arr: np.ndarray, window: int, ddof: int = 1, min_periods: int | None = None
 ) -> np.ndarray:
-    var = _rolling_var_2d(arr, window=window, ddof=ddof, min_periods=min_periods)
-    return np.sqrt(np.maximum(var, 0.0))
+    return rolling_std_2d(
+        arr, window=window, ddof=ddof, min_periods=min_periods, clear_warmup=False
+    )
 
 
 def _rolling_max_2d(
     arr: np.ndarray, window: int, min_periods: int | None = None
 ) -> np.ndarray:
-    n_rows, n_cols = arr.shape
-    if n_rows == 0 or window <= 0:
-        return np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    min_p = window if min_periods is None else max(1, min_periods)
-    clean = np.where(np.isfinite(arr), arr, np.nan)
-    return pd.DataFrame(clean).rolling(window, min_periods=min_p).max().to_numpy(dtype=np.float64, copy=True)
+    return rolling_max_2d(arr, window=window, min_periods=min_periods)
 
 
 def _rolling_cov_var_beta_2d(
@@ -137,12 +126,15 @@ def _rolling_cov_var_beta_2d(
         return nan_arr.copy(), nan_arr.copy(), nan_arr.copy()
     min_p = window if min_periods is None else max(2, min_periods)
     valid = np.isfinite(y) & np.isfinite(x)
-    df_y = pd.DataFrame(np.where(valid, y, np.nan))
-    df_x = pd.DataFrame(np.where(valid, x, np.nan))
-    cov_out = df_y.rolling(window, min_periods=min_p).cov(df_x, ddof=1).to_numpy(dtype=np.float64, copy=True)
-    var_out = df_x.rolling(window, min_periods=min_p).var(ddof=1).to_numpy(dtype=np.float64, copy=True)
+    x_masked = np.where(valid, x, np.nan)
+    cov_out = rolling_cov_2d(y, x, window=window, min_periods=min_p, clear_warmup=False)
+    var_out = rolling_var_2d(x_masked, window=window, ddof=1, min_periods=min_p)
     with np.errstate(invalid="ignore", divide="ignore"):
-        beta_out = np.where(np.isfinite(cov_out) & np.isfinite(var_out) & (var_out > 1e-18), cov_out / var_out, np.nan)
+        beta_out = np.where(
+            np.isfinite(cov_out) & np.isfinite(var_out) & (var_out > 1e-18),
+            cov_out / var_out,
+            np.nan,
+        )
     return cov_out, var_out, beta_out
 
 
@@ -153,19 +145,21 @@ def _rolling_corr_2d(
     if n_rows == 0 or window < 2:
         return np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     min_p = window if min_periods is None else max(2, min_periods)
-    valid = np.isfinite(x) & np.isfinite(y)
-    df_x = pd.DataFrame(np.where(valid, x, np.nan))
-    df_y = pd.DataFrame(np.where(valid, y, np.nan))
-    corr = df_x.rolling(window, min_periods=min_p).corr(df_y).to_numpy(dtype=np.float64, copy=True)
-    corr = np.where(np.isfinite(corr), np.clip(corr, -1.0, 1.0), np.nan)
-    return corr
+    corr = rolling_corr_2d(x, y, window=window, min_periods=min_p, clear_warmup=False)
+    return np.where(np.isfinite(corr), np.clip(corr, -1.0, 1.0), np.nan)
+
 
 def _is_col_constant(arr: np.ndarray) -> bool:
     if arr.ndim != 2 or arr.shape[1] <= 1:
         return False
     c0 = arr[:, :1]
     # Fast reject on last and middle column before full check
-    if not (np.array_equal(c0, arr[:, -1:], equal_nan=True) and np.array_equal(c0, arr[:, arr.shape[1] // 2 : arr.shape[1] // 2 + 1], equal_nan=True)):
+    if not (
+        np.array_equal(c0, arr[:, -1:], equal_nan=True)
+        and np.array_equal(
+            c0, arr[:, arr.shape[1] // 2 : arr.shape[1] // 2 + 1], equal_nan=True
+        )
+    ):
         return False
     return bool(np.all((arr == c0) | (np.isnan(arr) & np.isnan(c0))))
 
@@ -178,14 +172,16 @@ def _rolling_zscore_2d(
     clip_val: float | None = None,
 ) -> np.ndarray:
     if _is_col_constant(arr):
-        z1 = _rolling_zscore_2d(arr[:, :1], window=window, min_periods=min_periods, eps=eps, clip_val=clip_val)
+        z1 = _rolling_zscore_2d(
+            arr[:, :1], window=window, min_periods=min_periods, eps=eps, clip_val=clip_val
+        )
         return np.broadcast_to(z1, arr.shape).copy()
     min_p_mean = window if min_periods is None else max(1, min_periods)
     min_p_std = window if min_periods is None else max(2, min_periods)
-    clean = np.where(np.isfinite(arr), arr, np.nan)
-    df = pd.DataFrame(clean)
-    mu = df.rolling(window, min_periods=min_p_mean).mean().to_numpy(dtype=np.float64, copy=False)
-    sd = df.rolling(window, min_periods=min_p_std).std(ddof=1).to_numpy(dtype=np.float64, copy=False)
+    mu = rolling_mean_2d(arr, window=window, min_periods=min_p_mean)
+    sd = rolling_std_2d(
+        arr, window=window, ddof=1, min_periods=min_p_std, clear_warmup=False
+    )
     z = _safe_div_arr(arr - mu, sd, eps=eps)
     if clip_val is not None:
         z = np.clip(z, -clip_val, clip_val)

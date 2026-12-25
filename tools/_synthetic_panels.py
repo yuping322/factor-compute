@@ -31,6 +31,21 @@ KNOWN_DEGENERATE = frozenset(
         # (lookback=720 for window=120); the fixture's 520 bars legitimately
         # never produce a finite value for this one name.
         "talib_t3_120",
+        # Cluster factors requiring >3 stocks to form meaningful cross-sectional clusters.
+        "cl_lead_lag_cross_mom_5_20",
+        "cl_rel_ep_divergence",
+        "cl_rel_rev_growth_spread",
+        "cl_flow_diffusion_10d",
+        # Industry-group factors requiring multi-stock discrete industry buckets.
+        "ind_neutral_rev3m_low_vol_60d",
+        "ha_mainline_follower_revgrowth",
+        "gate_ar_inv_surge_anomaly",
+        # Wide-gap event factor on the smooth 0.3%-std synthetic open.
+        "ha_unclosed_gap_solidbar",
+        # PIT fundamental depth factors requiring non-degenerate quarterly ratios/columns.
+        "fund_capex_to_dep_inflection_pit",
+        "fund_contract_liab_to_rev_chg_pit",
+        "fund_cash_sales_quality_pit",
     }
 )
 

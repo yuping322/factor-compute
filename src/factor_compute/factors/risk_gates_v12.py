@@ -8,6 +8,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from factor_compute.factors._panel_ops import rolling_max_2d
 from factor_compute.model import FactorSpec
 
 _FINANCIAL_SW_L1: frozenset[str] = frozenset(
@@ -52,11 +53,7 @@ def _rolling_sum_2d(a: np.ndarray, window: int, min_periods: int = 1) -> np.ndar
 
 
 def _rolling_max_2d(a: np.ndarray, window: int, min_periods: int = 20) -> np.ndarray:
-    t, n = a.shape
-    if t == 0 or window <= 0:
-        return np.full((t, n), np.nan, dtype=np.float64)
-    clean = np.where(np.isfinite(a), a, np.nan)
-    return pd.DataFrame(clean).rolling(window, min_periods=min_periods).max().to_numpy(dtype=np.float64, copy=True)
+    return rolling_max_2d(a, window=window, min_periods=min_periods)
 
 
 def _is_financial_mask(industry: pd.DataFrame) -> np.ndarray:

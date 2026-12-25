@@ -26,13 +26,11 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import quant_core.factors as qf
 import pandas as pd
+import quant_core.factors as qf
 
 from .execution import PanelProvider
 from .qdata_provider import (
-    QDataProviderError,
-    UnsupportedReferenceError,
     _ANALYST_FIELDS,
     _ATTENTION_FIELDS,
     _BLOCK_TRADE_FIELDS,
@@ -57,6 +55,8 @@ from .qdata_provider import (
     _PIT_FIELDS,
     _SHAREHOLDER_FIELDS,
     _VALUATION_FIELDS,
+    QDataProviderError,
+    UnsupportedReferenceError,
     _as_of_panel,
     _safe_div,
     compute_derived_financial_panel,

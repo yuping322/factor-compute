@@ -3,20 +3,15 @@
 from __future__ import annotations
 
 from .admitted_v10 import _ADMITTED_V10_FACTORS
-from .high_attack_right_tail import _HIGH_ATTACK_RIGHT_TAIL_FACTORS
 from .ag_candidate_migrated import _AG_CANDIDATE_MIGRATED_FACTORS
 from .ag_legacy_sf_migrated import _AG_LEGACY_SF_MIGRATED_FACTORS
-from .conditional_regime_v11 import _CONDITIONAL_REGIME_V11_FACTORS
-from .cluster_graph_batch4 import _CLUSTER_GRAPH_BATCH4_FACTORS
-from .consensus_revision_batch4 import _CONSENSUS_REVISION_BATCH4_FACTORS
-from .regime_extreme_batch4 import _REGIME_EXTREME_BATCH4_FACTORS
-from .risk_gates_v12 import _RISK_GATES_V12_FACTORS
-from .chip_inst_batch5 import _CHIP_INST_BATCH5_FACTORS
-from .fundamental_depth_batch5 import _FUNDAMENTAL_DEPTH_BATCH5_FACTORS
-from .macro_beta_batch5 import _MACRO_BETA_BATCH5_FACTORS
 from .alpha import _QLIB_ALPHA_FACTORS
 from .alpha191_batch2 import _ALPHA191_BATCH2_FACTORS
 from .behavioral import _BEHAVIORAL_FACTORS
+from .chip_inst_batch5 import _CHIP_INST_BATCH5_FACTORS
+from .cluster_graph_batch4 import _CLUSTER_GRAPH_BATCH4_FACTORS
+from .conditional_regime_v11 import _CONDITIONAL_REGIME_V11_FACTORS
+from .consensus_revision_batch4 import _CONSENSUS_REVISION_BATCH4_FACTORS
 from .dynamic_cluster import _DYNAMIC_CLUSTER_FACTORS
 from .expression_factors import _EXPRESSION_FACTORS
 from .financial import (
@@ -29,9 +24,12 @@ from .financial import (
     _VALUATION_FACTORS,
 )
 from .fundamental_commercial_batch3 import _FUNDAMENTAL_COMMERCIAL_BATCH3_FACTORS
+from .fundamental_depth_batch5 import _FUNDAMENTAL_DEPTH_BATCH5_FACTORS
 from .gs_quant import _GS_QUANT_FACTORS
+from .high_attack_right_tail import _HIGH_ATTACK_RIGHT_TAIL_FACTORS
 from .higher_moment import _HIGHER_MOMENT_FACTORS
 from .intraday_composite_batch3 import _INTRADAY_COMPOSITE_BATCH3_FACTORS
+from .macro_beta_batch5 import _MACRO_BETA_BATCH5_FACTORS
 from .macro_cross_asset_batch3 import _MACRO_CROSS_ASSET_BATCH3_FACTORS
 from .market_breadth import _MARKET_BREADTH_FACTORS
 from .microstructure import _MICROSTRUCTURE_FACTORS
@@ -47,7 +45,9 @@ from .parameterized import _PARAMETERIZED_FACTORS
 from .pit_fundamental_batch2 import _PIT_FUNDAMENTAL_BATCH2_FACTORS
 from .production import _MISC_COMPAT_FACTORS, _PRODUCTION_FACTORS
 from .raw_pit_batch3 import _RAW_PIT_BATCH3_FACTORS
+from .regime_extreme_batch4 import _REGIME_EXTREME_BATCH4_FACTORS
 from .risk import _RISK_FACTORS
+from .risk_gates_v12 import _RISK_GATES_V12_FACTORS
 from .sector_flow_event_batch3 import _SECTOR_FLOW_EVENT_BATCH3_FACTORS
 from .sentiment import (
     _ARBR_FACTORS,
