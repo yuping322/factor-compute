@@ -1021,6 +1021,18 @@ def _pivot(
     return panel.sort_index().sort_index(axis=1)
 
 
+def _to_ns_int64(values: pd.Index | pd.Series) -> np.ndarray:
+    """Convert dates to timezone-naive nanosecond epoch int64 regardless of input resolution."""
+    dt = pd.to_datetime(values, errors="coerce")
+    if isinstance(dt, pd.Series):
+        if dt.dt.tz is not None:
+            dt = dt.dt.tz_convert("UTC").dt.tz_localize(None)
+        return dt.astype("datetime64[ns]").astype("int64").to_numpy(dtype=np.int64)
+    if dt.tz is not None:
+        dt = dt.tz_convert("UTC").tz_localize(None)
+    return np.asarray(dt.astype("datetime64[ns]").astype("int64"), dtype=np.int64)
+
+
 def _as_of_panel(
     frame: pd.DataFrame,
     *,
@@ -1047,7 +1059,7 @@ def _as_of_panel(
     symbols = list(dict.fromkeys(str(s) for s in instruments)) if instruments else sorted(data["symbol"].dropna().unique())
     sym_to_col = {s: i for i, s in enumerate(symbols)}
     valid = data.dropna(subset=[date_field, "pub_date", value_field])
-    eval_ns = evaluation_dates.asi8
+    eval_ns = _to_ns_int64(evaluation_dates)
     n_eval = len(eval_ns)
     n_syms = len(symbols)
     out_mat = np.full((n_eval, n_syms), np.nan, dtype=np.float64)
@@ -1060,8 +1072,8 @@ def _as_of_panel(
             keep = fin_mask & np.isfinite(sym_codes)
             if np.any(keep):
                 sc = sym_codes[keep].astype(np.int64)
-                d_ns = valid[date_field].astype("int64").to_numpy()[keep]
-                p_ns = valid["pub_date"].astype("int64").to_numpy()[keep]
+                d_ns = _to_ns_int64(valid[date_field])[keep]
+                p_ns = _to_ns_int64(valid["pub_date"])[keep]
                 eff_all = np.maximum(d_ns, p_ns)
                 val_all = v_all[keep]
 
