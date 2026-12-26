@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 import pandas as pd
@@ -697,7 +698,12 @@ class QDataPanelProvider(PanelProvider):
         *,
         instruments: Sequence[str] = (),
         strict: bool = True,
+        price_adjustment: Literal["hfq", "qfq", "none"] = "hfq",
     ) -> None:
+        if price_adjustment not in {"hfq", "qfq", "none"}:
+            raise ValueError(
+                f"price_adjustment must be 'hfq', 'qfq', or 'none'; got {price_adjustment!r}"
+            )
         snapshot_id = client.resolved_snapshot_id
         if not snapshot_id:
             raise QDataProviderError("qdata has no committed snapshot")
@@ -705,6 +711,7 @@ class QDataPanelProvider(PanelProvider):
         self.client = client.snapshot(snapshot_id)
         self.instruments = tuple(str(value) for value in instruments)
         self.strict = strict
+        self.price_adjustment = price_adjustment
 
     @classmethod
     def from_root(
@@ -714,6 +721,7 @@ class QDataPanelProvider(PanelProvider):
         snapshot: str = "latest",
         instruments: Sequence[str] = (),
         strict: bool = True,
+        price_adjustment: Literal["hfq", "qfq", "none"] = "hfq",
     ) -> QDataPanelProvider:
         from qdata import open_client
 
@@ -721,6 +729,7 @@ class QDataPanelProvider(PanelProvider):
             open_client(root, snapshot=snapshot),
             instruments=instruments,
             strict=strict,
+            price_adjustment=price_adjustment,
         )
 
     @property
@@ -808,12 +817,41 @@ class QDataPanelProvider(PanelProvider):
         dates = self._calendar_dates()
         query_start = self._warmup_start(start, dates, lookback)
         value_field = _DAILY_FIELDS[reference]
+        if value_field == "volume" and self.price_adjustment != "none":
+            raw_frame = self._query_frame(
+                "stock_daily",
+                columns=("symbol", "date", "volume", "close"),
+                start=query_start,
+                end=end,
+                adjustment="none",
+                require_complete=True,
+            )
+            adj_frame = self._query_frame(
+                "stock_daily",
+                columns=("symbol", "date", "close"),
+                start=query_start,
+                end=end,
+                adjustment=self.price_adjustment,
+                require_complete=True,
+            )
+            raw_vol = _pivot(raw_frame, date_field="date", value_field="volume", instruments=self.instruments)
+            raw_close = _pivot(raw_frame, date_field="date", value_field="close", instruments=self.instruments)
+            adj_close = _pivot(adj_frame, date_field="date", value_field="close", instruments=self.instruments)
+            adj_close = adj_close.reindex_like(raw_vol)
+            raw_close = raw_close.reindex_like(raw_vol)
+            adj_ratio = adj_close.div(raw_close.where(raw_close > 0.0))
+            adj_ratio = adj_ratio.where(np.isfinite(adj_ratio) & (adj_ratio > 0.0), 1.0)
+            return raw_vol.div(adj_ratio)
         frame = self._query_frame(
             "stock_daily",
             columns=("symbol", "date", value_field),
             start=query_start,
             end=end,
-            adjustment="qfq" if value_field in {"open", "high", "low", "close", "pre_close"} else "none",
+            adjustment=(
+                self.price_adjustment
+                if value_field in {"open", "high", "low", "close", "pre_close"}
+                else "none"
+            ),
             require_complete=True,
         )
         return _pivot(frame, date_field="date", value_field=value_field, instruments=self.instruments)

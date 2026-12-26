@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping, Sequence
+from typing import Literal
 
 import pandas as pd
 
@@ -45,6 +46,7 @@ def get_factors_from_qdata(
     end: str | None = None,
     symbols: Sequence[str] | None = None,
     strict: bool = True,
+    price_adjustment: Literal["hfq", "qfq", "none"] = "hfq",
     catalog: FactorCatalog | None = None,
 ) -> pd.DataFrame:
     """Compute factors from one committed quant-data-platform snapshot."""
@@ -59,6 +61,7 @@ def get_factors_from_qdata(
         snapshot=snapshot,
         instruments=symbols or (),
         strict=strict,
+        price_adjustment=price_adjustment,
     )
     return get_factors(
         names,

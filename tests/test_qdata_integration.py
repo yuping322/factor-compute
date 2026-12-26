@@ -212,3 +212,71 @@ def test_qdata_provider_uses_latest_calendar_revision(tmp_path):
     dates = QDataPanelProvider.from_root(tmp_path)._calendar_dates()
 
     assert dates.strftime("%Y-%m-%d").tolist() == ["2025-01-06"]
+
+
+def test_qdata_provider_defaults_to_causal_hfq_and_scale_matches_vwap(tmp_path):
+    days = pd.bdate_range("2025-01-02", "2025-01-10").strftime("%Y-%m-%d").tolist()
+    assert len(days) >= 6
+    calendar = pd.DataFrame(
+        {"date": days, "is_trading_day": True, "fetch_date": days[-1]}
+    )
+    cal_svc = _service(tmp_path, [("trading_calendar", "fixture.calendar", {days[-1]: calendar})])
+    cal_svc.run(cal_svc.plan(["trading_calendar"], start=days[-1], end=days[-1], mode="full"))
+
+    # 2-for-1 split mid-window:
+    # Pre-split: raw close=20.0, volume=1000, amount=20200 (raw vwap=20.2), adj_factor=1.0
+    # Post-split: raw close=10.0, volume=2000, amount=20200 (raw vwap=10.1), adj_factor=2.0
+    daily = {}
+    factors = {}
+    for i, day in enumerate(days):
+        if i < 3:
+            raw_c, raw_h, raw_l, vol, af = 20.0, 21.0, 19.0, 1000.0, 1.0
+        else:
+            raw_c, raw_h, raw_l, vol, af = 10.0, 10.5, 9.5, 2000.0, 2.0
+        daily[day] = pd.DataFrame(
+            {
+                "symbol": ["000001.SZ"],
+                "date": [day],
+                "adjust": ["none"],
+                "open": [raw_c],
+                "high": [raw_h],
+                "low": [raw_l],
+                "close": [raw_c],
+                "pre_close": [raw_c],
+                "volume": [vol],
+                "amount": [20200.0],
+                "turnover_rate": [0.05],
+            }
+        )
+        factors[day] = pd.DataFrame(
+            {"symbol": ["000001.SZ"], "date": [day], "adj_factor": [af]}
+        )
+
+    svc = _service(
+        tmp_path,
+        [("stock_daily", "fixture.daily", daily), ("adj_factor", "fixture.adj", factors)],
+    )
+    svc.run(svc.plan(["stock_daily", "adj_factor"], start=days[0], end=days[-1], mode="full"))
+
+    from factor_compute import QDataPanelProvider, get_factors_from_qdata
+
+    provider = QDataPanelProvider.from_root(tmp_path)
+    assert provider.price_adjustment == "hfq"
+
+    close_panel = provider.load("daily.close", days[0], days[-1], 0)
+    vol_panel = provider.load("daily.volume", days[0], days[-1], 0)
+    # HFQ anchored at earliest day (af=1.0): continuous 20.0 close & 1000.0 split-adjusted volume
+    assert close_panel["000001.SZ"].round(9).tolist() == [20.0] * len(days)
+    assert vol_panel["000001.SZ"].round(9).tolist() == [1000.0] * len(days)
+
+    res = get_factors_from_qdata(
+        ["vwap_deviation"],
+        str(tmp_path),
+        start=days[0],
+        end=days[-1],
+        symbols=["000001.SZ"],
+    )
+    expected_dev = (20.0 - 20.2) / 20.2
+    for val in res["vwap_deviation"].to_numpy():
+        assert abs(val - expected_dev) < 1e-9
+
