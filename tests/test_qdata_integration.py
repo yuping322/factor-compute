@@ -280,3 +280,18 @@ def test_qdata_provider_defaults_to_causal_hfq_and_scale_matches_vwap(tmp_path):
     for val in res["vwap_deviation"].to_numpy():
         assert abs(val - expected_dev) < 1e-9
 
+
+def test_qdata_provider_aligns_lookback_for_valuation_and_fundamental(tmp_path):
+    _publish_fixture(tmp_path)
+
+    from factor_compute import QDataPanelProvider
+
+    provider = QDataPanelProvider.from_root(tmp_path, instruments=["000001.SZ"])
+    daily = provider.load("daily.close", "2025-01-08", "2025-01-10", 2)
+    val = provider.load("valuation.pe_ratio", "2025-01-08", "2025-01-10", 2)
+    fund = provider.load("fundamental.operating_revenue", "2025-01-08", "2025-01-10", 2)
+
+    assert val.index.tolist() == daily.index.tolist()
+    assert fund.index.tolist() == daily.index.tolist()
+
+

@@ -97,3 +97,62 @@ def test_loader_called_once_per_reference_and_lookback():
     # collapsing to a single "max lookback" load would change ema_5's warmup.
     get_factors(["ma_5", "ema_5", "ma_20"], loader=loader)
     assert sorted(calls) == [("daily.close", 5), ("daily.close", 20)]
+
+
+def test_multi_panel_inputs_are_aligned_to_common_sorted_grid():
+    from factor_compute.catalog import FactorCatalog
+    from factor_compute.execution import FactorRunner
+    from factor_compute.model import FactorSpec
+
+    captured: dict[str, tuple[pd.Index, pd.Index]] = {}
+
+    def diff_fn(a: pd.DataFrame, b: pd.DataFrame) -> pd.DataFrame:
+        captured["a"] = (a.index, a.columns)
+        captured["b"] = (b.index, b.columns)
+        return pd.DataFrame(a.to_numpy() - b.to_numpy(), index=a.index, columns=a.columns)
+
+    catalog = FactorCatalog()
+    catalog.add(
+        FactorSpec(
+            name="spread",
+            category="test",
+            description="a - b",
+            inputs={"a": "daily.a", "b": "daily.b"},
+            lookback=1,
+            compute=diff_fn,
+            aliases=(),
+            status="active",
+        )
+    )
+    idx_a = pd.date_range("2026-01-01", periods=5)
+    idx_b = pd.date_range("2026-01-03", periods=5)
+    panel_a = pd.DataFrame({"C": [1, 2, 3, 4, 5], "A": [10, 20, 30, 40, 50]}, index=idx_a)
+    panel_b = pd.DataFrame({"B": [1, 2, 3, 4, 5], "A": [2, 4, 6, 8, 10], "C": [0, 1, 2, 3, 4]}, index=idx_b)
+
+    runner = FactorRunner(catalog)
+    result = runner.compute(["spread"], panels={"daily.a": panel_a, "daily.b": panel_b})
+    expected_idx = pd.date_range("2026-01-03", periods=3)
+    expected_cols = pd.Index(["A", "C"])
+    assert captured["a"][0].equals(expected_idx)
+    assert captured["b"][0].equals(expected_idx)
+    assert captured["a"][1].equals(expected_cols)
+    assert captured["b"][1].equals(expected_cols)
+    assert result.loc[(pd.Timestamp("2026-01-03"), "A"), "spread"] == 28.0
+    assert result.loc[(pd.Timestamp("2026-01-05"), "C"), "spread"] == 3.0
+
+
+def test_runner_compute_enforces_as_of_pit_gate():
+    from factor_compute import CATALOG
+    from factor_compute.execution import FactorRunner
+
+    index = pd.date_range("2026-01-01", periods=10)
+    close = pd.DataFrame({"A": np.arange(1.0, 11.0)}, index=index)
+    runner = FactorRunner(CATALOG)
+
+    # Valid when panel ends on or before as_of.
+    ok = runner.compute(["ma_5"], panels={"daily.close": close}, as_of="2026-01-10")
+    assert not ok.empty
+
+    # Rejected when panel contains observations after as_of.
+    with pytest.raises(ValueError, match="after as_of"):
+        runner.compute(["ma_5"], panels={"daily.close": close}, as_of="2026-01-05")

@@ -24,6 +24,12 @@ jobs:
       - name: Architecture Guardrails
         run: python3 tools/check_architecture.py
 
+      - name: Lint (ruff)
+        run: ruff check src tests run_factors.py tools
+
+      - name: Type Check (mypy)
+        run: mypy --ignore-missing-imports --follow-imports=silent src/factor_compute
+
       - name: PIT Security Redline
         run: pytest tests/execution/test_pit_truncation.py -v
 

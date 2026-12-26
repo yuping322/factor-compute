@@ -181,3 +181,221 @@ def test_tushare_provider_requires_token_and_composite_fallback(tmp_path, monkey
     assert not comp.load("daily.close", "2026-01-05", "2026-01-16", 0).empty
     with pytest.raises(UnsupportedReferenceError):
         comp.load("nonexistent.field", "2026-01-05", "2026-01-16", 0)
+
+
+def test_parquet_default_hfq_and_pit_industry(tmp_path):
+    pd.DataFrame([
+        {"symbol": "000001.SZ", "date": "2026-01-05", "open": 10.0, "high": 10.5, "low": 9.8, "close": 10.0, "pre_close": 10.0, "volume": 100.0, "amount": 1000.0, "turnover_rate": 0.01, "adjust": "none"},
+        {"symbol": "000001.SZ", "date": "2026-01-05", "open": 20.0, "high": 21.0, "low": 19.6, "close": 20.0, "pre_close": 20.0, "volume": 100.0, "amount": 2000.0, "turnover_rate": 0.01, "adjust": "hfq"},
+    ]).to_parquet(tmp_path / "stock_daily.parquet")
+    # Dated industry table: switches from 银行 to 计算机 on 2026-01-07
+    pd.DataFrame([
+        {"symbol": "000001.SZ", "in_date": "2026-01-06", "industry_l1": "银行"},
+        {"symbol": "000001.SZ", "in_date": "2026-01-08", "industry_l1": "计算机"},
+    ]).to_parquet(tmp_path / "industry.parquet")
+
+    prov = ParquetStorePanelProvider(tmp_path)
+    assert prov.prefer_adjust == "hfq"
+    close = prov.load("daily.close", "2026-01-05", "2026-01-05", 0)
+    assert close.loc[pd.Timestamp("2026-01-05"), "000001.SZ"] == pytest.approx(20.0)
+
+    # Expand daily dates to test industry transition
+    dates = pd.to_datetime(["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08"])
+    pd.DataFrame([
+        {"symbol": "000001.SZ", "date": d.strftime("%Y-%m-%d"), "open": 20.0, "high": 21.0, "low": 19.6, "close": 20.0, "pre_close": 20.0, "volume": 100.0, "amount": 2000.0, "turnover_rate": 0.01, "adjust": "hfq"}
+        for d in dates
+    ]).to_parquet(tmp_path / "stock_daily.parquet")
+    prov2 = ParquetStorePanelProvider(tmp_path)
+    ind = prov2.load("industry.sw_l1", "2026-01-05", "2026-01-08", 0)
+    assert pd.isna(ind.loc[pd.Timestamp("2026-01-05"), "000001.SZ"])
+    assert ind.loc[pd.Timestamp("2026-01-06"), "000001.SZ"] == "银行"
+    assert ind.loc[pd.Timestamp("2026-01-07"), "000001.SZ"] == "银行"
+    assert ind.loc[pd.Timestamp("2026-01-08"), "000001.SZ"] == "计算机"
+
+    # Undated industry raises when allow_static_industry=False
+    pd.DataFrame([{"symbol": "000001.SZ", "industry_l1": "银行"}]).to_parquet(tmp_path / "industry.parquet")
+    prov_strict = ParquetStorePanelProvider(tmp_path, allow_static_industry=False)
+    with pytest.raises(QDataProviderError):
+        prov_strict.load("industry.sw_l1", "2026-01-05", "2026-01-08", 0)
+
+
+def test_parquet_pit_refuses_report_date_fallback_and_fixes_restricted_release(tmp_path):
+    _build_fixture_store(tmp_path)
+    # Missing pub_date / ann_date / announce_date MUST raise QDataProviderError
+    pd.DataFrame([
+        {"symbol": "000001.SZ", "report_date": "2025-12-31", "num_shareholders": 50000.0},
+    ]).to_parquet(tmp_path / "shareholder.parquet")
+    pd.DataFrame([
+        {"symbol": "000001.SZ", "report_date": "2025-12-31", "eps_mean": 2.5},
+    ]).to_parquet(tmp_path / "analyst_forecast.parquet")
+    # restricted_release announced on 2026-01-06, releasing on 2026-01-20
+    pd.DataFrame([
+        {"symbol": "000001.SZ", "announce_date": "2026-01-06", "release_date": "2026-01-20", "release_shares": 1e6},
+    ]).to_parquet(tmp_path / "restricted_release.parquet")
+
+    prov = ParquetStorePanelProvider(tmp_path)
+    with pytest.raises(QDataProviderError):
+        prov.load("shareholder.num_shareholders", "2026-01-05", "2026-01-16", 0)
+    with pytest.raises(QDataProviderError):
+        prov.load("analyst.eps_mean", "2026-01-05", "2026-01-16", 0)
+
+    rr = prov.load("event.restricted_release_shares", "2026-01-05", "2026-01-16", 0)
+    assert rr.loc[pd.Timestamp("2026-01-05"), "000001.SZ"] == 0.0
+    assert rr.loc[pd.Timestamp("2026-01-06"), "000001.SZ"] == pytest.approx(1e6)
+
+
+def test_parquet_limit_board_rules_and_consecutive_streaks(tmp_path):
+    rows = [
+        # ChiNext 300001.SZ: +10% before 2020-08-24 is limit-up; +10% on 2020-08-24 is NOT
+        {"symbol": "300001.SZ", "date": "2020-08-20", "open": 10.0, "high": 11.0, "low": 10.0, "close": 11.0, "pre_close": 10.0, "volume": 100.0, "amount": 1100.0, "turnover_rate": 0.01, "adjust": "hfq"},
+        {"symbol": "300001.SZ", "date": "2020-08-21", "open": 11.0, "high": 12.1, "low": 11.0, "close": 12.1, "pre_close": 11.0, "volume": 100.0, "amount": 1210.0, "turnover_rate": 0.01, "adjust": "hfq"},
+        {"symbol": "300001.SZ", "date": "2020-08-24", "open": 12.1, "high": 13.31, "low": 12.1, "close": 13.31, "pre_close": 12.1, "volume": 100.0, "amount": 1331.0, "turnover_rate": 0.01, "adjust": "hfq"},
+        # STAR 688001.SH: needs 20%
+        {"symbol": "688001.SH", "date": "2020-08-20", "open": 10.0, "high": 11.0, "low": 10.0, "close": 11.0, "pre_close": 10.0, "volume": 100.0, "amount": 1100.0, "turnover_rate": 0.01, "adjust": "hfq"},
+        {"symbol": "688001.SH", "date": "2020-08-21", "open": 11.0, "high": 13.2, "low": 11.0, "close": 13.2, "pre_close": 11.0, "volume": 100.0, "amount": 1320.0, "turnover_rate": 0.01, "adjust": "hfq"},
+        {"symbol": "688001.SH", "date": "2020-08-24", "open": 13.2, "high": 15.84, "low": 13.2, "close": 15.84, "pre_close": 13.2, "volume": 100.0, "amount": 1584.0, "turnover_rate": 0.01, "adjust": "hfq"},
+        # BSE 920001.BJ: needs 30%
+        {"symbol": "920001.BJ", "date": "2020-08-20", "open": 10.0, "high": 12.0, "low": 10.0, "close": 12.0, "pre_close": 10.0, "volume": 100.0, "amount": 1200.0, "turnover_rate": 0.01, "adjust": "hfq"},
+        {"symbol": "920001.BJ", "date": "2020-08-21", "open": 12.0, "high": 15.6, "low": 12.0, "close": 15.6, "pre_close": 12.0, "volume": 100.0, "amount": 1560.0, "turnover_rate": 0.01, "adjust": "hfq"},
+        {"symbol": "920001.BJ", "date": "2020-08-24", "open": 15.6, "high": 20.28, "low": 15.6, "close": 20.28, "pre_close": 15.6, "volume": 100.0, "amount": 2028.0, "turnover_rate": 0.01, "adjust": "hfq"},
+    ]
+    pd.DataFrame(rows).to_parquet(tmp_path / "stock_daily.parquet")
+    prov = ParquetStorePanelProvider(tmp_path)
+    lu_flag = prov.load("limit.up_flag", "2020-08-20", "2020-08-24", 0)
+    lu_times = prov.load("limit.up_times", "2020-08-20", "2020-08-24", 0)
+
+    assert lu_flag["300001.SZ"].tolist() == [1.0, 1.0, 0.0]
+    assert lu_times["300001.SZ"].tolist() == [1.0, 2.0, 0.0]
+    assert lu_flag["688001.SH"].tolist() == [0.0, 1.0, 1.0]
+    assert lu_times["688001.SH"].tolist() == [0.0, 1.0, 2.0]
+    assert lu_flag["920001.BJ"].tolist() == [0.0, 1.0, 1.0]
+    assert lu_times["920001.BJ"].tolist() == [0.0, 1.0, 2.0]
+
+
+def test_parquet_proxy_gating_and_futures_normalization(tmp_path):
+    _build_fixture_store(tmp_path)
+    # Multi-contract futures with wildly different units (gold ~600 vs copper ~70000)
+    pd.DataFrame([
+        {"symbol": "AU0", "date": "2026-01-05", "close": 600.0},
+        {"symbol": "AU0", "date": "2026-01-06", "close": 660.0},
+        {"symbol": "CU0", "date": "2026-01-05", "close": 70000.0},
+        {"symbol": "CU0", "date": "2026-01-06", "close": 77000.0},
+    ]).to_parquet(tmp_path / "commodity_futures_daily.parquet")
+
+    prov_strict = ParquetStorePanelProvider(tmp_path)
+    assert prov_strict.allow_proxies is False
+    for ref in ("cross_asset.qvix_300etf", "attention.stock_attention_index", "event.announcement_count"):
+        with pytest.raises(QDataProviderError):
+            prov_strict.load(ref, "2026-01-05", "2026-01-16", 0)
+
+    prov_proxy = ParquetStorePanelProvider(tmp_path, allow_proxies=True)
+    assert not prov_proxy.load("cross_asset.qvix_300etf", "2026-01-05", "2026-01-16", 0).empty
+    assert not prov_proxy.load("attention.stock_attention_index", "2026-01-05", "2026-01-16", 0).empty
+    ann = prov_proxy.load("event.announcement_count", "2026-01-05", "2026-01-16", 0)
+    assert (ann == 0.0).all().all()
+
+    fut = prov_strict.load("futures.close", "2026-01-05", "2026-01-06", 0)
+    # Both contracts grew +10% -> normalized index moves 100.0 -> 110.0
+    assert fut.loc[pd.Timestamp("2026-01-05"), "000001.SZ"] == pytest.approx(100.0)
+    assert fut.loc[pd.Timestamp("2026-01-06"), "000001.SZ"] == pytest.approx(110.0)
+
+
+def test_tushare_security_retry_hfq_macro_and_analyst(monkeypatch):
+    import io
+    import json
+    import urllib.error
+    import urllib.request
+
+    prov = TusharePanelProvider(token="dummy-token", instruments=["000001.SZ"], max_retries=2, backoff_base=0.0)
+    assert prov.API_URL.startswith("https://")
+    assert "daily.close" in prov.supported_references
+    assert "macro.social_financing_yoy" in prov.supported_references
+    assert "analyst.rating_score" in prov.supported_references
+
+    captured_headers: list[str | None] = []
+    calls = {"count": 0}
+
+    class _FakeResp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def _fake_urlopen(req, timeout=30):
+        captured_headers.append(req.headers.get("User-agent") or req.headers.get("User-Agent"))
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise urllib.error.HTTPError(req.full_url, 503, "Service Unavailable", hdrs=None, fp=None)
+        payload = json.dumps({"code": 0, "data": {"fields": ["cal_date"], "items": [["20260105"]]}}).encode("utf-8")
+        return _FakeResp(payload)
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+    df = prov.query_api("trade_cal", {"exchange": "SSE"})
+    assert len(df) == 1
+    assert calls["count"] == 2
+    assert captured_headers[0] == "factor-compute/0.1"
+
+    # Mock query_api for lookback, hfq, macro lag/YoY, analyst FY1/FY2/target/rating
+    def _mock_query(api_name, params, fields=""):
+        if api_name == "trade_cal":
+            return pd.DataFrame({"cal_date": ["20260102", "20260105", "20260116"]})
+        if api_name == "daily":
+            td = params["trade_date"]
+            return pd.DataFrame({"ts_code": ["000001.SZ"], "trade_date": [td], "close": [10.0]})
+        if api_name == "adj_factor":
+            td = params["trade_date"]
+            af = 2.0 if td == "20260102" else 2.5
+            return pd.DataFrame({"ts_code": ["000001.SZ"], "trade_date": [td], "adj_factor": [af]})
+        if api_name == "cn_pmi":
+            return pd.DataFrame({"month": ["202512"], "pmi010000": [50.2]})
+        if api_name == "sf_month":
+            return pd.DataFrame({
+                "month": ["202412", "202512"],
+                "stk_endval": [400.0, 440.0],
+                "inc_month": [20.0, 22.0],
+            })
+        if api_name == "report_rc":
+            td = params["trade_date"]
+            if td != "20260105":
+                return pd.DataFrame()
+            return pd.DataFrame({
+                "ts_code": ["000001.SZ", "000001.SZ"],
+                "trade_date": [td, td],
+                "quarter": ["2026Q4", "2027Q4"],
+                "eps": [1.5, 2.5],
+                "min_price": [10.0, 20.0],
+                "max_price": [14.0, 24.0],
+                "rating": ["买入", "UNKNOWN_RATING"],
+                "org_name": ["A", "B"],
+            })
+        raise AssertionError(f"Unexpected api_name: {api_name}")
+
+    monkeypatch.setattr(prov, "query_api", _mock_query)
+
+    close = prov.load("daily.close", "2026-01-05", "2026-01-16", lookback=1)
+    assert pd.Timestamp("2026-01-02") in close.index
+    assert close.loc[pd.Timestamp("2026-01-02"), "000001.SZ"] == pytest.approx(20.0)
+    assert close.loc[pd.Timestamp("2026-01-05"), "000001.SZ"] == pytest.approx(25.0)
+
+    pmi = prov.load("macro.pmi_manufacturing", "2026-01-05", "2026-01-16", 0)
+    assert pmi.loc[pd.Timestamp("2026-01-05"), "000001.SZ"] == pytest.approx(50.2)
+
+    sf = prov.load("macro.social_financing_yoy", "2026-01-05", "2026-01-16", 0)
+    # 202512 published 2026-01-15 -> NaN on 2026-01-05, 10.0% YoY on 2026-01-16
+    assert pd.isna(sf.loc[pd.Timestamp("2026-01-05"), "000001.SZ"])
+    assert sf.loc[pd.Timestamp("2026-01-16"), "000001.SZ"] == pytest.approx(10.0)
+
+    fy1 = prov.load("analyst.eps_mean_fy1", "2026-01-05", "2026-01-16", 0)
+    fy2 = prov.load("analyst.eps_mean_fy2", "2026-01-05", "2026-01-16", 0)
+    assert fy1.loc[pd.Timestamp("2026-01-05"), "000001.SZ"] == pytest.approx(1.5)
+    assert fy2.loc[pd.Timestamp("2026-01-05"), "000001.SZ"] == pytest.approx(2.5)
+
+    tgt = prov.load("analyst.target_price", "2026-01-05", "2026-01-16", 0)
+    # Midpoints: (10+14)/2 = 12, (20+24)/2 = 22 -> mean = 17
+    assert tgt.loc[pd.Timestamp("2026-01-05"), "000001.SZ"] == pytest.approx(17.0)
+
+    rscore = prov.load("analyst.rating_score", "2026-01-05", "2026-01-16", 0)
+    # UNKNOWN_RATING maps to NaN -> mean of [5.0, NaN] = 5.0
+    assert rscore.loc[pd.Timestamp("2026-01-05"), "000001.SZ"] == pytest.approx(5.0)
+

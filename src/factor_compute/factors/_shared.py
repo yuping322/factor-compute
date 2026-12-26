@@ -21,6 +21,7 @@ def _strict_corr(x, y, *, window: int):
     """Legacy qlib alpha correlation uses a full rolling window."""
 
     result = qi.ts_corr(x, y, window=window).copy()
+    result = result.where(result.abs() <= 1.0 + 1e-6, np.nan)
     result.iloc[: max(0, window - 1)] = np.nan
     return result
 

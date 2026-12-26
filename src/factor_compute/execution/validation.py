@@ -25,6 +25,8 @@ def validate_panel(name: str, panel: pd.DataFrame) -> None:
         raise ValueError(f"input {name!r} must have unique date and symbol axes")
     if not isinstance(panel.index, pd.DatetimeIndex):
         raise TypeError(f"input {name!r} index must be DatetimeIndex")
+    if not panel.index.is_monotonic_increasing:
+        raise ValueError(f"input {name!r} index must be monotonically increasing")
 
 
 def coerce_output(

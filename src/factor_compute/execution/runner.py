@@ -9,7 +9,7 @@ import pandas as pd
 from ..catalog import FactorCatalog
 from ..model import FactorSpec
 from .inputs import InputResolver, PanelLoader
-from .validation import coerce_output, validate_panel
+from .validation import coerce_output, validate_panel, validate_point_in_time
 
 
 class FactorRunner:
@@ -22,13 +22,37 @@ class FactorRunner:
         self.loader = loader
 
     def _load_inputs(
-        self, spec: FactorSpec, resolver: InputResolver
+        self,
+        spec: FactorSpec,
+        resolver: InputResolver,
+        *,
+        as_of: str | None = None,
     ) -> dict[str, pd.DataFrame]:
         result: dict[str, pd.DataFrame] = {}
         for arg, ref in spec.inputs.items():
             panel = resolver.resolve(ref, spec.lookback, requested_by=spec.name)
             validate_panel(ref, panel)
+            if as_of is not None:
+                validate_point_in_time(panel, as_of=as_of)
             result[arg] = panel
+        if len(result) >= 2:
+            panels_list = list(result.values())
+            first = panels_list[0]
+            if any(
+                not p.index.equals(first.index) or not p.columns.equals(first.columns)
+                for p in panels_list[1:]
+            ):
+                common_index = first.index
+                common_columns = first.columns
+                for panel in panels_list[1:]:
+                    common_index = common_index.intersection(panel.index)
+                    common_columns = common_columns.intersection(panel.columns)
+                common_index = common_index.sort_values()
+                common_columns = common_columns.sort_values()
+                result = {
+                    arg: panel.reindex(index=common_index, columns=common_columns)
+                    for arg, panel in result.items()
+                }
         return result
 
     @staticmethod
@@ -51,6 +75,7 @@ class FactorRunner:
         end: str | None = None,
         symbols: Sequence[str] | None = None,
         output: str = "long",
+        as_of: str | None = None,
     ) -> pd.DataFrame:
         """Compute factors and return one business-facing frame.
 
@@ -62,6 +87,10 @@ class FactorRunner:
         index instead. For a caller that wants a wide panel anyway, this
         avoids reshape/assembly work that is otherwise the majority of a
         batched call's wall time for cheap factors.
+
+        ``as_of``: optional point-in-time cutoff date. When provided, each
+        input panel is validated to contain no observations after ``as_of``
+        before the factor function runs.
         """
 
         if output not in ("long", "wide"):
@@ -72,7 +101,7 @@ class FactorRunner:
         outputs: dict[str, pd.DataFrame] = {}
         for requested in dict.fromkeys(names):
             spec = self.catalog.get(requested)
-            inputs = self._load_inputs(spec, resolver)
+            inputs = self._load_inputs(spec, resolver, as_of=as_of)
             value = coerce_output(spec.name, spec.compute(**inputs), inputs)
             outputs[spec.name] = self._crop(value, start=start, end=end)
 

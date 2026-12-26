@@ -1,4 +1,4 @@
-"""Migrated truly-missing alpha-governor v9.2 candidate factors (18 specs).
+"""Migrated truly-missing alpha-governor v9.2 candidate factors (17 specs).
 
 Strictly causal (t <= now), pure NumPy/Pandas with zero SciPy dependency and
 zero pandas rolling/ewm calls.
@@ -251,7 +251,7 @@ def _margin_crowding_rev_60d(margin_balance: pd.DataFrame, market_cap: pd.DataFr
     bal = _to_f64(margin_balance)
     mv = _to_f64(market_cap.reindex_like(margin_balance))
     ratio = _safe_div(bal, np.where(mv > 0.0, mv, np.nan))
-    return _as_df(-rolling_mean_2d(ratio, 20, min_periods=10), margin_balance)
+    return _as_df(-rolling_mean_2d(ratio, 60, min_periods=20), margin_balance)
 
 
 _AG_CANDIDATE_MIGRATED_FACTORS: tuple[FactorSpec, ...] = (
@@ -271,7 +271,7 @@ _AG_CANDIDATE_MIGRATED_FACTORS: tuple[FactorSpec, ...] = (
     FactorSpec(name="mf_price_divergence_20d", compute=_mf_price_divergence_20d, inputs={"super_large_net_inflow": "money_flow.super_large_net_inflow", "amount": "daily.amount", "close": "daily.close"}, lookback=21, category="smart_money", aliases=("MF_PRICE_DIVERGENCE_20D",), description="Cross-sectional z-score of 20d super-large inflow minus z-score of 20d return"),
     FactorSpec(name="margin_net_buy_20d", compute=_margin_net_buy_20d, inputs={"margin_buy": "margin.buy", "margin_repay": "margin.repay", "market_cap": "valuation.market_cap"}, lookback=20, category="margin", aliases=("MARGIN_NET_BUY_20D",), description="20d mean net financing buy (buy - repay) divided by total market cap"),
     FactorSpec(name="margin_bal_chg_20d", compute=_margin_bal_chg_20d, inputs={"margin_balance": "margin.balance"}, lookback=20, category="margin", aliases=("MARGIN_BAL_CHG_20D",), description="20d percentage change in margin financing balance"),
-    FactorSpec(name="margin_crowding_rev_60d", compute=_margin_crowding_rev_60d, inputs={"margin_balance": "margin.balance", "market_cap": "valuation.market_cap"}, lookback=20, category="margin", aliases=("MARGIN_CROWDING_REV_60D",), description="Negative 20d mean financing balance to total market cap ratio"),
+    FactorSpec(name="margin_crowding_rev_60d", compute=_margin_crowding_rev_60d, inputs={"margin_balance": "margin.balance", "market_cap": "valuation.market_cap"}, lookback=60, category="margin", aliases=("MARGIN_CROWDING_REV_60D",), description="Negative 60d mean financing balance to total market cap ratio"),
 )
 
 __all__ = ["_AG_CANDIDATE_MIGRATED_FACTORS"]

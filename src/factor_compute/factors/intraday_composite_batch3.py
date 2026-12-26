@@ -1,7 +1,8 @@
-"""Batch 3 pure PIT intraday, cross-sectional, network centrality, and composite factor specs.
+"""Batch 3 pure PIT daily-bar proxy microstructure, cross-sectional, network, and composite factor specs.
 
-All 72 canonical specs from bucket ``6b_intraday_composite`` are implemented as pure
-causal 2D NumPy/pandas panel functions with zero local I/O, zero pandas ``.rolling()``
+All 72 canonical specs from bucket ``6b_intraday_composite`` are daily-bar proxy
+microstructure/composite factors (0 minute-bar inputs), implemented as pure causal
+2D NumPy/pandas panel functions with zero local I/O, zero pandas ``.rolling()``
 or ``.ewm()``, and strict PIT truncation invariance.
 """
 
@@ -26,6 +27,10 @@ def _to_f64(frame: pd.DataFrame) -> np.ndarray:
     return frame.to_numpy(dtype=np.float64, copy=False)
 
 
+def _to_f64_like(frame: pd.DataFrame, ref: pd.DataFrame) -> np.ndarray:
+    return frame.reindex_like(ref).to_numpy(dtype=np.float64, copy=False)
+
+
 def _wrap(arr: np.ndarray, ref: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(arr, index=ref.index, columns=ref.columns)
 
@@ -39,7 +44,7 @@ def _safe_div_arr(a: np.ndarray, b: np.ndarray, eps: float = 1e-12) -> np.ndarra
 
 
 def _safe_div(a: pd.DataFrame, b: pd.DataFrame, eps: float = 1e-12) -> pd.DataFrame:
-    return _wrap(_safe_div_arr(_to_f64(a), _to_f64(b), eps=eps), a)
+    return _wrap(_safe_div_arr(_to_f64(a), _to_f64_like(b, a), eps=eps), a)
 
 
 def _shift_arr(arr: np.ndarray, periods: int = 1) -> np.ndarray:
@@ -535,7 +540,7 @@ def _compute_intraday_high_low_ratio(high: pd.DataFrame, low: pd.DataFrame) -> p
 def _compute_open_to_high_low(
     open_: pd.DataFrame, high: pd.DataFrame, low: pd.DataFrame
 ) -> pd.DataFrame:
-    o, h, l = _to_f64(open_), _to_f64(high), _to_f64(low)
+    o, h, l = _to_f64(open_), _to_f64_like(high, open_), _to_f64_like(low, open_)
     rng = h - l
     finite = np.isfinite(o) & np.isfinite(h) & np.isfinite(l)
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -608,14 +613,14 @@ def _compute_intermittency(close: pd.DataFrame) -> pd.DataFrame:
 def _compute_vwap_deviation(
     close: pd.DataFrame, volume: pd.DataFrame, amount: pd.DataFrame
 ) -> pd.DataFrame:
-    c, v, a = _to_f64(close), _to_f64(volume), _to_f64(amount)
+    c, v, a = _to_f64(close), _to_f64_like(volume, close), _to_f64_like(amount, close)
     vwap = _safe_div_arr(a, v)
     return _wrap(_safe_div_arr(c - vwap, vwap), close)
 
 
 def _compute_price_impact(close: pd.DataFrame, volume: pd.DataFrame) -> pd.DataFrame:
     abs_r = np.abs(_pct_change_arr(_to_f64(close), 1))
-    v = _to_f64(volume)
+    v = _to_f64_like(volume, close)
     v_pos = np.where(v > 0.0, v, np.nan)
     daily_imp = _safe_div_arr(abs_r, v_pos)
     return _wrap(_rolling_mean_arr(daily_imp, window=20, min_periods=5), close)
@@ -651,8 +656,8 @@ def _compute_return_range_ratio(
 ) -> pd.DataFrame:
     c_max = _rolling_max_arr(_to_f64(close), window=20, min_periods=5)
     c_min = _rolling_min_arr(_to_f64(close), window=20, min_periods=5)
-    h_max = _rolling_max_arr(_to_f64(high), window=20, min_periods=5)
-    l_min = _rolling_min_arr(_to_f64(low), window=20, min_periods=5)
+    h_max = _rolling_max_arr(_to_f64_like(high, close), window=20, min_periods=5)
+    l_min = _rolling_min_arr(_to_f64_like(low, close), window=20, min_periods=5)
     p_rng = h_max - l_min
     c_rng = c_max - c_min
     both = np.isfinite(p_rng) & np.isfinite(c_rng)
@@ -697,12 +702,12 @@ def _compute_tail_ratio(close: pd.DataFrame) -> pd.DataFrame:
 
 
 def _compute_opening_return(open_: pd.DataFrame, pre_close: pd.DataFrame) -> pd.DataFrame:
-    o, pc = _to_f64(open_), _to_f64(pre_close)
+    o, pc = _to_f64(open_), _to_f64_like(pre_close, open_)
     return _wrap(_safe_div_arr(o - pc, pc), open_)
 
 
 def _compute_closing_return(open_: pd.DataFrame, close: pd.DataFrame) -> pd.DataFrame:
-    o, c = _to_f64(open_), _to_f64(close)
+    o, c = _to_f64_like(open_, close), _to_f64(close)
     return _wrap(_safe_div_arr(c - o, o), close)
 
 
@@ -715,7 +720,7 @@ def _compute_intraday_reversal(close: pd.DataFrame) -> pd.DataFrame:
 def _compute_midday_return(
     close: pd.DataFrame, high: pd.DataFrame, low: pd.DataFrame
 ) -> pd.DataFrame:
-    c, h, l = _to_f64(close), _to_f64(high), _to_f64(low)
+    c, h, l = _to_f64(close), _to_f64_like(high, close), _to_f64_like(low, close)
     mid = 0.5 * (h + l)
     return _wrap(_safe_div_arr(c - mid, mid), close)
 
@@ -759,7 +764,7 @@ def _compute_yoy_eps_q(eps: pd.DataFrame) -> pd.DataFrame:
 def _compute_yoy_ocfps(
     operating_cash_flow: pd.DataFrame, market_cap: pd.DataFrame, close: pd.DataFrame
 ) -> pd.DataFrame:
-    ocf, mc, c = _to_f64(operating_cash_flow), _to_f64(market_cap), _to_f64(close)
+    ocf, mc, c = _to_f64(operating_cash_flow), _to_f64_like(market_cap, operating_cash_flow), _to_f64_like(close, operating_cash_flow)
     shares = _safe_div_arr(mc, c)
     ocfps = _safe_div_arr(ocf, shares)
     return _wrap(_yoy_growth_arr(ocfps, lag=252), operating_cash_flow)
@@ -773,9 +778,9 @@ def _growth_composite_arr(
 ) -> np.ndarray:
     parts = [
         _cs_rank_arr(_yoy_growth_arr(_to_f64(eps), lag=252)),
-        _cs_rank_arr(_yoy_growth_arr(_to_f64(net_profit), lag=252)),
-        _cs_rank_arr(_yoy_growth_arr(_to_f64(revenue), lag=252)),
-        _cs_rank_arr(_yoy_growth_arr(_to_f64(operating_cash_flow), lag=252)),
+        _cs_rank_arr(_yoy_growth_arr(_to_f64_like(net_profit, eps), lag=252)),
+        _cs_rank_arr(_yoy_growth_arr(_to_f64_like(revenue, eps), lag=252)),
+        _cs_rank_arr(_yoy_growth_arr(_to_f64_like(operating_cash_flow, eps), lag=252)),
     ]
     return _nanmean_stack(parts)
 
@@ -854,8 +859,8 @@ def _compute_defense_score(
         [
             (sharpe_60, False),
             (sortino_60, False),
-            (_to_f64(pe_ratio), True),
-            (_to_f64(pb_ratio), True),
+            (_to_f64_like(pe_ratio, close), True),
+            (_to_f64_like(pb_ratio, close), True),
             (var_60, True),
             (var_20, True),
         ]
@@ -884,7 +889,7 @@ def _compute_alpha_composite_score(
             (mom_1m, False),
             (mom_3m, False),
             (trix_10, False),
-            (_to_f64(net_inflow), False),
+            (_to_f64_like(net_inflow, close), False),
             (bbic, False),
             (plrc_6, False),
         ]
@@ -900,11 +905,11 @@ def _compute_theme_temp_composite(
     volume: pd.DataFrame,
 ) -> pd.DataFrame:
     o, h, l, c, v = (
-        _to_f64(open_),
-        _to_f64(high),
-        _to_f64(low),
+        _to_f64_like(open_, close),
+        _to_f64_like(high, close),
+        _to_f64_like(low, close),
         _to_f64(close),
-        _to_f64(volume),
+        _to_f64_like(volume, close),
     )
     prev_c = _shift_arr(c, 1)
     up_flag = np.where(np.isfinite(c) & np.isfinite(prev_c), (c > prev_c).astype(np.float64), np.nan)
@@ -975,7 +980,7 @@ def _compute_growth_composite_score(
 def _amt_per_share_arr(
     amount: pd.DataFrame, market_cap: pd.DataFrame, close: pd.DataFrame
 ) -> np.ndarray:
-    a, mc, c = _to_f64(amount), _to_f64(market_cap), _to_f64(close)
+    a, mc, c = _to_f64(amount), _to_f64_like(market_cap, amount), _to_f64_like(close, amount)
     shares = _safe_div_arr(mc, c)
     return _safe_div_arr(a, shares)
 
@@ -995,7 +1000,7 @@ def _compute_liquidity_amt_per_share_ma20(
 
 def _liq_beta_arr(volume: pd.DataFrame, turnover_rate: pd.DataFrame, window: int) -> np.ndarray:
     v = _to_f64(volume)
-    tr = _to_f64(turnover_rate)
+    tr = _to_f64_like(turnover_rate, volume)
     mkt_v = np.nansum(v, axis=1)
     mkt_v = np.where(np.any(np.isfinite(v), axis=1), mkt_v, np.nan)
     prev_mv = np.empty_like(mkt_v)
@@ -1068,8 +1073,8 @@ def _ff3_rolling_60(
 ) -> np.ndarray:
     """Causal rolling 60d FF3 OLS regression returning ivol or ivr (1 - R^2)."""
     c = _to_f64(close)
-    mc = _to_f64(market_cap)
-    pb = _to_f64(pb_ratio)
+    mc = _to_f64_like(market_cap, close)
+    pb = _to_f64_like(pb_ratio, close)
     ret = _pct_change_arr(c, 1)
     n_rows, n_cols = ret.shape
     window = 60
@@ -1168,8 +1173,8 @@ def _value_residual_arr(
 ) -> np.ndarray:
     """Cross-sectional OLS residual: log(market_cap) ~ 1 + log(total_assets) + log(|net_profit|)."""
     mc = _to_f64(market_cap)
-    ta = _to_f64(total_assets)
-    np_arr = _to_f64(net_profit)
+    ta = _to_f64_like(total_assets, market_cap)
+    np_arr = _to_f64_like(net_profit, market_cap)
     n_rows, n_cols = mc.shape
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     for t in range(n_rows):
@@ -1314,7 +1319,7 @@ def _compute_val_pb_amt_corr(
     amount: pd.DataFrame,
     pb_ratio: pd.DataFrame,
 ) -> pd.DataFrame:
-    c, v, a, pb = _to_f64(close), _to_f64(volume), _to_f64(amount), _to_f64(pb_ratio)
+    c, v, a, pb = _to_f64(close), _to_f64_like(volume, close), _to_f64_like(amount, close), _to_f64_like(pb_ratio, close)
     ts_corr = _rolling_corr_arr(c, v, window=10, min_periods=5)
     log_amt = np.log1p(np.maximum(a, 0.0))
     ts_amt_std = _rolling_std_arr(log_amt, window=20, ddof=1, min_periods=10)
@@ -1325,7 +1330,7 @@ def _compute_val_pb_amt_corr(
 def _compute_val_pb_corr_only(
     close: pd.DataFrame, volume: pd.DataFrame, pb_ratio: pd.DataFrame
 ) -> pd.DataFrame:
-    c, v, pb = _to_f64(close), _to_f64(volume), _to_f64(pb_ratio)
+    c, v, pb = _to_f64(close), _to_f64_like(volume, close), _to_f64_like(pb_ratio, close)
     ts_corr = _rolling_corr_arr(c, v, window=10, min_periods=5)
     val = _cs_zscore_arr(-pb) + _cs_zscore_arr(-ts_corr)
     return _wrap(_cs_rank_arr(val), close)
@@ -1334,7 +1339,7 @@ def _compute_val_pb_corr_only(
 def _compute_xa_qvix500_mom10_amt_corr(
     close: pd.DataFrame, volume: pd.DataFrame, amount: pd.DataFrame
 ) -> pd.DataFrame:
-    c, v, a = _to_f64(close), _to_f64(volume), _to_f64(amount)
+    c, v, a = _to_f64(close), _to_f64_like(volume, close), _to_f64_like(amount, close)
     ret = _pct_change_arr(c, 1)
     finite = np.isfinite(ret)
     cnt = np.sum(finite, axis=1)
@@ -1359,11 +1364,16 @@ def _compute_v34a_simple(
     turnover_rate: pd.DataFrame,
     large_net_inflow: pd.DataFrame,
 ) -> pd.DataFrame:
-    c, h, l, v = _to_f64(close), _to_f64(high), _to_f64(low), _to_f64(volume)
+    c, h, l, v = (
+        _to_f64(close),
+        _to_f64_like(high, close),
+        _to_f64_like(low, close),
+        _to_f64_like(volume, close),
+    )
     cmv, tr, mf = (
-        _to_f64(circulating_market_cap),
-        _to_f64(turnover_rate),
-        _to_f64(large_net_inflow),
+        _to_f64_like(circulating_market_cap, close),
+        _to_f64_like(turnover_rate, close),
+        _to_f64_like(large_net_inflow, close),
     )
     ts_corr = _rolling_corr_arr(c, v, window=10, min_periods=5)
     narrow = _rolling_mean_arr(_safe_div_arr(h - l, c), window=20, min_periods=10)
@@ -1395,7 +1405,7 @@ def _top5_base_factors(
     pb_ratio: pd.DataFrame,
     market_cap: pd.DataFrame,
 ) -> tuple[list[np.ndarray], np.ndarray]:
-    c, v, pb, mc = _to_f64(close), _to_f64(volume), _to_f64(pb_ratio), _to_f64(market_cap)
+    c, v, pb, mc = _to_f64(close), _to_f64_like(volume, close), _to_f64_like(pb_ratio, close), _to_f64_like(market_cap, close)
     ret = _pct_change_arr(c, 1)
     f1 = _cs_zscore_arr(-_pct_change_arr(c, 20))
     f2 = _cs_zscore_arr(-_rolling_std_arr(ret, window=20, ddof=1, min_periods=10))
@@ -1524,7 +1534,7 @@ def _compute_top5_icw_rolling(
 
 
 def _compute_pin_20(net_inflow: pd.DataFrame, amount: pd.DataFrame) -> pd.DataFrame:
-    ni, a = _to_f64(net_inflow), _to_f64(amount)
+    ni, a = _to_f64(net_inflow), _to_f64_like(amount, net_inflow)
     daily_pin = np.clip(_safe_div_arr(np.abs(ni), np.abs(a)), 0.0, 1.0)
     return _wrap(_rolling_mean_arr(daily_pin, window=20, min_periods=10), net_inflow)
 
@@ -1532,7 +1542,7 @@ def _compute_pin_20(net_inflow: pd.DataFrame, amount: pd.DataFrame) -> pd.DataFr
 def _compute_order_flow_imbalance_20(
     net_inflow: pd.DataFrame, amount: pd.DataFrame
 ) -> pd.DataFrame:
-    ni, a = _to_f64(net_inflow), _to_f64(amount)
+    ni, a = _to_f64(net_inflow), _to_f64_like(amount, net_inflow)
     ofi = _safe_div_arr(ni, np.abs(a))
     return _wrap(_rolling_mean_arr(ofi, window=20, min_periods=10), net_inflow)
 
@@ -1556,13 +1566,13 @@ def _compute_str_salience(close: pd.DataFrame) -> pd.DataFrame:
 def _compute_zt_count_full_a(
     close: pd.DataFrame, pre_close: pd.DataFrame
 ) -> pd.DataFrame:
-    c, pc = _to_f64(close), _to_f64(pre_close)
-    cols = [str(col) for col in close.columns]
+    c = _to_f64(close)
+    pc = _to_f64_like(pre_close, close)
+    cols = [str(col).strip() for col in close.columns]
     keep = np.array(
         [
             not (
-                sym.startswith("688")
-                or sym[:1] in ("4", "8")
+                sym.startswith(("688", "689", "4", "8", "92"))
                 or (sym[:1] == "3" and not sym.startswith("30"))
             )
             for sym in cols
@@ -1570,11 +1580,25 @@ def _compute_zt_count_full_a(
         dtype=bool,
     )
     if not np.any(keep):
-        keep = np.ones(len(cols), dtype=bool)
+        any_input_valid = np.any(np.isfinite(c) & np.isfinite(pc) & (pc > 0.0), axis=1)
+        counts = np.where(any_input_valid, 0.0, np.nan)
+        out = np.broadcast_to(counts[:, None], close.shape).copy()
+        return _wrap(out, close)
     c_sub = c[:, keep]
     pc_sub = pc[:, keep]
+    kept_cols = [sym for sym, k in zip(cols, keep) if k]
+    is_chinext = np.array([sym.startswith("30") for sym in kept_cols], dtype=bool)
+    idx_dt = pd.to_datetime(close.index)
+    if getattr(idx_dt, "tz", None) is not None:
+        idx_dt = idx_dt.tz_convert(None)
+    is_post_chinext_reform = np.asarray(idx_dt >= pd.Timestamp("2020-08-24"), dtype=bool)
+    thresh = np.where(
+        is_post_chinext_reform[:, None] & is_chinext[None, :],
+        1.195,
+        1.095,
+    )
     valid = np.isfinite(c_sub) & np.isfinite(pc_sub) & (pc_sub > 0.0)
-    zt = valid & (c_sub >= pc_sub * 1.095)
+    zt = valid & (c_sub >= pc_sub * thresh)
     counts = np.sum(zt, axis=1).astype(np.float64)
     any_valid = np.any(valid, axis=1)
     counts = np.where(any_valid, counts, np.nan)
@@ -1588,7 +1612,7 @@ def _compute_alpha191_120(
     low: pd.DataFrame,
     volume: pd.DataFrame,
 ) -> pd.DataFrame:
-    o, h, l, v = _to_f64(open_), _to_f64(high), _to_f64(low), _to_f64(volume)
+    o, h, l, v = _to_f64(open_), _to_f64_like(high, open_), _to_f64_like(low, open_), _to_f64_like(volume, open_)
     typical = 0.5 * (h + l)
     sum_typ = _rolling_sum_arr(typical, window=20, min_periods=20)
     mean_v60 = _rolling_mean_arr(v, window=60, min_periods=60)
@@ -1608,8 +1632,12 @@ def _compute_strategy_a_composite(
     pb_ratio: pd.DataFrame,
     net_inflow: pd.DataFrame,
 ) -> pd.DataFrame:
-    c, a = _to_f64(close), _to_f64(amount)
-    pe, pb, ni = _to_f64(pe_ratio), _to_f64(pb_ratio), _to_f64(net_inflow)
+    c, a = _to_f64(close), _to_f64_like(amount, close)
+    pe, pb, ni = (
+        _to_f64_like(pe_ratio, close),
+        _to_f64_like(pb_ratio, close),
+        _to_f64_like(net_inflow, close),
+    )
     ret = _pct_change_arr(c, 1)
     sharpe_60 = _safe_div_arr(
         _rolling_mean_arr(ret, 60, min_periods=20),

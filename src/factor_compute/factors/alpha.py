@@ -93,80 +93,600 @@ def _alpha101_063(close):
     )
 
 
-def _alpha101_rank_pair(
-    close, open_, volume, *, window: int, volume_first: bool, negative: bool
-):
-    price_ratio = close / open_.mask(open_ == 0)
-    volume_ratio = volume / qi.ma(volume, window=20).mask(qi.ma(volume, window=20) == 0)
-    price_rank = qi.ts_rank(price_ratio, window=window)
-    volume_rank = qi.ts_rank(volume_ratio, window=window)
-    result = volume_rank * price_rank if volume_first else price_rank * volume_rank
-    return -result if negative else result
+def _cross_rank(x):
+    """Cross-sectional percentile rank per date, in (0, 1]."""
+    if isinstance(x, pd.DataFrame):
+        return qf.cross_rank(x)
+    return qf.cross_rank(x.to_frame()).iloc[:, 0]
 
 
-def _expanding_rank(series):
-    return series.expanding().rank(pct=True)
+def _cs_demean(x):
+    """Cross-sectional demean proxy for IndNeutralize when industry tags are absent."""
+    if isinstance(x, pd.DataFrame):
+        return x.sub(x.mean(axis=1), axis=0)
+    return x
+
+
+def _cs_scale(x, k: float = 1.0):
+    """WorldQuant scale(x): rescale each date cross-section so sum(|x|) == k."""
+    if isinstance(x, pd.DataFrame):
+        denom = x.abs().sum(axis=1)
+        return x.mul(k).div(denom.mask(denom == 0), axis=0)
+    return np.sign(x) * k
+
+
+def _lt_indicator(a, b, *, negative: bool = True):
+    """NaN-preserving comparison indicator: (a < b) * (-1 if negative else 1)."""
+    valid = a.notna() & b.notna()
+    out = (a < b).astype(float)
+    if negative:
+        out = -out
+    return out.where(valid)
+
+
+def _strict_decay_linear(x, *, window: int):
+    """Causal linearly weighted average with strict warmup masking."""
+    result = qf.decay_linear(x, window=window).copy()
+    if window > 1:
+        result.iloc[: window - 1] = np.nan
+    return result
+
+
+def _safe_div(num, den):
+    return num / den.mask(den == 0)
+
+
+def _signed_power(base, exp):
+    valid = base.notna() & exp.notna()
+    mag = np.power(np.abs(base).clip(lower=1e-6), np.clip(exp, -5.0, 5.0))
+    return (np.sign(base) * mag).where(valid)
+
+
+def _typical_vwap(high, low, close):
+    return (high + low + close) / 3.0
+
+
+def _strict_ts_sum(x, *, window: int):
+    """Window-local rolling sum (zero accumulator drift across start dates)."""
+    is_series = isinstance(x, pd.Series)
+    arr = x.to_numpy(dtype=np.float64)
+    if is_series:
+        arr = arr[:, None]
+    n_rows, n_cols = arr.shape
+    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    if window >= 1 and n_rows >= window:
+        w = np.lib.stride_tricks.sliding_window_view(arr, window, axis=0)
+        valid = np.isfinite(w).all(axis=-1)
+        out[window - 1 :] = np.where(valid, np.where(valid[..., None], w, 0.0).sum(axis=-1), np.nan)
+    if is_series:
+        return pd.Series(out[:, 0], index=x.index, name=x.name)
+    return pd.DataFrame(out, index=x.index, columns=x.columns)
+
+
+def _clean_corr(x, y, *, window: int):
+    """Window-local Pearson correlation (zero accumulator drift, NaN/Inf safe).
+
+    Matches Kakushadze (2016) convention: returns NaN during warmup or when any
+    observation in the window is NaN; returns 0.0 when a full finite window has
+    zero variance (e.g. a stock whose cross-sectional rank is constant).
+    """
+    is_series = isinstance(x, pd.Series)
+    xa = x.to_numpy(dtype=np.float64)
+    ya = y.to_numpy(dtype=np.float64)
+    if is_series:
+        xa = xa[:, None]
+        ya = ya[:, None]
+    n_rows, n_cols = xa.shape
+    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+    if window >= 2 and n_rows >= window:
+        wx = np.lib.stride_tricks.sliding_window_view(xa, window, axis=0)
+        wy = np.lib.stride_tricks.sliding_window_view(ya, window, axis=0)
+        valid = np.isfinite(wx).all(axis=-1) & np.isfinite(wy).all(axis=-1)
+        wx_safe = np.where(valid[..., None], wx, 0.0)
+        wy_safe = np.where(valid[..., None], wy, 0.0)
+        dx = wx_safe - wx_safe.mean(axis=-1, keepdims=True)
+        dy = wy_safe - wy_safe.mean(axis=-1, keepdims=True)
+        num = (dx * dy).sum(axis=-1)
+        den = np.sqrt((dx * dx).sum(axis=-1) * (dy * dy).sum(axis=-1))
+        corr = np.where(den > 1e-12, np.clip(num / np.where(den > 1e-12, den, 1.0), -1.0, 1.0), 0.0)
+        out[window - 1 :] = np.where(valid, corr, np.nan)
+    if is_series:
+        return pd.Series(out[:, 0], index=x.index, name=x.name)
+    return pd.DataFrame(out, index=x.index, columns=x.columns)
+
+
+def _alpha101_068(high, low, close, volume):
+    adv15 = qi.ma(volume, window=15)
+    left = qi.ts_rank(
+        _clean_corr(_cross_rank(high), _cross_rank(adv15), window=9), window=14
+    )
+    blended = close * 0.518371 + low * (1.0 - 0.518371)
+    right = _cross_rank(qi.ts_diff(blended, periods=1))
+    return _lt_indicator(left, right, negative=True)
+
+
+def _alpha101_069(high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    adv20 = qi.ma(volume, window=20)
+    left = _cross_rank(qi.highest(qi.ts_diff(_cs_demean(vwap), periods=3), window=5))
+    blended = close * 0.490655 + vwap * (1.0 - 0.490655)
+    right = qi.ts_rank(_clean_corr(blended, adv20, window=5), window=9)
+    return -np.power(left.clip(lower=0.0), right)
+
+
+def _alpha101_070(high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    adv50 = qi.ma(volume, window=50)
+    left = _cross_rank(qi.ts_diff(vwap, periods=1))
+    right = qi.ts_rank(_clean_corr(_cs_demean(close), adv50, window=18), window=18)
+    return -np.power(left.clip(lower=0.0), right)
+
+
+def _alpha101_071(open_, high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    adv180 = qi.ma(volume, window=180)
+    p1 = qi.ts_rank(
+        _strict_decay_linear(
+            _clean_corr(
+                qi.ts_rank(close, window=3), qi.ts_rank(adv180, window=12), window=18
+            ),
+            window=4,
+        ),
+        window=16,
+    )
+    p2 = qi.ts_rank(
+        _strict_decay_linear(
+            _cross_rank((low + open_) - (vwap + vwap)) ** 2,
+            window=16,
+        ),
+        window=4,
+    )
+    return p1.where(p1 >= p2, p2)
+
+
+def _alpha101_072(high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    mid = (high + low) / 2.0
+    adv40 = qi.ma(volume, window=40)
+    num = _cross_rank(_strict_decay_linear(_clean_corr(mid, adv40, window=9), window=10))
+    den = _cross_rank(
+        _strict_decay_linear(
+            _clean_corr(
+                qi.ts_rank(vwap, window=4), qi.ts_rank(volume, window=19), window=7
+            ),
+            window=3,
+        )
+    )
+    return _safe_div(num, den)
+
+
+def _alpha101_073(open_, high, low, close):
+    vwap = _typical_vwap(high, low, close)
+    blended = open_ * 0.147155 + low * (1.0 - 0.147155)
+    p1 = _cross_rank(_strict_decay_linear(qi.ts_diff(vwap, periods=5), window=3))
+    p2 = qi.ts_rank(
+        _strict_decay_linear(
+            -_safe_div(qi.ts_diff(blended, periods=2), blended),
+            window=3,
+        ),
+        window=17,
+    )
+    return -p1.where(p1 >= p2, p2)
+
+
+def _alpha101_074(high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    adv30 = qi.ma(volume, window=30)
+    left = _cross_rank(_clean_corr(close, qi.ts_sum(adv30, window=37), window=15))
+    blended = high * 0.0261661 + vwap * (1.0 - 0.0261661)
+    right = _cross_rank(_clean_corr(_cross_rank(blended), _cross_rank(volume), window=11))
+    return _lt_indicator(left, right, negative=True)
+
+
+def _alpha101_075(high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    adv50 = qi.ma(volume, window=50)
+    left = _cross_rank(_clean_corr(vwap, volume, window=4))
+    right = _cross_rank(_clean_corr(_cross_rank(low), _cross_rank(adv50), window=12))
+    return _lt_indicator(left, right, negative=False)
+
+
+def _alpha101_076(high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    adv81 = qi.ma(volume, window=81)
+    p1 = _cross_rank(_strict_decay_linear(qi.ts_diff(vwap, periods=1), window=12))
+    p2 = qi.ts_rank(
+        _strict_decay_linear(
+            qi.ts_rank(_clean_corr(_cs_demean(low), adv81, window=8), window=20),
+            window=17,
+        ),
+        window=19,
+    )
+    return -p1.where(p1 >= p2, p2)
+
+
+def _alpha101_077(high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    mid = (high + low) / 2.0
+    adv40 = qi.ma(volume, window=40)
+    p1 = _cross_rank(_strict_decay_linear((mid + high) - (vwap + high), window=20))
+    p2 = _cross_rank(_strict_decay_linear(_clean_corr(mid, adv40, window=3), window=6))
+    return p1.where(p1 <= p2, p2)
+
+
+def _alpha101_078(high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    adv40 = qi.ma(volume, window=40)
+    blended = low * 0.352233 + vwap * (1.0 - 0.352233)
+    base = _cross_rank(
+        _clean_corr(qi.ts_sum(blended, window=20), qi.ts_sum(adv40, window=20), window=7)
+    )
+    exp = _cross_rank(_clean_corr(_cross_rank(vwap), _cross_rank(volume), window=6))
+    return np.power(base.clip(lower=0.0), exp)
+
+
+def _alpha101_079(open_, high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    adv150 = qi.ma(volume, window=150)
+    blended = close * 0.60733 + open_ * (1.0 - 0.60733)
+    left = _cross_rank(qi.ts_diff(_cs_demean(blended), periods=1))
+    right = _cross_rank(
+        _clean_corr(qi.ts_rank(vwap, window=4), qi.ts_rank(adv150, window=9), window=15)
+    )
+    return _lt_indicator(left, right, negative=False)
+
+
+def _alpha101_080(open_, high, volume):
+    adv10 = qi.ma(volume, window=10)
+    blended = open_ * 0.868128 + high * (1.0 - 0.868128)
+    base = _cross_rank(np.sign(qi.ts_diff(_cs_demean(blended), periods=4)))
+    exp = qi.ts_rank(_clean_corr(high, adv10, window=5), window=6)
+    return -np.power(base.clip(lower=0.0), exp)
+
+
+def _alpha101_081(high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    adv10 = qi.ma(volume, window=10)
+    inner = _cross_rank(
+        _cross_rank(_clean_corr(vwap, qi.ts_sum(adv10, window=50), window=8)) ** 4
+    )
+    # log(product(x, 15)) == ts_sum(log(x), 15) — avoids rolling product underflow
+    left = _cross_rank(_strict_ts_sum(np.log(inner.where(inner > 0)), window=15))
+    right = _cross_rank(_clean_corr(_cross_rank(vwap), _cross_rank(volume), window=5))
+    return _lt_indicator(left, right, negative=True)
+
+
+def _alpha101_082(open_, volume):
+    p1 = _cross_rank(_strict_decay_linear(qi.ts_diff(open_, periods=1), window=15))
+    p2 = qi.ts_rank(
+        _strict_decay_linear(
+            _clean_corr(_cs_demean(volume), open_, window=17),
+            window=7,
+        ),
+        window=13,
+    )
+    return -p1.where(p1 <= p2, p2)
+
+
+def _alpha101_084(high, low, close):
+    vwap = _typical_vwap(high, low, close)
+    base = qi.ts_rank(vwap - qi.highest(vwap, window=15), window=21)
+    exp = qi.ts_diff(close, periods=5)
+    return _signed_power(base, exp)
+
+
+def _alpha101_085(high, low, close, volume):
+    adv30 = qi.ma(volume, window=30)
+    blended = high * 0.876703 + close * (1.0 - 0.876703)
+    base = _cross_rank(_clean_corr(blended, adv30, window=10))
+    exp = _cross_rank(
+        _clean_corr(
+            qi.ts_rank((high + low) / 2.0, window=4),
+            qi.ts_rank(volume, window=10),
+            window=7,
+        )
+    )
+    return np.power(base.clip(lower=0.0), exp)
+
+
+def _alpha101_086(open_, high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    adv20 = qi.ma(volume, window=20)
+    left = qi.ts_rank(_clean_corr(close, qi.ts_sum(adv20, window=15), window=6), window=20)
+    right = _cross_rank((open_ + close) - (vwap + open_))
+    return _lt_indicator(left, right, negative=True)
+
+
+def _alpha101_087(high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    adv81 = qi.ma(volume, window=81)
+    blended = close * 0.369701 + vwap * (1.0 - 0.369701)
+    p1 = _cross_rank(_strict_decay_linear(qi.ts_diff(blended, periods=2), window=3))
+    p2 = qi.ts_rank(
+        _strict_decay_linear(
+            _clean_corr(_cs_demean(adv81), close, window=13).abs(),
+            window=5,
+        ),
+        window=14,
+    )
+    return -p1.where(p1 >= p2, p2)
+
+
+def _alpha101_088(open_, high, low, close, volume):
+    adv60 = qi.ma(volume, window=60)
+    p1 = _cross_rank(
+        _strict_decay_linear(
+            (_cross_rank(open_) + _cross_rank(low))
+            - (_cross_rank(high) + _cross_rank(close)),
+            window=8,
+        )
+    )
+    p2 = qi.ts_rank(
+        _strict_decay_linear(
+            _clean_corr(
+                qi.ts_rank(close, window=8), qi.ts_rank(adv60, window=21), window=8
+            ),
+            window=7,
+        ),
+        window=3,
+    )
+    return p1.where(p1 <= p2, p2)
+
+
+def _alpha101_089(high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    adv10 = qi.ma(volume, window=10)
+    left = qi.ts_rank(
+        _strict_decay_linear(_clean_corr(low, adv10, window=7), window=6),
+        window=4,
+    )
+    right = qi.ts_rank(
+        _strict_decay_linear(qi.ts_diff(_cs_demean(vwap), periods=3), window=10),
+        window=15,
+    )
+    return left - right
+
+
+def _alpha101_090(low, close, volume):
+    adv40 = qi.ma(volume, window=40)
+    base = _cross_rank(close - qi.highest(close, window=5))
+    exp = qi.ts_rank(_clean_corr(_cs_demean(adv40), low, window=5), window=3)
+    return -np.power(base.clip(lower=0.0), exp)
+
+
+def _alpha101_091(high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    adv30 = qi.ma(volume, window=30)
+    left = qi.ts_rank(
+        _strict_decay_linear(
+            _strict_decay_linear(
+                _clean_corr(_cs_demean(close), volume, window=10), window=16
+            ),
+            window=4,
+        ),
+        window=5,
+    )
+    right = _cross_rank(_strict_decay_linear(_clean_corr(vwap, adv30, window=4), window=3))
+    return -(left - right)
+
+
+def _alpha101_092(open_, high, low, close, volume):
+    adv30 = qi.ma(volume, window=30)
+    cond = _lt_indicator(close + (high + low) / 2.0, low + open_, negative=False)
+    p1 = qi.ts_rank(_strict_decay_linear(cond, window=15), window=19)
+    p2 = qi.ts_rank(
+        _strict_decay_linear(
+            _clean_corr(_cross_rank(low), _cross_rank(adv30), window=8),
+            window=7,
+        ),
+        window=7,
+    )
+    return p1.where(p1 <= p2, p2)
+
+
+def _alpha101_093(high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    adv81 = qi.ma(volume, window=81)
+    num = qi.ts_rank(
+        _strict_decay_linear(_clean_corr(_cs_demean(vwap), adv81, window=17), window=20),
+        window=8,
+    )
+    blended = close * 0.524434 + vwap * (1.0 - 0.524434)
+    den = _cross_rank(_strict_decay_linear(qi.ts_diff(blended, periods=3), window=16))
+    return _safe_div(num, den)
+
+
+def _alpha101_094(high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    adv60 = qi.ma(volume, window=60)
+    base = _cross_rank(vwap - qi.lowest(vwap, window=12))
+    exp = qi.ts_rank(
+        _clean_corr(qi.ts_rank(vwap, window=20), qi.ts_rank(adv60, window=4), window=18),
+        window=3,
+    )
+    return -np.power(base.clip(lower=0.0), exp)
+
+
+def _alpha101_095(open_, high, low, volume):
+    adv40 = qi.ma(volume, window=40)
+    left = _cross_rank(open_ - qi.lowest(open_, window=12))
+    right = qi.ts_rank(
+        _cross_rank(
+            _clean_corr(
+                qi.ts_sum((high + low) / 2.0, window=19),
+                qi.ts_sum(adv40, window=19),
+                window=13,
+            )
+        )
+        ** 5,
+        window=12,
+    )
+    return _lt_indicator(left, right, negative=False)
+
+
+def _alpha101_096(high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    adv60 = qi.ma(volume, window=60)
+    p1 = qi.ts_rank(
+        _strict_decay_linear(
+            _clean_corr(_cross_rank(vwap), _cross_rank(volume), window=4),
+            window=4,
+        ),
+        window=8,
+    )
+    p2 = qi.ts_rank(
+        _strict_decay_linear(
+            qi.ts_argmax(
+                _clean_corr(
+                    qi.ts_rank(close, window=7), qi.ts_rank(adv60, window=4), window=4
+                ),
+                window=13,
+            ),
+            window=14,
+        ),
+        window=13,
+    )
+    return -p1.where(p1 >= p2, p2)
+
+
+def _alpha101_097(high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    adv60 = qi.ma(volume, window=60)
+    blended = low * 0.721001 + vwap * (1.0 - 0.721001)
+    left = _cross_rank(
+        _strict_decay_linear(qi.ts_diff(_cs_demean(blended), periods=3), window=20)
+    )
+    right = qi.ts_rank(
+        _strict_decay_linear(
+            qi.ts_rank(
+                _clean_corr(
+                    qi.ts_rank(low, window=8), qi.ts_rank(adv60, window=17), window=5
+                ),
+                window=19,
+            ),
+            window=16,
+        ),
+        window=7,
+    )
+    return -(left - right)
+
+
+def _alpha101_098(open_, high, low, close, volume):
+    vwap = _typical_vwap(high, low, close)
+    adv5 = qi.ma(volume, window=5)
+    adv15 = qi.ma(volume, window=15)
+    left = _cross_rank(
+        _strict_decay_linear(
+            _clean_corr(vwap, qi.ts_sum(adv5, window=26), window=5),
+            window=7,
+        )
+    )
+    right = _cross_rank(
+        _strict_decay_linear(
+            qi.ts_rank(
+                qi.ts_argmin(
+                    _clean_corr(_cross_rank(open_), _cross_rank(adv15), window=21),
+                    window=9,
+                ),
+                window=7,
+            ),
+            window=8,
+        )
+    )
+    return left - right
+
+
+def _alpha101_099(high, low, volume):
+    adv60 = qi.ma(volume, window=60)
+    left = _cross_rank(
+        _clean_corr(
+            qi.ts_sum((high + low) / 2.0, window=20),
+            qi.ts_sum(adv60, window=20),
+            window=9,
+        )
+    )
+    right = _cross_rank(_clean_corr(low, volume, window=6))
+    return _lt_indicator(left, right, negative=True)
+
+
+def _alpha101_100(high, low, close, volume):
+    adv20 = qi.ma(volume, window=20)
+    spread = _safe_div((close - low) - (high - close), high - low)
+    term1 = 1.5 * _cs_scale(_cs_demean(_cross_rank(spread * volume)))
+    term2 = _cs_scale(
+        _cs_demean(
+            _clean_corr(close, _cross_rank(adv20), window=5)
+            - _cross_rank(qi.ts_argmin(close, window=30))
+        )
+    )
+    return -((term1 - term2) * _safe_div(volume, adv20))
+
+
+def _alpha101_101(open_, high, low, close):
+    return (close - open_) / ((high - low) + 0.001)
 
 
 def _alpha101_045(open_, close):
-    return _expanding_rank(qi.ts_diff(close, periods=4).abs()) * (close - open_)
+    return _cross_rank(qi.ts_diff(close, periods=4).abs()) * (close - open_)
 
 
 def _alpha101_047(open_, close):
-    return _expanding_rank(1.0 / close.mask(close == 0)) * (close - open_)
+    return _cross_rank(1.0 / close.mask(close == 0)) * (close - open_)
 
 
 def _alpha101_048(close):
-    return qi.highest(_expanding_rank(qi.ts_diff(close, periods=3).abs()), window=4)
+    return qi.highest(_cross_rank(qi.ts_diff(close, periods=3).abs()), window=4)
 
 
 def _alpha101_062(close, volume):
-    price = _expanding_rank((qi.ts_sum(close, window=7) / close.mask(close == 0)).abs())
-    vol = _expanding_rank(qi.ts_rank(volume, window=9))
+    price = _cross_rank((qi.ts_sum(close, window=7) / close.mask(close == 0)).abs())
+    vol = _cross_rank(qi.ts_rank(volume, window=9))
     return price * (1.0 - vol)
 
 
 def _alpha101_065(close):
     delta = qi.ts_diff(close, periods=7)
-    inner = qi.lowest(_expanding_rank(delta.abs()), window=3)
+    inner = qi.lowest(_cross_rank(delta.abs()), window=3)
     return np.sign(delta) * qi.ts_rank(inner, window=3)
 
 
 def _alpha101_066(close, volume):
-    return -_expanding_rank(qi.ts_rank(close, window=5)) * qi.ts_rank(
+    return -_cross_rank(qi.ts_rank(close, window=5)) * qi.ts_rank(
         volume / qi.ma(volume, window=20).mask(qi.ma(volume, window=20) == 0), window=5
     )
 
 
 def _alpha101_067(open_, close, volume):
-    return -_expanding_rank(qi.ts_rank(volume, window=5)) * qi.ts_rank(
+    return -_cross_rank(qi.ts_rank(volume, window=5)) * qi.ts_rank(
         close / open_.mask(open_ == 0), window=5
     )
 
 
-def _expanding_scale(series, *, target: float = 1.0):
-    total = series.abs().fillna(0.0).cumsum()
-    return series * target / total.mask(total == 0)
+def _cross_scale(series, *, target: float = 1.0):
+    """Cross-sectional L1 scaling: x * target / sum(|x|) across symbols on each date."""
+
+    total = series.abs().sum(axis=1)
+    return series.mul(target).div(total.mask(total == 0), axis=0)
 
 
 def _alpha101_054(close):
     delta = qi.ts_diff(close, periods=7)
-    return np.sign(delta) * qi.lowest(_expanding_rank(delta.abs()), window=3)
+    return np.sign(delta) * qi.lowest(_cross_rank(delta.abs()), window=3)
 
 
 def _alpha101_056(close):
     value = (qi.ts_sum(close, window=19) - qi.ts_sum(close, window=20)) / 20.0
-    return -_expanding_scale(value)
+    return -_cross_scale(value)
 
 
 def _alpha101_057(close):
-    first = qi.highest(_expanding_rank(qi.ts_diff(close, periods=5).abs()), window=3)
-    second = _expanding_rank(qi.ts_diff(close, periods=7).abs())
+    first = qi.highest(_cross_rank(qi.ts_diff(close, periods=5).abs()), window=3)
+    second = _cross_rank(qi.ts_diff(close, periods=7).abs())
     return -(first + second)
 
 
 def _alpha101_059(open_, close, volume):
-    price_rank = _expanding_rank(close / open_.mask(open_ == 0))
+    price_rank = _cross_rank(close / open_.mask(open_ == 0))
     return -qi.ts_rank(volume.abs(), window=20) * (1.0 - price_rank)
 
 
@@ -177,17 +697,17 @@ def _alpha101_024(high, low, close):
 
 
 def _alpha101_026(open_, volume, close):
-    return -_expanding_rank(qi.ts_diff(close, periods=3)) * _strict_corr(
+    return -_cross_rank(qi.ts_diff(close, periods=3)) * _strict_corr(
         open_, volume, window=10
     )
 
 
 def _alpha101_028(open_, volume):
-    return -_strict_corr(_expanding_rank(open_), _expanding_rank(volume), window=7)
+    return -_strict_corr(_cross_rank(open_), _cross_rank(volume), window=7)
 
 
 def _alpha101_031(close):
-    return _expanding_rank(qi.ref(close, periods=5)) * qi.ts_diff(close, periods=20)
+    return _cross_rank(qi.ref(close, periods=5)) * qi.ts_diff(close, periods=20)
 
 
 def _alpha101_036(close):
@@ -198,18 +718,18 @@ def _alpha101_043(open_, close):
     highest = qi.highest(close, window=6)
     lowest = qi.lowest(close, window=6)
     ratio = (close - highest) / (highest - lowest).mask(highest == lowest)
-    return np.sign(_expanding_rank(ratio)) * (close - open_)
+    return np.sign(_cross_rank(ratio)) * (close - open_)
 
 
 def _alpha101_025(close):
     returns = close / qi.ref(close, periods=1).mask(qi.ref(close, periods=1) == 0) - 1.0
     value = qi.ts_sum(qi.ref(returns, periods=10), window=10)
-    return -_expanding_rank(_expanding_rank(value))
+    return -_cross_rank(_cross_rank(value))
 
 
 def _alpha101_027(high, low, volume):
-    price = _expanding_rank(qi.ref(high - low, periods=9))
-    vol = _expanding_rank(qi.ts_rank(volume, window=3))
+    price = _cross_rank(qi.ref(high - low, periods=9))
+    vol = _cross_rank(qi.ts_rank(volume, window=3))
     return -(price**vol)
 
 
@@ -217,11 +737,11 @@ def _alpha101_029(open_, close, volume):
     value = qi.ts_sum(close - open_, window=4) / qi.ref(volume, periods=4).mask(
         qi.ref(volume, periods=4) == 0
     )
-    return _expanding_rank(value)
+    return _cross_rank(value)
 
 
 def _alpha101_032(open_, close):
-    return _expanding_rank(qi.ts_rank(open_, window=10)) * _expanding_rank(
+    return _cross_rank(qi.ts_rank(open_, window=10)) * _cross_rank(
         qi.ts_diff(close, periods=3).abs()
     )
 
@@ -230,11 +750,11 @@ def _alpha101_037(high, low, close):
     highest = qi.highest(close, window=9)
     lowest = qi.lowest(close, window=9)
     range_ratio = (close - highest) / (highest - lowest).mask(highest == lowest)
-    scaled = _expanding_scale(high, target=6.0)
+    scaled = _cross_scale(high, target=6.0)
     value = (
         1.0
-        - _expanding_rank(range_ratio)
-        - _expanding_rank(qi.ts_diff(close, periods=3))
+        - _cross_rank(range_ratio)
+        - _cross_rank(qi.ts_diff(close, periods=3))
         + np.sign(scaled)
     )
     return -value
@@ -242,7 +762,7 @@ def _alpha101_037(high, low, close):
 
 def _alpha101_042(open_, close):
     max_oc = qi.highest(open_ - close, window=3)
-    rank = _expanding_rank(max_oc)
+    rank = _cross_rank(max_oc)
     return rank * rank
 
 
@@ -261,7 +781,7 @@ def _alpha101_010(close):
     minimum = qi.lowest(delta, window=4)
     maximum = qi.highest(delta, window=4)
     inner = delta.where((minimum > 0) | (maximum < 0), -delta)
-    return _expanding_rank(inner)
+    return _cross_rank(inner)
 
 
 def _alpha101_011(close, volume):
@@ -279,54 +799,54 @@ def _alpha101_012(high, low, close):
 
 
 def _alpha101_017(close):
-    return -qi.highest(_expanding_rank(qi.ts_diff(close, periods=4).abs()), window=4)
+    return -qi.highest(_cross_rank(qi.ts_diff(close, periods=4).abs()), window=4)
 
 
 def _alpha101_018(high, low, close):
     value = qi.highest((high * low).pow(0.5) - close, window=16)
-    return -_expanding_rank(value)
+    return -_cross_rank(value)
 
 
 def _alpha101_020(open_, close):
-    return -_expanding_rank(open_ - qi.ref(close, periods=4))
+    return -_cross_rank(open_ - qi.ref(close, periods=4))
 
 
 def _alpha101_022(high, close):
-    return -_expanding_rank(high - qi.ma(close, window=2)) * _expanding_rank(
+    return -_cross_rank(high - qi.ma(close, window=2)) * _cross_rank(
         high - close
     )
 
 
 def _alpha101_023(close):
     returns = close / qi.ref(close, periods=1).mask(qi.ref(close, periods=1) == 0) - 1.0
-    return _expanding_rank(-returns) ** 3 - _expanding_rank(close)
+    return _cross_rank(-returns) ** 3 - _cross_rank(close)
 
 
 def _alpha101_013(close, volume):
-    covariance = _strict_cov(_expanding_rank(close), _expanding_rank(volume), window=6)
-    return -_expanding_rank(covariance)
+    covariance = _strict_cov(_cross_rank(close), _cross_rank(volume), window=6)
+    return -_cross_rank(covariance)
 
 
 def _alpha101_014(high, volume):
-    return -_strict_corr(_expanding_rank(high), _expanding_rank(volume), window=18)
+    return -_strict_corr(_cross_rank(high), _cross_rank(volume), window=18)
 
 
 def _alpha101_015(close):
-    return -qi.ts_rank(_expanding_rank(qi.ma(close, window=50)), window=47)
+    return -qi.ts_rank(_cross_rank(qi.ma(close, window=50)), window=47)
 
 
 def _alpha101_019(close):
-    left = _expanding_rank(qi.ts_diff(close, periods=7))
-    right = _expanding_rank(qi.ts_rank(qi.ref(close, periods=37), window=5))
+    left = _cross_rank(qi.ts_diff(close, periods=7))
+    right = _cross_rank(qi.ts_rank(qi.ref(close, periods=37), window=5))
     return -(left**right)
 
 
 def _alpha101_033(open_, close):
-    first = _expanding_scale(_expanding_scale(close, target=2.0), target=1.0)
-    second = _expanding_scale(_expanding_scale(open_, target=2.0), target=1.0)
+    first = _cross_scale(_cross_scale(close, target=2.0), target=1.0)
+    second = _cross_scale(_cross_scale(open_, target=2.0), target=1.0)
     value = (
         1.5 * first
-        + _expanding_rank(qi.ts_diff(close, periods=16).abs())
+        + _cross_rank(qi.ts_diff(close, periods=16).abs())
         + 0.5 * second
         - 3.0 * qi.lowest(close, window=4)
     )
@@ -335,7 +855,7 @@ def _alpha101_033(open_, close):
 
 def _alpha101_035(open_, close):
     ratio = qi.ts_diff(close, periods=12).abs() / open_.mask(open_ == 0)
-    return _expanding_rank(qi.ts_rank(ratio, window=20)) * np.sign(
+    return _cross_rank(qi.ts_rank(ratio, window=20)) * np.sign(
         qi.ts_diff(close, periods=12)
     )
 
@@ -415,12 +935,12 @@ def _alpha191_005(high, volume):
 
 
 def _alpha191_006(open_, high):
-    return -_expanding_rank(np.sign(qi.ts_diff(open_ * 0.85 + high * 0.15, periods=4)))
+    return -_cross_rank(np.sign(qi.ts_diff(open_ * 0.85 + high * 0.15, periods=4)))
 
 
 def _alpha191_008(high, low, close):
     vw = (high + low + close) / 3.0
-    return -_expanding_rank(qi.ts_diff((high + low) / 2.0 * 0.2 + vw * 0.8, periods=4))
+    return -_cross_rank(qi.ts_diff((high + low) / 2.0 * 0.2 + vw * 0.8, periods=4))
 
 
 def _alpha191_010(close):
@@ -431,7 +951,7 @@ def _alpha191_010(close):
     # false branch (close), matching the legacy ternary helper.
     x = qi.ts_std(returns, window=20).where(returns < 0, close)
     x = x**2
-    return _expanding_rank(qi.highest(x, window=5))
+    return _cross_rank(qi.highest(x, window=5))
 
 
 def _alpha191_022(close):
@@ -463,7 +983,7 @@ def _alpha191_039(close, volume):
 def _alpha191_040(high, low, close):
     # Legacy vwap() falls back to the typical price when amount is absent.
     vw = (high + low + close) / 3.0
-    return -_expanding_rank(qi.highest(qi.ts_diff(vw, periods=3), window=5))
+    return -_cross_rank(qi.highest(qi.ts_diff(vw, periods=3), window=5))
 
 
 def _alpha191_045(close):
@@ -493,7 +1013,7 @@ def _alpha191_047(close, volume):
         + np.sign(close - qi.ref(close, periods=3))
     )
     return (
-        -_expanding_rank(sign_sum)
+        -_cross_rank(sign_sum)
         * qi.ts_sum(volume, window=5)
         / qi.ts_sum(volume, window=20).mask(qi.ts_sum(volume, window=20) == 0)
     )
@@ -564,7 +1084,7 @@ def _alpha191_057(high, low, close, volume):
 
 
 def _alpha191_059(high, volume):
-    return -_strict_corr(high, _expanding_rank(volume), window=5)
+    return -_strict_corr(high, _cross_rank(volume), window=5)
 
 
 def _alpha191_060(close):
@@ -745,7 +1265,7 @@ def _alpha191_115(open_, high, low):
 
 def _alpha191_117(high, low, close):
     vw = (high + low + close) / 3.0
-    return _expanding_rank(vw - close) / _expanding_rank(vw + close)
+    return _cross_rank(vw - close) / _cross_rank(vw + close)
 
 
 def _alpha191_123(high, low, close):
@@ -772,10 +1292,10 @@ def _alpha191_136(open_, volume):
 
 def _alpha191_138(high, volume):
     corr = _strict_corr(
-        _expanding_rank(high), _expanding_rank(qi.ma(volume, window=15)), window=9
+        _cross_rank(high), _cross_rank(qi.ma(volume, window=15)), window=9
     )
     corr.iloc[:22] = np.nan
-    return -_expanding_rank(corr)
+    return -_cross_rank(corr)
 
 
 def _alpha191_142(volume):
@@ -859,7 +1379,7 @@ def _alpha191_176(close, volume):
 
 
 def _alpha191_184(open_, close):
-    return _expanding_rank(-((1.0 - open_ / close.mask(close == 0)) ** 2))
+    return _cross_rank(-((1.0 - open_ / close.mask(close == 0)) ** 2))
 
 
 def _alpha191_186(open_, high):
@@ -917,9 +1437,9 @@ def _alpha191_003(high, low, close):
 def _alpha191_007(high, low, close, volume):
     diff = (high + low + close) / 3.0 - close
     return (
-        _expanding_rank(qi.highest(diff, window=3))
-        + _expanding_rank(qi.lowest(diff, window=3))
-    ) * _expanding_rank(qi.ts_diff(volume, periods=3))
+        _cross_rank(qi.highest(diff, window=3))
+        + _cross_rank(qi.lowest(diff, window=3))
+    ) * _cross_rank(qi.ts_diff(volume, periods=3))
 
 
 def _alpha191_009(high, low, volume):
@@ -930,8 +1450,8 @@ def _alpha191_009(high, low, volume):
 
 def _alpha191_011(open_, close, high, low):
     vwap = (high + low + close) / 3.0
-    return _expanding_rank(open_ - qi.ma(vwap, window=10)) * (
-        -_expanding_rank((close - vwap).abs())
+    return _cross_rank(open_ - qi.ma(vwap, window=10)) * (
+        -_cross_rank((close - vwap).abs())
     )
 
 
@@ -940,12 +1460,12 @@ def _alpha191_015(high, low, close, volume):
     corr = _strict_corr(
         qi.ts_rank(volume, window=5), qi.ts_rank(vwap, window=5), window=5
     )
-    return -qi.highest(_expanding_rank(corr), window=5)
+    return -qi.highest(_cross_rank(corr), window=5)
 
 
 def _alpha191_016(high, low, close):
     vwap = (high + low + close) / 3.0
-    base = _expanding_rank(vwap - qi.highest(vwap, window=15))
+    base = _cross_rank(vwap - qi.highest(vwap, window=15))
     exponent = qi.ts_diff(close, periods=5).clip(lower=-20.0, upper=20.0)
     return np.sign(base) * (base.abs() ** exponent)
 
@@ -968,8 +1488,8 @@ def _alpha191_028(close):
 
 
 def _alpha191_030(high, volume):
-    corr = _strict_corr(_expanding_rank(high), _expanding_rank(volume), window=3)
-    return -qi.ts_sum(_expanding_rank(corr), window=3)
+    corr = _strict_corr(_cross_rank(high), _cross_rank(volume), window=3)
+    return -qi.ts_sum(_cross_rank(corr), window=3)
 
 
 def _alpha191_031(high, volume):
@@ -981,7 +1501,7 @@ def _alpha191_037(high):
 
 
 def _alpha191_041(high, volume):
-    return -_expanding_rank(qi.ts_std(high, window=10)) * _strict_corr(
+    return -_cross_rank(qi.ts_std(high, window=10)) * _strict_corr(
         high, volume, window=10
     )
 
@@ -997,7 +1517,7 @@ def _alpha101_001(close):
     std_ret = qi.ts_std(ret, window=20).copy()
     std_ret.iloc[:19] = np.nan
     x = std_ret.where(ret < 0, close) ** 2
-    result = _expanding_rank(qi.ts_argmax(x, window=5)) - 0.5
+    result = _cross_rank(qi.ts_argmax(x, window=5)) - 0.5
     result.iloc[:4] = np.nan
     return result
 
@@ -1007,7 +1527,7 @@ def _alpha101_021(close):
     std_ret = qi.ts_std(ret, window=20).copy()
     std_ret.iloc[:19] = np.nan
     x = std_ret.where(ret < 0, close) ** 2
-    result = -(1.0 - _expanding_rank(qi.ts_argmax(x, window=20)))
+    result = -(1.0 - _cross_rank(qi.ts_argmax(x, window=20)))
     result.iloc[:19] = np.nan
     return result
 
@@ -1017,16 +1537,16 @@ def _alpha101_044(close, volume):
         qi.ts_rank(volume, window=10), qi.ts_rank(close, window=10), window=10
     )
     decayed = qf.decay_linear(corr, window=10)
-    result = -_expanding_rank(qi.ts_rank(decayed, window=10))
+    result = -_cross_rank(qi.ts_rank(decayed, window=10))
     result.iloc[:18] = np.nan
     return result
 
 
 def _alpha101_030(close):
     return (
-        -qi.ts_rank(_expanding_rank(close), window=10)
+        -qi.ts_rank(_cross_rank(close), window=10)
         * qi.ts_diff(close, periods=5)
-        * _expanding_rank(
+        * _cross_rank(
             close / qi.ref(close, periods=5).mask(qi.ref(close, periods=5) == 0) - 1.0
         )
     )
@@ -1034,19 +1554,19 @@ def _alpha101_030(close):
 
 def _alpha101_046(close):
     delta = qi.ts_diff(close, periods=4)
-    return qi.highest(_expanding_rank(delta.abs()), window=5) * np.sign(delta)
+    return qi.highest(_cross_rank(delta.abs()), window=5) * np.sign(delta)
 
 
 def _alpha101_083(high, volume):
-    return -_expanding_rank(
-        _strict_cov(_expanding_rank(high), _expanding_rank(volume), window=5)
+    return -_cross_rank(
+        _strict_cov(_cross_rank(high), _cross_rank(volume), window=5)
     )
 
 
 def _alpha101_002(open_, close, volume):
     log_volume = np.log(volume.mask(volume <= 0))
-    x = _expanding_rank(qi.ts_diff(log_volume, periods=2))
-    y = _expanding_rank((close - open_) / open_.mask(open_ == 0))
+    x = _cross_rank(qi.ts_diff(log_volume, periods=2))
+    y = _cross_rank((close - open_) / open_.mask(open_ == 0))
     result = -_strict_corr(x, y, window=6)
     # Delta(volume, 2) contributes two leading NaNs before correlation.
     result.iloc[:7] = np.nan
@@ -1054,19 +1574,19 @@ def _alpha101_002(open_, close, volume):
 
 
 def _alpha101_003(open_, volume):
-    return -_strict_corr(_expanding_rank(open_), _expanding_rank(volume), window=10)
+    return -_strict_corr(_cross_rank(open_), _cross_rank(volume), window=10)
 
 
 def _alpha101_004(low):
-    return -qi.ts_rank(_expanding_rank(low), window=9)
+    return -qi.ts_rank(_cross_rank(low), window=9)
 
 
 def _alpha101_007(open_, close):
     return (
-        2.21 * _expanding_rank(close)
-        - 0.51 * _expanding_rank(qi.ts_rank(close, window=9))
-        - 1.6 * _expanding_rank(qi.ts_diff(close, periods=6))
-        - 1.2 * _expanding_rank(qi.ts_rank(open_, window=9))
+        2.21 * _cross_rank(close)
+        - 0.51 * _cross_rank(qi.ts_rank(close, window=9))
+        - 1.6 * _cross_rank(qi.ts_diff(close, periods=6))
+        - 1.2 * _cross_rank(qi.ts_rank(open_, window=9))
     )
 
 
@@ -2415,58 +2935,268 @@ _QLIB_ALPHA_FACTORS = (
         category="alpha101",
         aliases=("alpha063", "Alpha063"),
     ),
-    *tuple(
-        parameterized_spec(
-            name=f"alpha101_{number:03d}",
-            function=_alpha101_rank_pair,
-            inputs={
-                "close": "daily.close",
-                "open_": "daily.open",
-                "volume": "daily.volume",
-            },
-            params={
-                "window": window,
-                "volume_first": volume_first,
-                "negative": negative,
-            },
-            lookback=max(20, window),
-            category="alpha101",
-            aliases=(f"alpha{number:03d}", f"Alpha{number:03d}"),
-        )
-        for number, window, volume_first, negative in (
-            (68, 20, False, True),
-            (69, 20, True, False),
-            (70, 5, True, False),
-            (71, 20, False, True),
-            (72, 10, False, True),
-            (73, 5, False, False),
-            (74, 15, False, True),
-            (75, 20, True, True),
-            (76, 15, True, True),
-            (77, 10, True, True),
-            (78, 8, False, False),
-            (79, 16, False, False),
-            (80, 25, False, False),
-            (81, 30, True, False),
-            (82, 30, False, False),
-            (84, 8, True, True),
-            (85, 16, True, True),
-            (86, 25, True, True),
-            (87, 30, True, True),
-            (88, 16, False, True),
-            (89, 25, False, True),
-            (90, 30, False, True),
-            (91, 30, True, False),
-            (92, 30, True, True),
-            (93, 30, False, True),
-            (94, 30, True, False),
-            (95, 30, True, False),
-            (96, 30, False, True),
-            (97, 30, False, False),
-            (98, 30, False, True),
-            (99, 30, False, False),
-            (100, 30, False, False),
-            (101, 30, True, True),
-        )
+    parameterized_spec(
+        name="alpha101_068",
+        function=_alpha101_068,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=38,
+        category="alpha101",
+        aliases=("alpha068", "Alpha068"),
+    ),
+    parameterized_spec(
+        name="alpha101_069",
+        function=_alpha101_069,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=34,
+        category="alpha101",
+        aliases=("alpha069", "Alpha069"),
+    ),
+    parameterized_spec(
+        name="alpha101_070",
+        function=_alpha101_070,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=86,
+        category="alpha101",
+        aliases=("alpha070", "Alpha070"),
+    ),
+    parameterized_spec(
+        name="alpha101_071",
+        function=_alpha101_071,
+        inputs={"open_": "daily.open", "high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=230,
+        category="alpha101",
+        aliases=("alpha071", "Alpha071"),
+    ),
+    parameterized_spec(
+        name="alpha101_072",
+        function=_alpha101_072,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=59,
+        category="alpha101",
+        aliases=("alpha072", "Alpha072"),
+    ),
+    parameterized_spec(
+        name="alpha101_073",
+        function=_alpha101_073,
+        inputs={"open_": "daily.open", "high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        lookback=22,
+        category="alpha101",
+        aliases=("alpha073", "Alpha073"),
+    ),
+    parameterized_spec(
+        name="alpha101_074",
+        function=_alpha101_074,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=82,
+        category="alpha101",
+        aliases=("alpha074", "Alpha074"),
+    ),
+    parameterized_spec(
+        name="alpha101_075",
+        function=_alpha101_075,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=62,
+        category="alpha101",
+        aliases=("alpha075", "Alpha075"),
+    ),
+    parameterized_spec(
+        name="alpha101_076",
+        function=_alpha101_076,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=145,
+        category="alpha101",
+        aliases=("alpha076", "Alpha076"),
+    ),
+    parameterized_spec(
+        name="alpha101_077",
+        function=_alpha101_077,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=49,
+        category="alpha101",
+        aliases=("alpha077", "Alpha077"),
+    ),
+    parameterized_spec(
+        name="alpha101_078",
+        function=_alpha101_078,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=67,
+        category="alpha101",
+        aliases=("alpha078", "Alpha078"),
+    ),
+    parameterized_spec(
+        name="alpha101_079",
+        function=_alpha101_079,
+        inputs={"open_": "daily.open", "high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=174,
+        category="alpha101",
+        aliases=("alpha079", "Alpha079"),
+    ),
+    parameterized_spec(
+        name="alpha101_080",
+        function=_alpha101_080,
+        inputs={"open_": "daily.open", "high": "daily.high", "volume": "daily.volume"},
+        lookback=21,
+        category="alpha101",
+        aliases=("alpha080", "Alpha080"),
+    ),
+    parameterized_spec(
+        name="alpha101_081",
+        function=_alpha101_081,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=83,
+        category="alpha101",
+        aliases=("alpha081", "Alpha081"),
+    ),
+    parameterized_spec(
+        name="alpha101_082",
+        function=_alpha101_082,
+        inputs={"open_": "daily.open", "volume": "daily.volume"},
+        lookback=37,
+        category="alpha101",
+        aliases=("alpha082", "Alpha082"),
+    ),
+    parameterized_spec(
+        name="alpha101_084",
+        function=_alpha101_084,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        lookback=36,
+        category="alpha101",
+        aliases=("alpha084", "Alpha084"),
+    ),
+    parameterized_spec(
+        name="alpha101_085",
+        function=_alpha101_085,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=40,
+        category="alpha101",
+        aliases=("alpha085", "Alpha085"),
+    ),
+    parameterized_spec(
+        name="alpha101_086",
+        function=_alpha101_086,
+        inputs={"open_": "daily.open", "high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=61,
+        category="alpha101",
+        aliases=("alpha086", "Alpha086"),
+    ),
+    parameterized_spec(
+        name="alpha101_087",
+        function=_alpha101_087,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=113,
+        category="alpha101",
+        aliases=("alpha087", "Alpha087"),
+    ),
+    parameterized_spec(
+        name="alpha101_088",
+        function=_alpha101_088,
+        inputs={"open_": "daily.open", "high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=99,
+        category="alpha101",
+        aliases=("alpha088", "Alpha088"),
+    ),
+    parameterized_spec(
+        name="alpha101_089",
+        function=_alpha101_089,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=28,
+        category="alpha101",
+        aliases=("alpha089", "Alpha089"),
+    ),
+    parameterized_spec(
+        name="alpha101_090",
+        function=_alpha101_090,
+        inputs={"low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=48,
+        category="alpha101",
+        aliases=("alpha090", "Alpha090"),
+    ),
+    parameterized_spec(
+        name="alpha101_091",
+        function=_alpha101_091,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=37,
+        category="alpha101",
+        aliases=("alpha091", "Alpha091"),
+    ),
+    parameterized_spec(
+        name="alpha101_092",
+        function=_alpha101_092,
+        inputs={"open_": "daily.open", "high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=52,
+        category="alpha101",
+        aliases=("alpha092", "Alpha092"),
+    ),
+    parameterized_spec(
+        name="alpha101_093",
+        function=_alpha101_093,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=126,
+        category="alpha101",
+        aliases=("alpha093", "Alpha093"),
+    ),
+    parameterized_spec(
+        name="alpha101_094",
+        function=_alpha101_094,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=85,
+        category="alpha101",
+        aliases=("alpha094", "Alpha094"),
+    ),
+    parameterized_spec(
+        name="alpha101_095",
+        function=_alpha101_095,
+        inputs={"open_": "daily.open", "high": "daily.high", "low": "daily.low", "volume": "daily.volume"},
+        lookback=84,
+        category="alpha101",
+        aliases=("alpha095", "Alpha095"),
+    ),
+    parameterized_spec(
+        name="alpha101_096",
+        function=_alpha101_096,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=108,
+        category="alpha101",
+        aliases=("alpha096", "Alpha096"),
+    ),
+    parameterized_spec(
+        name="alpha101_097",
+        function=_alpha101_097,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=124,
+        category="alpha101",
+        aliases=("alpha097", "Alpha097"),
+    ),
+    parameterized_spec(
+        name="alpha101_098",
+        function=_alpha101_098,
+        inputs={"open_": "daily.open", "high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=60,
+        category="alpha101",
+        aliases=("alpha098", "Alpha098"),
+    ),
+    parameterized_spec(
+        name="alpha101_099",
+        function=_alpha101_099,
+        inputs={"high": "daily.high", "low": "daily.low", "volume": "daily.volume"},
+        lookback=89,
+        category="alpha101",
+        aliases=("alpha099", "Alpha099"),
+    ),
+    parameterized_spec(
+        name="alpha101_100",
+        function=_alpha101_100,
+        inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close", "volume": "daily.volume"},
+        lookback=30,
+        category="alpha101",
+        aliases=("alpha100", "Alpha100"),
+    ),
+    parameterized_spec(
+        name="alpha101_101",
+        function=_alpha101_101,
+        inputs={"open_": "daily.open", "high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        lookback=1,
+        category="alpha101",
+        aliases=("alpha101", "Alpha101"),
     ),
 )

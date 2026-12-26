@@ -250,3 +250,122 @@ def test_provider_audit_ann_date_and_pledge_nan(tmp_path):
     pl = prov._load_event("event.pledge_ratio", dates, syms)
     assert np.isclose(pl.loc["2025-02-20", "000001.SZ"], 0.42)
     assert np.isnan(pl.loc["2025-02-20", "000002.SZ"])
+
+
+def test_double_high_cash_debt_ytd_annualization():
+    specs = {s.name: s for s in _RISK_GATES_V12_FACTORS}
+    dates = pd.bdate_range("2024-01-02", periods=250)
+    syms = ["HEALTHY.SZ", "FRAUD.SZ", "BANK.SZ"]
+    ta = pd.DataFrame(1000.0, index=dates, columns=syms)
+    cash = pd.DataFrame(300.0, index=dates, columns=syms)
+    st_loan = pd.DataFrame(200.0, index=dates, columns=syms)
+    lt_debt = pd.DataFrame(100.0, index=dates, columns=syms)
+    bonds = pd.DataFrame(0.0, index=dates, columns=syms)
+    ind = pd.DataFrame(
+        np.tile(["电子", "电子", "银行"], (250, 1)), index=dates, columns=syms
+    )
+
+    # YTD cumulative schedule:
+    # 0..49: FY2023; 50..99: Q1; 100..149: H1; 150..199: Q3; 200..249: FY2024
+    # HEALTHY: 2.0% annualized (FY=6.0, Q1=1.5, H1=3.0, Q3=4.5, FY=6.0)
+    # FRAUD:   0.8% annualized (FY=2.4, Q1=0.6, H1=1.2, Q3=1.8, FY=2.4)
+    int_inc = pd.DataFrame(index=dates, columns=syms, dtype=float)
+    for col, fy in (("HEALTHY.SZ", 6.0), ("FRAUD.SZ", 2.4), ("BANK.SZ", 0.5)):
+        vals = np.empty(250, dtype=float)
+        vals[:50] = fy
+        vals[50:100] = fy * 0.25
+        vals[100:150] = fy * 0.50
+        vals[150:200] = fy * 0.75
+        vals[200:] = fy
+        int_inc[col] = vals
+
+    out = specs["gate_double_high_cash_debt"].compute(
+        cash=cash,
+        st_loan=st_loan,
+        lt_debt=lt_debt,
+        bonds_payable=bonds,
+        total_assets=ta,
+        interest_income=int_inc,
+        industry=ind,
+    )
+    # HEALTHY must NOT false-trigger in Q1, H1, Q3, or FY
+    for idx in (10, 60, 110, 160, 220):
+        assert out.iloc[idx]["HEALTHY.SZ"] == 0.0
+        assert out.iloc[idx]["FRAUD.SZ"] == 1.0
+        assert out.iloc[idx]["BANK.SZ"] == 0.0
+
+
+def test_ocf_ni_divergence_2q_ytd_period_steps():
+    specs = {s.name: s for s in _RISK_GATES_V12_FACTORS}
+    dates = pd.bdate_range("2024-01-02", periods=260)
+    syms = ["RECOVER.SZ", "BANK.SZ"]
+    ind = pd.DataFrame(np.tile(["电子", "银行"], (260, 1)), index=dates, columns=syms)
+
+    # Sparse YTD cumulative reporting schedule (changes every 60 trading days):
+    # 0..59   FY2023: NI=100, OCF=80  (base)
+    # 60..119 Q1:     NI=20,  OCF=-10 -> single-Q Q1: NI=+20, OCF=-10 (div=1)
+    # 120..179 H1:    NI=50,  OCF=-5  -> single-Q Q2: NI=+30, OCF=+5  (div=0! cumulative OCF still <0)
+    # 180..239 Q3:    NI=80,  OCF=-20 -> single-Q Q3: NI=+30, OCF=-15 (div=1)
+    # 240..259 FY24:  NI=110, OCF=-35 -> single-Q Q4: NI=+30, OCF=-15 (div=1 -> 2 consecutive Qs!)
+    ni_vals = np.empty(260, dtype=float)
+    ocf_vals = np.empty(260, dtype=float)
+    ni_vals[:60], ocf_vals[:60] = 100.0, 80.0
+    ni_vals[60:120], ocf_vals[60:120] = 20.0, -10.0
+    ni_vals[120:180], ocf_vals[120:180] = 50.0, -5.0
+    ni_vals[180:240], ocf_vals[180:240] = 80.0, -20.0
+    ni_vals[240:], ocf_vals[240:] = 110.0, -35.0
+
+    ni = pd.DataFrame({"RECOVER.SZ": ni_vals, "BANK.SZ": ni_vals}, index=dates)
+    ocf = pd.DataFrame({"RECOVER.SZ": ocf_vals, "BANK.SZ": ocf_vals}, index=dates)
+    out = specs["gate_ocf_ni_divergence_2q"].compute(
+        operating_cf=ocf, net_profit=ni, industry=ind
+    )
+    assert out.iloc[70]["RECOVER.SZ"] == 0.0   # only 1st Q divergent
+    assert out.iloc[130]["RECOVER.SZ"] == 0.0  # Q2 single-Q OCF recovered (+5)
+    assert out.iloc[190]["RECOVER.SZ"] == 0.0  # Q3 is 1st divergent after recovery
+    assert out.iloc[250]["RECOVER.SZ"] == 1.0  # Q3 + Q4 both divergent -> flag 1.0
+    assert out.iloc[250]["BANK.SZ"] == 0.0     # financial exempt
+
+
+def test_insider_net_sell_20d_alignment_and_units():
+    specs = {s.name: s for s in _RISK_GATES_V12_FACTORS}
+    dates = pd.bdate_range("2025-01-02", periods=5)
+    close = pd.DataFrame({"A": [10.0] * 5, "B": [20.0] * 5}, index=dates)
+    # Reversed columns + extra column to verify reindex_like alignment
+    sell_sh = pd.DataFrame({"C": [999.0] * 5, "B": [100.0] * 5, "A": [1000.0] * 5}, index=dates)
+    buy_sh = pd.DataFrame({"B": [40.0] * 5, "A": [200.0] * 5}, index=dates)
+    circ_mcap = pd.DataFrame({"B": [1_000_000.0] * 5, "A": [2_000_000.0] * 5}, index=dates)
+    out = specs["gate_insider_net_sell_20d"].compute(
+        sell_shares=sell_sh, buy_shares=buy_sh, close=close, circ_mcap=circ_mcap
+    )
+    assert list(out.columns) == ["A", "B"]
+    # T+1 lagged 1-day sum: A = (1000-200)*10 / 2_000_000 = 0.004; B = (100-40)*20 / 1_000_000 = 0.0012
+    assert np.isclose(out.iloc[1, 0], 0.004)
+    assert np.isclose(out.iloc[1, 1], 0.0012)
+
+
+def test_margin_crowding_rev_60d_window_and_spec():
+    from factor_compute.factors.ag_candidate_migrated import (
+        _AG_CANDIDATE_MIGRATED_FACTORS,
+    )
+
+    assert len(_AG_CANDIDATE_MIGRATED_FACTORS) == 17
+    specs = {s.name: s for s in _AG_CANDIDATE_MIGRATED_FACTORS}
+    spec = specs["margin_crowding_rev_60d"]
+    assert spec.lookback == 60
+    assert spec.description == "Negative 60d mean financing balance to total market cap ratio"
+
+    dates = pd.bdate_range("2025-01-02", periods=80)
+    # Ramp from 0.01 to 0.80 so 20d mean != 60d mean
+    ratio_vals = np.linspace(0.01, 0.80, 80)
+    bal = pd.DataFrame({"000001.SZ": ratio_vals * 1e9}, index=dates)
+    mcap = pd.DataFrame({"000001.SZ": np.full(80, 1e9)}, index=dates)
+    out = spec.compute(margin_balance=bal, market_cap=mcap)
+    # min_periods=20: rows 0..18 are NaN, row 19 is finite
+    assert np.isnan(out.iloc[18, 0])
+    assert np.isfinite(out.iloc[19, 0])
+    # At row 79, must equal negative 60d mean (rows 20..79), NOT 20d mean
+    expected_60d = -float(np.mean(ratio_vals[20:80]))
+    assert np.isclose(out.iloc[79, 0], expected_60d, rtol=1e-10)
+    assert not np.isclose(out.iloc[79, 0], -float(np.mean(ratio_vals[60:80])), rtol=1e-2)
+

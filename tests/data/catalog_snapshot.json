@@ -7873,8 +7873,7 @@
       "aliases": [],
       "category": "guosheng",
       "inputs": {
-        "operating_cost": "fundamental.operating_cost",
-        "operating_profit": "fundamental.operating_profit",
+        "admin_expense": "fundamental.admin_expense",
         "revenue": "fundamental.revenue"
       },
       "lookback": 1,
@@ -7886,8 +7885,7 @@
       ],
       "category": "quality",
       "inputs": {
-        "operating_cost": "fundamental.operating_cost",
-        "operating_profit": "fundamental.operating_profit",
+        "admin_expense": "fundamental.admin_expense",
         "revenue": "fundamental.revenue"
       },
       "lookback": 1,
@@ -9078,10 +9076,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 20,
+      "lookback": 38,
       "status": "active"
     },
     "alpha101_069": {
@@ -9092,10 +9091,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 20,
+      "lookback": 34,
       "status": "active"
     },
     "alpha101_070": {
@@ -9106,10 +9106,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 20,
+      "lookback": 86,
       "status": "active"
     },
     "alpha101_071": {
@@ -9120,10 +9121,12 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
+        "high": "daily.high",
+        "low": "daily.low",
         "open_": "daily.open",
         "volume": "daily.volume"
       },
-      "lookback": 20,
+      "lookback": 230,
       "status": "active"
     },
     "alpha101_072": {
@@ -9134,10 +9137,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 20,
+      "lookback": 59,
       "status": "active"
     },
     "alpha101_073": {
@@ -9148,10 +9152,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
-        "volume": "daily.volume"
+        "high": "daily.high",
+        "low": "daily.low",
+        "open_": "daily.open"
       },
-      "lookback": 20,
+      "lookback": 22,
       "status": "active"
     },
     "alpha101_074": {
@@ -9162,10 +9167,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 20,
+      "lookback": 82,
       "status": "active"
     },
     "alpha101_075": {
@@ -9176,10 +9182,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 20,
+      "lookback": 62,
       "status": "active"
     },
     "alpha101_076": {
@@ -9190,10 +9197,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 20,
+      "lookback": 145,
       "status": "active"
     },
     "alpha101_077": {
@@ -9204,10 +9212,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 20,
+      "lookback": 49,
       "status": "active"
     },
     "alpha101_078": {
@@ -9218,10 +9227,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 20,
+      "lookback": 67,
       "status": "active"
     },
     "alpha101_079": {
@@ -9232,10 +9242,12 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
+        "high": "daily.high",
+        "low": "daily.low",
         "open_": "daily.open",
         "volume": "daily.volume"
       },
-      "lookback": 20,
+      "lookback": 174,
       "status": "active"
     },
     "alpha101_080": {
@@ -9245,11 +9257,11 @@
       ],
       "category": "alpha101",
       "inputs": {
-        "close": "daily.close",
+        "high": "daily.high",
         "open_": "daily.open",
         "volume": "daily.volume"
       },
-      "lookback": 25,
+      "lookback": 21,
       "status": "active"
     },
     "alpha101_081": {
@@ -9260,10 +9272,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 30,
+      "lookback": 83,
       "status": "active"
     },
     "alpha101_082": {
@@ -9273,11 +9286,10 @@
       ],
       "category": "alpha101",
       "inputs": {
-        "close": "daily.close",
         "open_": "daily.open",
         "volume": "daily.volume"
       },
-      "lookback": 30,
+      "lookback": 37,
       "status": "active"
     },
     "alpha101_083": {
@@ -9303,10 +9315,10 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
-        "volume": "daily.volume"
+        "high": "daily.high",
+        "low": "daily.low"
       },
-      "lookback": 20,
+      "lookback": 36,
       "status": "active"
     },
     "alpha101_085": {
@@ -9317,10 +9329,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 20,
+      "lookback": 40,
       "status": "active"
     },
     "alpha101_086": {
@@ -9331,10 +9344,12 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
+        "high": "daily.high",
+        "low": "daily.low",
         "open_": "daily.open",
         "volume": "daily.volume"
       },
-      "lookback": 25,
+      "lookback": 61,
       "status": "active"
     },
     "alpha101_087": {
@@ -9345,10 +9360,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 30,
+      "lookback": 113,
       "status": "active"
     },
     "alpha101_088": {
@@ -9359,10 +9375,12 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
+        "high": "daily.high",
+        "low": "daily.low",
         "open_": "daily.open",
         "volume": "daily.volume"
       },
-      "lookback": 20,
+      "lookback": 99,
       "status": "active"
     },
     "alpha101_089": {
@@ -9373,10 +9391,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 25,
+      "lookback": 28,
       "status": "active"
     },
     "alpha101_090": {
@@ -9387,10 +9406,10 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 30,
+      "lookback": 48,
       "status": "active"
     },
     "alpha101_091": {
@@ -9401,10 +9420,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 30,
+      "lookback": 37,
       "status": "active"
     },
     "alpha101_092": {
@@ -9415,10 +9435,12 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
+        "high": "daily.high",
+        "low": "daily.low",
         "open_": "daily.open",
         "volume": "daily.volume"
       },
-      "lookback": 30,
+      "lookback": 52,
       "status": "active"
     },
     "alpha101_093": {
@@ -9429,10 +9451,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 30,
+      "lookback": 126,
       "status": "active"
     },
     "alpha101_094": {
@@ -9443,10 +9466,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 30,
+      "lookback": 85,
       "status": "active"
     },
     "alpha101_095": {
@@ -9456,11 +9480,12 @@
       ],
       "category": "alpha101",
       "inputs": {
-        "close": "daily.close",
+        "high": "daily.high",
+        "low": "daily.low",
         "open_": "daily.open",
         "volume": "daily.volume"
       },
-      "lookback": 30,
+      "lookback": 84,
       "status": "active"
     },
     "alpha101_096": {
@@ -9471,10 +9496,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 30,
+      "lookback": 108,
       "status": "active"
     },
     "alpha101_097": {
@@ -9485,10 +9511,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 30,
+      "lookback": 124,
       "status": "active"
     },
     "alpha101_098": {
@@ -9499,10 +9526,12 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
+        "high": "daily.high",
+        "low": "daily.low",
         "open_": "daily.open",
         "volume": "daily.volume"
       },
-      "lookback": 30,
+      "lookback": 60,
       "status": "active"
     },
     "alpha101_099": {
@@ -9512,11 +9541,11 @@
       ],
       "category": "alpha101",
       "inputs": {
-        "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 30,
+      "lookback": 89,
       "status": "active"
     },
     "alpha101_100": {
@@ -9527,7 +9556,8 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
+        "high": "daily.high",
+        "low": "daily.low",
         "volume": "daily.volume"
       },
       "lookback": 30,
@@ -9541,10 +9571,11 @@
       "category": "alpha101",
       "inputs": {
         "close": "daily.close",
-        "open_": "daily.open",
-        "volume": "daily.volume"
+        "high": "daily.high",
+        "low": "daily.low",
+        "open_": "daily.open"
       },
-      "lookback": 30,
+      "lookback": 1,
       "status": "active"
     },
     "alpha191_001": {
@@ -14642,9 +14673,8 @@
       ],
       "category": "guosheng",
       "inputs": {
-        "market_cap": "valuation.market_cap",
-        "pb_ratio": "valuation.pb_ratio",
-        "total_assets": "fundamental.total_assets"
+        "total_assets": "fundamental.total_assets",
+        "total_liabilities": "fundamental.total_liabilities"
       },
       "lookback": 1,
       "status": "active"
@@ -14658,9 +14688,8 @@
       ],
       "category": "quality",
       "inputs": {
-        "market_cap": "valuation.market_cap",
-        "pb_ratio": "valuation.pb_ratio",
-        "total_assets": "fundamental.total_assets"
+        "total_assets": "fundamental.total_assets",
+        "total_liabilities": "fundamental.total_liabilities"
       },
       "lookback": 1,
       "status": "active"
@@ -14671,9 +14700,8 @@
       ],
       "category": "quality",
       "inputs": {
-        "market_cap": "valuation.market_cap",
-        "pb_ratio": "valuation.pb_ratio",
-        "total_assets": "fundamental.total_assets"
+        "total_equity": "fundamental.total_equity",
+        "total_liabilities": "fundamental.total_liabilities"
       },
       "lookback": 1,
       "status": "active"
@@ -14684,9 +14712,10 @@
       ],
       "category": "quality",
       "inputs": {
-        "market_cap": "valuation.market_cap",
-        "pb_ratio": "valuation.pb_ratio",
-        "total_assets": "fundamental.total_assets"
+        "goodwill": "fundamental.goodwill",
+        "intangible_assets": "fundamental.intangible_assets",
+        "total_equity": "fundamental.total_equity",
+        "total_liabilities": "fundamental.total_liabilities"
       },
       "lookback": 1,
       "status": "active"
@@ -15183,10 +15212,9 @@
       "category": "quality",
       "inputs": {
         "operating_cost": "fundamental.operating_cost",
-        "operating_profit": "fundamental.operating_profit",
         "revenue": "fundamental.revenue"
       },
-      "lookback": 1,
+      "lookback": 252,
       "status": "active"
     },
     "degm_ttm_8y": {
@@ -15920,9 +15948,8 @@
       ],
       "category": "quality",
       "inputs": {
-        "market_cap": "valuation.market_cap",
-        "pb_ratio": "valuation.pb_ratio",
-        "total_assets": "fundamental.total_assets"
+        "total_assets": "fundamental.total_assets",
+        "total_equity": "fundamental.total_equity"
       },
       "lookback": 1,
       "status": "active"
@@ -16676,9 +16703,8 @@
       "category": "quality",
       "inputs": {
         "accounts_payable": "fundamental.accounts_payable",
-        "market_cap": "valuation.market_cap",
-        "pb_ratio": "valuation.pb_ratio",
-        "total_assets": "fundamental.total_assets"
+        "total_assets": "fundamental.total_assets",
+        "total_liabilities": "fundamental.total_liabilities"
       },
       "lookback": 1,
       "status": "active"
@@ -16698,8 +16724,7 @@
       "aliases": [],
       "category": "guosheng",
       "inputs": {
-        "accounts_receivable": "fundamental.accounts_receivable",
-        "inventory": "fundamental.inventory",
+        "fixed_assets": "fundamental.fixed_assets",
         "total_assets": "fundamental.total_assets"
       },
       "lookback": 1,
@@ -19130,9 +19155,8 @@
       ],
       "category": "quality",
       "inputs": {
-        "market_cap": "valuation.market_cap",
-        "pb_ratio": "valuation.pb_ratio",
-        "total_assets": "fundamental.total_assets"
+        "total_assets": "fundamental.total_assets",
+        "total_liabilities": "fundamental.total_liabilities"
       },
       "lookback": 1,
       "status": "active"
@@ -20029,7 +20053,7 @@
         "margin_balance": "margin.balance",
         "market_cap": "valuation.market_cap"
       },
-      "lookback": 20,
+      "lookback": 60,
       "status": "active"
     },
     "margin_ind_neut_20d": {

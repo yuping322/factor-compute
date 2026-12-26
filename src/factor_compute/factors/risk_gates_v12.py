@@ -76,17 +76,178 @@ def _is_financial_mask(industry: pd.DataFrame) -> np.ndarray:
     return mask.reshape(vals.shape)
 
 
+def _annualize_ytd_interest_income(inc: np.ndarray) -> np.ndarray:
+    """Causally annualize YTD cumulative interest_income without lookahead.
+
+    Detects fiscal-year resets (Q1 < 0.65 * prior FY when prior > 0) and tracks
+    elapsed reporting-period steps within the fiscal year:
+      - step 1 (Q1): * 4.0
+      - step 2 (H1/Q2): * 2.0
+      - step 3 (Q3): * 4.0 / 3.0
+      - step 4 (FY/Q4): * 1.0
+    Before any FY->Q1 reset is observed (e.g., already-annualized/TTM or flat
+    inputs), the scaling factor stays 1.0 so non-YTD panels are not distorted.
+    """
+    t, n = inc.shape
+    out = np.full((t, n), np.nan, dtype=np.float64)
+    if t == 0 or n == 0:
+        return out
+    prev = np.full(n, np.nan, dtype=np.float64)
+    # 0 = unknown/non-YTD mode (factor 1.0), 1..4 = detected YTD quarter count
+    q_count = np.zeros(n, dtype=np.int8)
+    for row_idx in range(t):
+        cur = inc[row_idx]
+        fin = np.isfinite(cur)
+        has_prev = np.isfinite(prev)
+        first = fin & (~has_prev)
+        both = fin & has_prev
+
+        changed = np.zeros(n, dtype=bool)
+        if np.any(both):
+            tol = 1e-6 * np.maximum(1.0, np.abs(prev))
+            changed[both] = np.abs(cur - prev)[both] > tol[both]
+
+        if np.any(changed):
+            is_reset = changed & (prev > 0.0) & (cur >= 0.0) & (cur < 0.65 * prev)
+            is_step = changed & (~is_reset) & (q_count > 0)
+            q_count[is_reset] = 1
+            q_count[is_step] = np.minimum(q_count[is_step] + 1, 4)
+
+        update_prev = first | changed
+        if np.any(update_prev):
+            prev[update_prev] = cur[update_prev]
+
+        factor = np.ones(n, dtype=np.float64)
+        factor[q_count == 1] = 4.0
+        factor[q_count == 2] = 2.0
+        factor[q_count == 3] = 4.0 / 3.0
+        out[row_idx] = np.where(fin, cur * factor, np.nan)
+    return out
+
+
+def _detect_ocf_ni_divergence_2q(
+    ocf: np.ndarray, ni: np.ndarray, fin_mask: np.ndarray
+) -> np.ndarray:
+    """Detect 2 consecutive quarters of NI > 0 & OCF < 0 across reporting periods.
+
+    For sparse step-function PIT panels (where consecutive value updates are
+    >= 15 trading days apart), computes single-quarter increments (resetting on
+    FY->Q1 drops where |cur| < 0.65 * |prev| for both series) so YTD
+    cumulative figures cannot distort consecutive-quarter divergence checks.
+    For dense panels (values changing frequently, e.g. TTM or daily series),
+    falls back to comparing the current row against a 63-trading-day lag.
+    """
+    t, n = ocf.shape
+    out = np.full((t, n), np.nan, dtype=np.float64)
+    if t == 0 or n == 0:
+        return out
+
+    # Detect whether the panel behaves as a sparse reporting-period step panel.
+    valid_both = np.isfinite(ocf) & np.isfinite(ni)
+    change_count = np.zeros(n, dtype=np.int64)
+    if t > 1:
+        tol_o = 1e-6 * np.maximum(1.0, np.abs(ocf[:-1]))
+        tol_n = 1e-6 * np.maximum(1.0, np.abs(ni[:-1]))
+        step_pair = valid_both[1:] & valid_both[:-1]
+        changed_any = step_pair & (
+            (np.abs(ocf[1:] - ocf[:-1]) > tol_o) | (np.abs(ni[1:] - ni[:-1]) > tol_n)
+        )
+        change_count = np.sum(changed_any, axis=0)
+    # Real quarterly reporting changes at most ~4-5 times per 252 trading days.
+    max_sparse_changes = max(6, int(np.ceil(t / 20.0)) + 2)
+    is_sparse = change_count <= max_sparse_changes
+
+    if np.any(~is_sparse):
+        ocf_prev_lag = _shift_2d(ocf, 63)
+        ni_prev_lag = _shift_2d(ni, 63)
+        valid_dense = (
+            valid_both & np.isfinite(ocf_prev_lag) & np.isfinite(ni_prev_lag)
+        )
+        div_dense = (
+            (ni > 0.0)
+            & (ocf < 0.0)
+            & (ni_prev_lag > 0.0)
+            & (ocf_prev_lag < 0.0)
+            & (~fin_mask)
+        )
+        dense_cols = ~is_sparse
+        vd = valid_dense[:, dense_cols]
+        out[:, dense_cols] = np.where(vd, np.where(div_dense[:, dense_cols], 1.0, 0.0), np.nan)
+        fm_dense = fin_mask[:, dense_cols] & np.isfinite(ni[:, dense_cols])
+        out[:, dense_cols] = np.where(fm_dense, 0.0, out[:, dense_cols])
+
+    sparse_indices = np.flatnonzero(is_sparse)
+    if sparse_indices.size > 0:
+        for col in sparse_indices:
+            prev_o = np.nan
+            prev_n = np.nan
+            prev_div = np.nan  # NaN until first quarter evaluated
+            cur_div = np.nan
+            has_two_periods = False
+            periods_seen = 0
+            last_change_t = -1000
+            for row_idx in range(t):
+                if fin_mask[row_idx, col] and np.isfinite(ni[row_idx, col]):
+                    out[row_idx, col] = 0.0
+                    continue
+                co = ocf[row_idx, col]
+                cn = ni[row_idx, col]
+                if not (np.isfinite(co) and np.isfinite(cn)):
+                    continue
+                if not (np.isfinite(prev_o) and np.isfinite(prev_n)):
+                    prev_o = co
+                    prev_n = cn
+                    cur_div = 1.0 if (cn > 0.0 and co < 0.0) else 0.0
+                    periods_seen = 1
+                    last_change_t = row_idx
+                    continue
+                tol_o = 1e-6 * max(1.0, abs(prev_o))
+                tol_n = 1e-6 * max(1.0, abs(prev_n))
+                changed = (abs(co - prev_o) > tol_o) or (abs(cn - prev_n) > tol_n)
+                if changed and (row_idx - last_change_t) >= 15:
+                    # Detect FY->Q1 YTD reset when both series drop substantially
+                    # (or sign-neutral magnitude contraction after prior report).
+                    is_reset = (
+                        abs(prev_n) > 0.0
+                        and abs(cn) < 0.65 * abs(prev_n)
+                        and abs(prev_o) > 0.0
+                        and abs(co) < 0.65 * abs(prev_o)
+                    )
+                    if is_reset:
+                        q_o = co
+                        q_n = cn
+                    else:
+                        q_o = co - prev_o
+                        q_n = cn - prev_n
+                    prev_div = cur_div
+                    cur_div = 1.0 if (q_n > 0.0 and q_o < 0.0) else 0.0
+                    prev_o = co
+                    prev_n = cn
+                    periods_seen += 1
+                    has_two_periods = periods_seen >= 2
+                    last_change_t = row_idx
+                if has_two_periods:
+                    out[row_idx, col] = 1.0 if (cur_div == 1.0 and prev_div == 1.0) else 0.0
+    return out
+
+
 def _gate_insider_net_sell_20d(
     sell_shares: pd.DataFrame,
     buy_shares: pd.DataFrame,
     close: pd.DataFrame,
     circ_mcap: pd.DataFrame,
 ) -> pd.DataFrame:
-    """20d insider net sell RMB value divided by circulating market cap (T+1 lagged)."""
-    s = np.nan_to_num(_arr(sell_shares), nan=0.0)
-    b = np.nan_to_num(_arr(buy_shares), nan=0.0)
+    """20d insider net sell RMB value divided by circulating market cap (T+1 lagged).
+
+    Unit contract: `event.insider_sell_amount` and `event.insider_buy_amount`
+    hold share counts (`change_shares` in `parquet_tushare_provider`), NOT RMB
+    value. Multiplying `(sell_shares - buy_shares) * close` converts net sold
+    shares to RMB before dividing by `valuation.circulating_market_cap` (RMB).
+    """
+    s = np.nan_to_num(_arr(sell_shares.reindex_like(close)), nan=0.0)
+    b = np.nan_to_num(_arr(buy_shares.reindex_like(close)), nan=0.0)
     c = _arr(close)
-    m = _arr(circ_mcap)
+    m = _arr(circ_mcap.reindex_like(close))
     net_rmb = _shift_2d((s - b) * c, 1)
     sum_20 = _rolling_sum_2d(net_rmb, 20, min_periods=1)
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -108,7 +269,7 @@ def _gate_pledge_margin_call_risk(
     pledge_ratio: pd.DataFrame, close: pd.DataFrame
 ) -> pd.DataFrame:
     """Pledge ratio weighted by 120d drawdown proxy for forced-liquidation risk."""
-    p = _shift_2d(_arr(pledge_ratio), 1)
+    p = _shift_2d(_arr(pledge_ratio.reindex_like(close)), 1)
     with np.errstate(invalid="ignore"):
         p = np.where(p > 1.0, p / 100.0, p)
         p = np.where(np.isfinite(p), np.clip(p, 0.0, 1.0), np.nan)
@@ -125,7 +286,7 @@ def _gate_goodwill_to_equity(
 ) -> pd.DataFrame:
     """Goodwill / parent equity; sentinel 99.0 when equity_parent <= 0 and goodwill > 0."""
     gw = _arr(goodwill)
-    eq = _arr(equity_parent)
+    eq = _arr(equity_parent.reindex_like(goodwill))
     out = np.full_like(gw, np.nan, dtype=np.float64)
     finite = np.isfinite(gw) & np.isfinite(eq)
     pos_eq = finite & (eq > 0.0)
@@ -147,23 +308,37 @@ def _gate_double_high_cash_debt(
     interest_income: pd.DataFrame,
     industry: pd.DataFrame,
 ) -> pd.DataFrame:
-    """Binary double-high cash & interest-bearing debt flag (exempting financials)."""
+    """Binary double-high cash & interest-bearing debt flag (exempting financials).
+
+    Threshold: cash >= 25% total assets, interest-bearing debt >= 25% total
+    assets, and annualized interest_income / cash < 1.5%. Because
+    `pit.interest_income` is YTD cumulative in A-share financial statements,
+    values are causally annualized after detected FY->Q1 resets to prevent
+    false triggers in Q1/Q2.
+    """
     c = _arr(cash)
     ibd = (
-        np.nan_to_num(_arr(st_loan), nan=0.0)
-        + np.nan_to_num(_arr(lt_debt), nan=0.0)
-        + np.nan_to_num(_arr(bonds_payable), nan=0.0)
+        np.nan_to_num(_arr(st_loan.reindex_like(cash)), nan=0.0)
+        + np.nan_to_num(_arr(lt_debt.reindex_like(cash)), nan=0.0)
+        + np.nan_to_num(_arr(bonds_payable.reindex_like(cash)), nan=0.0)
     )
-    ta = _arr(total_assets)
-    inc = _arr(interest_income)
-    fin_mask = _is_financial_mask(industry)
-    valid = np.isfinite(c) & np.isfinite(ta) & (ta > 0.0) & np.isfinite(inc) & (c > 0.0)
+    ta = _arr(total_assets.reindex_like(cash))
+    inc_raw = _arr(interest_income.reindex_like(cash))
+    inc_ann = _annualize_ytd_interest_income(inc_raw)
+    fin_mask = _is_financial_mask(industry.reindex_like(cash))
+    valid = (
+        np.isfinite(c)
+        & np.isfinite(ta)
+        & (ta > 0.0)
+        & np.isfinite(inc_ann)
+        & (c > 0.0)
+    )
     out = np.full_like(c, np.nan, dtype=np.float64)
     with np.errstate(divide="ignore", invalid="ignore"):
         flag = (
             (c >= 0.25 * ta)
             & (ibd >= 0.25 * ta)
-            & ((inc / c) < 0.015)
+            & ((inc_ann / c) < 0.015)
             & (~fin_mask)
         )
     out[valid] = np.where(flag[valid], 1.0, 0.0)
@@ -188,13 +363,13 @@ def _gate_ar_inv_surge_anomaly(
     industry: pd.DataFrame,
 ) -> pd.DataFrame:
     """Continuous YoY excess growth of AR or Inventory over Revenue (exempts financials)."""
-    ar = _arr(accounts_receivable)
-    inv = _arr(inventory)
+    ar = _arr(accounts_receivable.reindex_like(operating_revenue))
+    inv = _arr(inventory.reindex_like(operating_revenue))
     rev = _arr(operating_revenue)
     ar_lag = _shift_2d(ar, 252)
     inv_lag = _shift_2d(inv, 252)
     rev_lag = _shift_2d(rev, 252)
-    fin_mask = _is_financial_mask(industry)
+    fin_mask = _is_financial_mask(industry.reindex_like(operating_revenue))
     with np.errstate(divide="ignore", invalid="ignore"):
         rev_yoy = np.where(
             np.isfinite(rev) & np.isfinite(rev_lag) & (rev_lag > 1e7),
@@ -225,22 +400,11 @@ def _gate_ocf_ni_divergence_2q(
     net_profit: pd.DataFrame,
     industry: pd.DataFrame,
 ) -> pd.DataFrame:
-    """Binary flag (1.0) for 2 consecutive quarters (~63d apart) of NI > 0 and OCF < 0."""
-    ocf = _arr(operating_cf)
+    """Binary flag (1.0) for 2 consecutive quarters of NI > 0 and OCF < 0 (financials exempt)."""
+    ocf = _arr(operating_cf.reindex_like(net_profit))
     ni = _arr(net_profit)
-    ocf_prev = _shift_2d(ocf, 63)
-    ni_prev = _shift_2d(ni, 63)
-    fin_mask = _is_financial_mask(industry)
-    valid = (
-        np.isfinite(ocf)
-        & np.isfinite(ni)
-        & np.isfinite(ocf_prev)
-        & np.isfinite(ni_prev)
-    )
-    out = np.full_like(ocf, np.nan, dtype=np.float64)
-    div = (ni > 0.0) & (ocf < 0.0) & (ni_prev > 0.0) & (ocf_prev < 0.0) & (~fin_mask)
-    out[valid] = np.where(div[valid], 1.0, 0.0)
-    out[fin_mask & np.isfinite(ni)] = 0.0
+    fin_mask = _is_financial_mask(industry.reindex_like(net_profit))
+    out = _detect_ocf_ni_divergence_2q(ocf, ni, fin_mask)
     return _wrap(out, net_profit)
 
 

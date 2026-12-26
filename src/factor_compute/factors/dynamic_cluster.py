@@ -49,8 +49,84 @@ def _as_df(arr: np.ndarray, ref: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(clean, index=ref.index, columns=ref.columns)
 
 
+def _fiedler_lanczos_sym(
+    aff: np.ndarray,
+    deg: np.ndarray,
+    *,
+    max_iter: int = 60,
+    tol: float = 1e-10,
+) -> np.ndarray:
+    """Fiedler vector of L_sym = I - D^{-1/2} A D^{-1/2} via deterministic deflated Lanczos.
+
+    The smallest eigenvalue of ``L_sym`` is 0 with known eigenvector
+    ``u0 proportional to D^{1/2}``. Deflating ``u0`` from the normalized
+    adjacency operator ``S = D^{-1/2} A D^{-1/2}`` yields the exact Fiedler
+    vector as the leading Ritz vector of ``S`` in ``O(k * N^2)`` time using
+    pure NumPy (zero SciPy dependency).
+    """
+    n = aff.shape[0]
+    inv_sqrt_d = 1.0 / np.sqrt(deg)
+    u0 = np.sqrt(deg)
+    u0 /= float(np.linalg.norm(u0))
+
+    # Deterministic initial vector orthogonal to u0
+    v = np.cos(np.arange(1, n + 1, dtype=np.float64) * 1.618033988749895)
+    v -= float(np.dot(u0, v)) * u0
+    nv = float(np.linalg.norm(v))
+    if nv <= 1e-14:
+        v = np.zeros(n, dtype=np.float64)
+        v[0] = 1.0
+        v -= float(np.dot(u0, v)) * u0
+        nv = float(np.linalg.norm(v))
+    v /= nv
+
+    m = min(max_iter, n - 1)
+    q_basis = np.empty((m, n), dtype=np.float64)
+    alphas = np.empty(m, dtype=np.float64)
+    betas = np.empty(m, dtype=np.float64)
+
+    q_prev = np.zeros(n, dtype=np.float64)
+    beta_prev = 0.0
+    actual_m = 0
+
+    for j in range(m):
+        q_basis[j] = v
+        actual_m = j + 1
+        w = inv_sqrt_d * (aff @ (inv_sqrt_d * v))
+        w -= float(np.dot(u0, w)) * u0
+        alpha = float(np.dot(v, w))
+        w -= alpha * v + beta_prev * q_prev
+        # Double classical Gram-Schmidt reorthogonalization for numerical stability
+        w -= float(np.dot(u0, w)) * u0
+        proj = q_basis[:actual_m] @ w
+        w -= proj @ q_basis[:actual_m]
+        proj2 = q_basis[:actual_m] @ w
+        w -= proj2 @ q_basis[:actual_m]
+        beta = float(np.linalg.norm(w))
+        alphas[j] = alpha
+        betas[j] = beta
+        if beta <= tol:
+            break
+        q_prev = v
+        v = w / beta
+        beta_prev = beta
+
+    tri = np.diag(alphas[:actual_m])
+    if actual_m > 1:
+        off = betas[: actual_m - 1]
+        tri += np.diag(off, 1) + np.diag(off, -1)
+    _, ritz_vecs = np.linalg.eigh(tri)
+    return ritz_vecs[:, -1] @ q_basis[:actual_m]
+
+
 def _spectral_bipartition(corr_mat: np.ndarray, indices: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Deterministic spectral bipartition of a correlation submatrix using pure NumPy."""
+    """Deterministic spectral bipartition of a correlation submatrix using pure NumPy.
+
+    Solves the normalized-Laplacian Fiedler eigenvalue problem
+    ``L_sym = I - D^{-1/2} A D^{-1/2}`` for all universe sizes: exact
+    ``np.linalg.eigh`` for ``n <= 256`` and mathematically equivalent
+    deterministic deflated Lanczos iteration for ``n > 256``.
+    """
     n = indices.size
     if n < 6:
         return indices, np.empty(0, dtype=np.int64)
@@ -63,6 +139,8 @@ def _spectral_bipartition(corr_mat: np.ndarray, indices: np.ndarray) -> tuple[np
         # Fallback to 2nd eigenvector of correlation matrix directly
         _, vecs = np.linalg.eigh(sub)
         v = vecs[:, -2]
+    elif n > 256:
+        v = _fiedler_lanczos_sym(aff, deg)
     else:
         inv_sqrt_d = 1.0 / np.sqrt(deg)
         lap = np.eye(n) - (inv_sqrt_d[:, None] * aff) * inv_sqrt_d[None, :]
@@ -84,6 +162,67 @@ def _spectral_bipartition(corr_mat: np.ndarray, indices: np.ndarray) -> tuple[np
     return left, right
 
 
+def _compute_rebalance_mask(
+    index: pd.Index, min_obs: int, rebalance_step: int
+) -> np.ndarray:
+    """Return a strictly causal, calendar-anchored boolean rebalance mask.
+
+    When ``index`` is datetime-like:
+    - For ``rebalance_step == 20``, rebalance on the first trading day of each
+      calendar month (``(year, month)`` change from ``t-1`` to ``t``), so
+      shifting the panel start date by 1-5 trading days never shifts subsequent
+      monthly rebalance dates.
+    - For other ``rebalance_step > 0``, anchor to deterministic epoch-day
+      buckets of length ``max(1, round(rebalance_step * 7 / 5))`` calendar days.
+
+    In all cases, the first eligible row ``t == min_obs`` initializes cluster
+    state. Non-datetime indices fall back to ``(t - min_obs) % rebalance_step``.
+    """
+    n_dates = len(index)
+    mask = np.zeros(n_dates, dtype=bool)
+    if n_dates == 0 or min_obs >= n_dates:
+        return mask
+
+    step = max(1, int(rebalance_step))
+    dt_idx: pd.DatetimeIndex | None = None
+    if isinstance(index, pd.DatetimeIndex):
+        dt_idx = index
+    else:
+        try:
+            cand = pd.to_datetime(index)
+            if isinstance(cand, pd.DatetimeIndex):
+                dt_idx = cand
+        except (TypeError, ValueError):
+            dt_idx = None
+
+    if dt_idx is not None:
+        if getattr(dt_idx, "tz", None) is not None:
+            dt_idx = dt_idx.tz_convert(None)
+        if step == 20:
+            ym = (
+                dt_idx.year.to_numpy(dtype=np.int64) * 12
+                + dt_idx.month.to_numpy(dtype=np.int64)
+            )
+            is_boundary = np.zeros(n_dates, dtype=bool)
+            is_boundary[1:] = ym[1:] != ym[:-1]
+        else:
+            bucket_days = max(1, round(step * 7.0 / 5.0))
+            epoch_days = (dt_idx.normalize() - pd.Timestamp("1970-01-01")).days.to_numpy(
+                dtype=np.int64
+            )
+            buckets = epoch_days // bucket_days
+            is_boundary = np.zeros(n_dates, dtype=bool)
+            is_boundary[1:] = buckets[1:] != buckets[:-1]
+        mask = is_boundary & (np.arange(n_dates) >= min_obs)
+        mask[min_obs] = True
+        return mask
+
+    for t in range(min_obs, n_dates):
+        if (t - min_obs) % step == 0:
+            mask[t] = True
+    return mask
+
+
 def _dynamic_cluster_state(
     close: pd.DataFrame,
     *,
@@ -93,8 +232,10 @@ def _dynamic_cluster_state(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Compute strictly causal dynamic correlation clusters (labels, cohesion, centrality).
 
-    Re-clusters every ``rebalance_step`` trading days using trailing ``window`` daily
+    Re-clusters on a calendar-anchored cadence (monthly for ``rebalance_step == 20``,
+    or deterministic epoch-day buckets otherwise) using trailing ``window`` daily
     returns and forward-fills cluster membership causally across the holding window.
+    All universe sizes execute the same normalized-Laplacian Fiedler bipartition.
     """
     ret_df = _simple_returns(close)
     ret_arr = ret_df.to_numpy(dtype=np.float64, copy=False)
@@ -106,12 +247,13 @@ def _dynamic_cluster_state(
     centrality = np.full((n_dates, n_cols), np.nan, dtype=np.float64)
 
     min_obs = max(15, window // 2)
+    rebal_mask = _compute_rebalance_mask(close.index, min_obs, rebalance_step)
     last_lbl = np.full(n_cols, -1, dtype=np.int32)
     last_coh = np.full(n_cols, np.nan, dtype=np.float64)
     last_cen = np.full(n_cols, np.nan, dtype=np.float64)
 
     for t in range(n_dates):
-        if t >= min_obs and ((t - min_obs) % rebalance_step == 0):
+        if rebal_mask[t]:
             start = max(0, t - window + 1)
             sub_r = ret_arr[start : t + 1]
             valid_counts = np.sum(np.isfinite(sub_r), axis=0)
@@ -126,77 +268,43 @@ def _dynamic_cluster_state(
                 fin_x = np.isfinite(x)
                 cnt_x = fin_x.sum(axis=0, keepdims=True)
                 with np.errstate(invalid="ignore", divide="ignore"):
-                    mu = np.where(cnt_x > 0, np.where(fin_x, x, 0.0).sum(axis=0, keepdims=True) / np.maximum(cnt_x, 1), 0.0)
+                    mu = np.where(
+                        cnt_x > 0,
+                        np.where(fin_x, x, 0.0).sum(axis=0, keepdims=True) / np.maximum(cnt_x, 1),
+                        0.0,
+                    )
                     xc = np.where(fin_x, x - mu, 0.0)
                     sd = np.sqrt(np.sum(xc * xc, axis=0, keepdims=True))
                     xn = np.where(sd > 1e-12, xc / sd, 0.0)
 
-                if v_cols.size > 256:
-                    # O(T^2 * N) thin-SVD spectral bipartition + O(T * N) exact cohesion/centrality
-                    groups: list[np.ndarray] = [np.arange(v_cols.size, dtype=np.int64)]
-                    for _ in range(n_splits):
-                        next_groups: list[np.ndarray] = []
-                        for g in groups:
-                            if g.size >= 6:
-                                xg = xn[:, g]
-                                _, _, vt = np.linalg.svd(xg, full_matrices=False)
-                                v = vt[1] if vt.shape[0] > 1 else vt[0]
-                                max_pos = int(np.argmax(np.abs(v)))
-                                if v[max_pos] < 0.0:
-                                    v = -v
-                                med = float(np.median(v))
-                                l_g = g[v >= med]
-                                r_g = g[v < med]
-                                if l_g.size < 3 or r_g.size < 3:
-                                    order = np.argsort(v, kind="mergesort")
-                                    mid = g.size // 2
-                                    l_g, r_g = g[order[mid:]], g[order[:mid]]
-                                if l_g.size > 0:
-                                    next_groups.append(l_g)
-                                if r_g.size > 0:
-                                    next_groups.append(r_g)
-                            else:
-                                next_groups.append(g)
-                        groups = next_groups
+                corr_mat = np.clip(xn.T @ xn, -1.0, 1.0)
+                np.fill_diagonal(corr_mat, 1.0)
 
-                    for k, mem in enumerate(groups, start=1):
-                        g_cols = v_cols[mem]
-                        cur_lbl[g_cols] = k
-                        if mem.size >= 2:
-                            xg = xn[:, mem]
-                            s_vec = xg.sum(axis=1)
-                            # Exact sum of peer correlations: (xg.T @ s_vec - 1) / (m - 1)
-                            dot_sum = np.clip(xg.T @ s_vec, -float(mem.size), float(mem.size))
-                            peer_corr = (dot_sum - 1.0) / float(mem.size - 1)
-                            cur_cen[g_cols] = np.clip(peer_corr, -1.0, 1.0)
-                            cur_coh[g_cols] = float(np.clip(peer_corr.mean(), -1.0, 1.0))
-                else:
-                    corr_mat = np.clip(xn.T @ xn, -1.0, 1.0)
-                    np.fill_diagonal(corr_mat, 1.0)
+                groups: list[np.ndarray] = [np.arange(v_cols.size, dtype=np.int64)]
+                for _ in range(n_splits):
+                    next_groups: list[np.ndarray] = []
+                    for g in groups:
+                        if g.size >= 6:
+                            l_g, r_g = _spectral_bipartition(corr_mat, g)
+                            if l_g.size > 0:
+                                next_groups.append(l_g)
+                            if r_g.size > 0:
+                                next_groups.append(r_g)
+                        else:
+                            next_groups.append(g)
+                    groups = next_groups
 
-                    groups = [np.arange(v_cols.size, dtype=np.int64)]
-                    for _ in range(n_splits):
-                        next_groups = []
-                        for g in groups:
-                            if g.size >= 6:
-                                l_g, r_g = _spectral_bipartition(corr_mat, g)
-                                if l_g.size > 0:
-                                    next_groups.append(l_g)
-                                if r_g.size > 0:
-                                    next_groups.append(r_g)
-                            else:
-                                next_groups.append(g)
-                        groups = next_groups
-
-                    for k, mem in enumerate(groups, start=1):
-                        g_cols = v_cols[mem]
-                        cur_lbl[g_cols] = k
-                        if mem.size >= 2:
-                            sub_c = corr_mat[np.ix_(mem, mem)]
-                            tu = np.triu_indices(mem.size, k=1)
-                            cur_coh[g_cols] = float(sub_c[tu].mean())
-                            peer_corr = (sub_c.sum(axis=1) - 1.0) / float(mem.size - 1)
-                            cur_cen[g_cols] = peer_corr
+                for k, mem in enumerate(groups, start=1):
+                    g_cols = v_cols[mem]
+                    cur_lbl[g_cols] = k
+                    if mem.size >= 2:
+                        xg = xn[:, mem]
+                        s_vec = xg.sum(axis=1)
+                        # Exact sum of peer correlations: (xg.T @ s_vec - 1) / (m - 1)
+                        dot_sum = np.clip(xg.T @ s_vec, -float(mem.size), float(mem.size))
+                        peer_corr = np.clip((dot_sum - 1.0) / float(mem.size - 1), -1.0, 1.0)
+                        cur_cen[g_cols] = peer_corr
+                        cur_coh[g_cols] = float(np.clip(peer_corr.mean(), -1.0, 1.0))
 
             last_lbl, last_coh, last_cen = cur_lbl, cur_coh, cur_cen
 

@@ -21,7 +21,6 @@ from pathlib import Path
 
 import pandas as pd
 
-
 DEFAULT_FACTORS = ("MA5", "PE")
 
 
@@ -71,7 +70,10 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--tushare-token",
         default=None,
-        help="Tushare Pro token when --provider is tushare or composite (or TUSHARE_TOKEN)",
+        help=(
+            "Tushare Pro token when --provider is tushare or composite "
+            "(prefer TUSHARE_TOKEN env var; CLI flags are visible in process lists)"
+        ),
     )
     parser.add_argument(
         "--snapshot", default="latest", help="snapshot id, default: latest"
@@ -96,7 +98,7 @@ def _build_parser() -> argparse.ArgumentParser:
     group.add_argument(
         "--all",
         action="store_true",
-        help="attempt every active factor and report unsupported inputs",
+        help="run every active factor and report unsupported inputs (exit 0 with --allow-partial)",
     )
     parser.add_argument(
         "--output",
@@ -141,21 +143,36 @@ class _PanelCache:
         end: str | None,
         lookback: int,
     ) -> pd.DataFrame:
-        del lookback
+        req_start = start or self.start
+        req_end = end or self.end
         if reference not in self._panels:
             started = time.perf_counter()
             self._panels[reference] = self.provider.load(
                 reference,
-                start or self.start,
-                end or self.end,
-                self.lookbacks.get(reference, 0),
+                req_start,
+                req_end,
+                self.lookbacks.get(reference, lookback),
             )
             panel = self._panels[reference]
             print(
                 f"loaded {reference}: {panel.shape[0]} dates x "
                 f"{panel.shape[1]} symbols in {time.perf_counter() - started:.1f}s"
             )
-        return self._panels[reference]
+        panel = self._panels[reference]
+        if panel.empty:
+            return panel
+        start_ts = pd.Timestamp(req_start)
+        end_ts = pd.Timestamp(req_end)
+        bounded = panel.loc[panel.index <= end_ts]
+        if bounded.empty:
+            return bounded
+        if lookback > 0:
+            before = bounded.index[bounded.index < start_ts]
+            warmup = before[-lookback:]
+            slice_start = warmup[0] if len(warmup) > 0 else start_ts
+        else:
+            slice_start = start_ts
+        return bounded.loc[bounded.index >= slice_start]
 
 
 def _factor_names(args, catalog) -> tuple[str, ...]:
@@ -251,7 +268,7 @@ def run(args: argparse.Namespace) -> int:
         names,
         CATALOG,
         set(provider.supported_references),
-        all_supported=args.all_supported,
+        all_supported=args.all_supported or args.all,
     )
     if not selected:
         raise ValueError("no requested factors have a qdata input mapping")
@@ -287,7 +304,15 @@ def run(args: argparse.Namespace) -> int:
             )
             successes.append(name)
             frames.append(frame)
-        except Exception as exc:  # report one bad factor without hiding the rest
+        except (
+            ValueError,
+            KeyError,
+            TypeError,
+            RuntimeError,
+            LookupError,
+            ArithmeticError,
+            OSError,
+        ) as exc:  # report one bad factor without hiding the rest
             failures.append((name, f"{type(exc).__name__}: {exc}"))
         if len(selected) >= 20 and position % 20 == 0:
             print(f"progress: {position}/{len(selected)} factors")
@@ -314,7 +339,7 @@ def run(args: argparse.Namespace) -> int:
             print(f"  {name}: {error}")
         if len(failures) > 20:
             print(f"  ... and {len(failures) - 20} more")
-    if failures and not args.allow_partial:
+    if (failures or (skipped and args.all)) and not args.allow_partial:
         return 1
     return 0
 

@@ -21,6 +21,34 @@ from pathlib import Path
 
 ROOT = Path(__file__).parents[1] / "src" / "factor_compute"
 
+# Shrink-only allowlist: no new module may import/call sliding_window_view
+# instead of reusing quant-core operators. Remove entries as files are migrated.
+SLIDING_WINDOW_VIEW_ALLOWLIST: frozenset[str] = frozenset(
+    {
+        "authoring/expressions.py",
+        "factors/_panel_ops.py",
+        "factors/admitted_v10.py",
+        "factors/ag_candidate_migrated.py",
+        "factors/ag_legacy_sf_migrated.py",
+        "factors/alpha.py",
+        "factors/behavioral.py",
+        "factors/conditional_regime_v11.py",
+        "factors/dynamic_cluster.py",
+        "factors/gs_quant.py",
+        "factors/high_attack_right_tail.py",
+        "factors/higher_moment.py",
+        "factors/intraday_composite_batch3.py",
+        "factors/macro_cross_asset_batch3.py",
+        "factors/microstructure.py",
+        "factors/momentum_defense_batch2c.py",
+        "factors/news_ai_llm_batch3.py",
+        "factors/pit_fundamental_batch2.py",
+        "factors/sector_flow_event_batch3.py",
+        "factors/talib_signals_batch3.py",
+        "qdata_provider.py",
+    }
+)
+
 
 def _module_path(path: Path) -> str:
     rel = path.relative_to(ROOT).with_suffix("")
@@ -51,11 +79,30 @@ def _imported_modules(tree: ast.Module, *, package: str) -> set[str]:
     return resolved
 
 
+def _uses_sliding_window_view(tree: ast.Module) -> bool:
+    """Return True if the AST imports or references sliding_window_view."""
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            if any(alias.name == "sliding_window_view" for alias in node.names):
+                return True
+        elif isinstance(node, ast.Import):
+            if any("sliding_window_view" in alias.name for alias in node.names):
+                return True
+        elif (isinstance(node, ast.Attribute) and node.attr == "sliding_window_view") or (
+            isinstance(node, ast.Name) and node.id == "sliding_window_view"
+        ):
+            return True
+    return False
+
+
 def main() -> int:
     violations: list[str] = []
+    sliding_window_found: set[str] = set()
     for path in sorted(ROOT.rglob("*.py")):
         text = path.read_text(encoding="utf-8")
         tree = ast.parse(text, filename=str(path))
+        rel_path = path.relative_to(ROOT).as_posix()
         module_name = _module_path(path)
         package = module_name.rsplit(".", 1)[0] if "." in module_name else ""
         imported = _imported_modules(tree, package=package)
@@ -80,6 +127,21 @@ def main() -> int:
                     violations.append(
                         f"{path}:{node.lineno}: local rolling algorithm; use quant-core"
                     )
+                if (
+                    module_name.startswith("factors.")
+                    and isinstance(node, ast.Attribute)
+                    and node.attr == "expanding"
+                ):
+                    violations.append(
+                        f"{path}:{node.lineno}: .expanding() is forbidden in factors/; use quant-core"
+                    )
+
+        if _uses_sliding_window_view(tree):
+            sliding_window_found.add(rel_path)
+            if rel_path not in SLIDING_WINDOW_VIEW_ALLOWLIST:
+                violations.append(
+                    f"{path}: new sliding_window_view usage is forbidden; use quant-core"
+                )
 
         # model.py imports nothing from this package.
         if module_name == "model" and imported:
@@ -133,6 +195,12 @@ def main() -> int:
                     violations.append(
                         f"{path}:{node.lineno}: private FactorCatalog field accessed outside catalog/catalog.py"
                     )
+
+    stale_allowlist = sorted(SLIDING_WINDOW_VIEW_ALLOWLIST - sliding_window_found)
+    for rel_path in stale_allowlist:
+        violations.append(
+            f"SLIDING_WINDOW_VIEW_ALLOWLIST: remove stale entry '{rel_path}'"
+        )
 
     if violations:
         print("\n".join(violations), file=sys.stderr)

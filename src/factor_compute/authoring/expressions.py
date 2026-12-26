@@ -27,7 +27,7 @@ _BINOPS = {
     ast.Div: operator.truediv,
     ast.Pow: operator.pow,
 }
-_UNARYOPS = {ast.USub: operator.neg, ast.UAdd: operator.pos}
+_UNARYOPS: dict[type[ast.unaryop], Any] = {ast.USub: operator.neg, ast.UAdd: operator.pos}
 _CMPOPS = {
     ast.Lt: operator.lt,
     ast.LtE: operator.le,
@@ -57,8 +57,8 @@ def _safe_div(a: Any, b: Any) -> Any:
 def _where(cond: Any, a: Any, b: Any) -> Any:
     if isinstance(cond, pd.DataFrame):
         c_arr = cond.fillna(False).to_numpy(dtype=bool)
-        a_arr = a.to_numpy(dtype=np.float64) if isinstance(a, pd.DataFrame) else a
-        b_arr = b.to_numpy(dtype=np.float64) if isinstance(b, pd.DataFrame) else b
+        a_arr = a.reindex_like(cond).to_numpy(dtype=np.float64) if isinstance(a, pd.DataFrame) else a
+        b_arr = b.reindex_like(cond).to_numpy(dtype=np.float64) if isinstance(b, pd.DataFrame) else b
         return pd.DataFrame(np.where(c_arr, a_arr, b_arr), index=cond.index, columns=cond.columns)
     return np.where(cond, a, b)
 
@@ -200,12 +200,20 @@ def _sma_alpha(x: pd.DataFrame, n: int, m: int = 1) -> pd.DataFrame:
 
 
 def _wma(x: pd.DataFrame, d: int) -> pd.DataFrame:
+    """Strictly causal GTJA Alpha191 WMA: exponentially decaying weights 0.9^i (i=0..d-1).
+
+    Per Guotai Junan Alpha191, WMA(A, n) weights the most recent bar by 0.9^0 = 1.0
+    and the oldest bar by 0.9^(n-1). For a linearly weighted moving average, use
+    ``_decay_linear`` instead.
+    """
+
     w = max(1, int(d))
     arr = x.to_numpy(dtype=np.float64)
     n_rows, n_cols = arr.shape
     out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
     if n_rows < w:
         return pd.DataFrame(out, index=x.index, columns=x.columns)
+    # Alpha191 WMA(A, n) spec uses 0.9^i decay (oldest -> newest).
     weights = 0.9 ** np.arange(w - 1, -1, -1, dtype=np.float64)
     n_win = n_rows - w + 1
     step = _expr_chunk_size(n_cols, w)
@@ -221,7 +229,7 @@ def _wma(x: pd.DataFrame, d: int) -> pd.DataFrame:
 
 
 def _highday(x: pd.DataFrame, d: int) -> pd.DataFrame:
-    """Days since trailing d-day high (0 = today is high)."""
+    """Days since trailing d-day high (0 = today is high; ties pick most recent)."""
 
     w = max(1, int(d))
     arr = x.to_numpy(dtype=np.float64)
@@ -235,13 +243,13 @@ def _highday(x: pd.DataFrame, d: int) -> pd.DataFrame:
         s1 = min(s0 + step, n_win)
         win = sliding_window_view(arr[s0 : s1 + w - 1], w, axis=0)
         has_val = np.any(np.isfinite(win), axis=2)
-        idx = np.argmax(np.where(np.isfinite(win), win, -np.inf), axis=2)
-        out[s0 + w - 1 : s1 + w - 1] = np.where(has_val, (w - 1) - idx, np.nan)
+        idx = np.argmax(np.where(np.isfinite(win), win, -np.inf)[:, :, ::-1], axis=2)
+        out[s0 + w - 1 : s1 + w - 1] = np.where(has_val, idx, np.nan)
     return pd.DataFrame(out, index=x.index, columns=x.columns)
 
 
 def _lowday(x: pd.DataFrame, d: int) -> pd.DataFrame:
-    """Days since trailing d-day low (0 = today is low)."""
+    """Days since trailing d-day low (0 = today is low; ties pick most recent)."""
 
     w = max(1, int(d))
     arr = x.to_numpy(dtype=np.float64)
@@ -255,8 +263,8 @@ def _lowday(x: pd.DataFrame, d: int) -> pd.DataFrame:
         s1 = min(s0 + step, n_win)
         win = sliding_window_view(arr[s0 : s1 + w - 1], w, axis=0)
         has_val = np.any(np.isfinite(win), axis=2)
-        idx = np.argmin(np.where(np.isfinite(win), win, np.inf), axis=2)
-        out[s0 + w - 1 : s1 + w - 1] = np.where(has_val, (w - 1) - idx, np.nan)
+        idx = np.argmin(np.where(np.isfinite(win), win, np.inf)[:, :, ::-1], axis=2)
+        out[s0 + w - 1 : s1 + w - 1] = np.where(has_val, idx, np.nan)
     return pd.DataFrame(out, index=x.index, columns=x.columns)
 
 
@@ -335,6 +343,28 @@ def _sign(x: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(np.sign(x.to_numpy(dtype=np.float64)), index=x.index, columns=x.columns)
 
 
+def _log(x: Any) -> Any:
+    with np.errstate(invalid="ignore", divide="ignore"):
+        if isinstance(x, pd.DataFrame):
+            arr = x.to_numpy(dtype=np.float64)
+            out = np.where(arr > 0.0, np.log(arr), np.nan)
+            return pd.DataFrame(out, index=x.index, columns=x.columns)
+        arr = np.asarray(x, dtype=np.float64)
+        out = np.where(arr > 0.0, np.log(arr), np.nan)
+        return float(out) if arr.ndim == 0 else out
+
+
+def _sqrt(x: Any) -> Any:
+    with np.errstate(invalid="ignore", divide="ignore"):
+        if isinstance(x, pd.DataFrame):
+            arr = x.to_numpy(dtype=np.float64)
+            out = np.where(arr >= 0.0, np.sqrt(arr), np.nan)
+            return pd.DataFrame(out, index=x.index, columns=x.columns)
+        arr = np.asarray(x, dtype=np.float64)
+        out = np.where(arr >= 0.0, np.sqrt(arr), np.nan)
+        return float(out) if arr.ndim == 0 else out
+
+
 _FUNCTIONS: dict[str, Any] = {
     name: getattr(qi, name)
     for name in qi.__all__
@@ -350,8 +380,8 @@ _FUNCTIONS.update(
 _FUNCTIONS.update(
     {
         "abs": np.abs,
-        "log": lambda x: np.log(np.maximum(x, 1e-12)),
-        "sqrt": lambda x: np.sqrt(np.maximum(x, 0.0)),
+        "log": _log,
+        "sqrt": _sqrt,
         "rank": qf.cross_rank,
         "zscore": qf.cross_zscore,
         "scale": _scale,

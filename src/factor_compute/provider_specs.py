@@ -89,8 +89,12 @@ PROVIDER_BACKED_PREFIXES = (
 )
 
 
-def _identity(value: pd.DataFrame) -> pd.DataFrame:
-    return value.copy()
+def _make_identity(name: str):
+    def _identity(value: pd.DataFrame) -> pd.DataFrame:
+        return value.copy()
+
+    _identity.__name__ = name
+    return _identity
 
 
 def _is_provider_source(source_file: str) -> bool:
@@ -191,7 +195,7 @@ def provider_specs(
     distinct_alias_targets = {
         target for alias, target in alias_targets.items() if alias.lower() != target.lower()
     }
-    grouped: dict[str, dict[str, object]] = {}
+    grouped: dict[str, list[str]] = {}
     for record in legacy_inventory.records():
         name = record.get("canonical_name")
         source = record.get("source_file", "")
@@ -203,32 +207,31 @@ def provider_specs(
             continue
         if name.lower() in existing_alias_set and name not in distinct_alias_targets:
             continue
-        item = grouped.setdefault(name, {"aliases": [], "source": source})
+        item_aliases = grouped.setdefault(name, [])
         for alias in record.get("aliases", ()):
             if not isinstance(alias, str):
                 continue
             target = alias_targets.get(alias.lower())
             if target is None or target == name:
-                item["aliases"].append(alias)
+                item_aliases.append(alias)
 
     # Runtime aliases are authoritative when duplicate registrations disagree
     # about ownership.  Add only aliases whose resolved target is this provider.
     for alias, target in alias_targets.items():
         if target in grouped and target not in existing_names:
-            grouped[target]["aliases"].append(alias)
+            grouped[target].append(alias)
 
     result: list[FactorSpec] = []
     alias_claims: dict[str, str] = {}
-    for name, item in sorted(grouped.items()):
+    for name, raw_aliases in sorted(grouped.items()):
         aliases_list: list[str] = []
-        for alias in dict.fromkeys(item["aliases"]):
+        for alias in dict.fromkeys(raw_aliases):
             key = alias.lower()
             if key not in alias_claims:
                 alias_claims[key] = name
                 aliases_list.append(alias)
         aliases = tuple(aliases_list)
-        compute = _identity
-        compute.__name__ = name
+        compute = _make_identity(name)
         result.append(
             FactorSpec(
                 name=name,

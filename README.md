@@ -93,8 +93,7 @@ wide = get_factors(
 
 ## 状态
 
-当前仓库包含统一运行时和 2911 个 active factors。用 `factor_compute.migration_report()`（`migration/report.py`）拿精确数字，不要依赖本段文字里的整数——其中 `pure_specs` 由 quant-core 纯函数计算，`provider_specs` 仍是明确输入契约的 provider 直通。`migration.report.provider_breakdown()` 把 provider 部分按数据依赖拆成 `pit_field`（披露时点财务/审计字段直通）、`intraday`（分钟频）、`external`（新闻/宏观/analyst/ESG/LLM 等真正外部数据源）和 `unclassified`（尚未归类、是后续迁移批次的候选）四类。legacy manifest 已覆盖 2891 个唯一 canonical 名称；其中 2861 个来自旧运行时的动态注册快照，另有 56 个重复注册被显式归并，41 个无法静态命名的注册点保留在审计记录中。覆盖技术、动量、波动率、风险、成交量、情绪、财务/PIT、生产组合、新闻/宏观、事件、风格与 Alpha 家族。
-目录同时暴露清单中的未迁移名称为 `pending` spec；调用它会明确抛出
-`PendingFactorError`，不会偷偷回退到旧实现。剩余因子按迁移清单逐批加入，旧名称、别名
-和缓存列名由 manifest/契约测试锁定。迁移过程中的每一批都通过旧实现数值差分；旧
-`analysis_v2` 仓库不作为运行时依赖，也不被修改。
+当前仓库包含统一运行时和 2913 个 active factors（`pending=0`、`provider=1`、`pure=2912`）。用 `factor_compute.migration_report()`（`migration/report.py`）拿精确数字，不要依赖本段文字里的整数——其中 `pure_specs` 由 quant-core 纯函数计算，`provider_specs`（当前为 1）是明确输入契约的 provider 直通。`migration.report.provider_breakdown()` 把 provider 部分按数据依赖拆成 `pit_field`（披露时点财务/审计字段直通）、`intraday`（分钟频）、`external`（新闻/宏观/analyst/ESG/LLM 等真正外部数据源）和 `unclassified`（尚未归类）四类。legacy manifest 已覆盖 2919 个 literal canonical 名称（56 个重复注册已显式归并，41 个无法静态命名的注册点保留在审计记录中），目前 `manifest_pending=0`、`pending_specs=0`。覆盖技术、动量、波动率、风险、成交量、情绪、财务/PIT、生产组合、新闻/宏观、事件、风格与 Alpha 家族。
+目录保留 `PendingFactorError` 保护机制：若未来引入尚未迁移的清单项，调用会明确抛出
+`PendingFactorError`，不会偷偷回退到旧实现。旧名称、别名和缓存列名由 manifest/契约测试锁定；
+旧 `analysis_v2` 仓库不作为运行时依赖，也不被修改。

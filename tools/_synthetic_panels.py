@@ -18,7 +18,10 @@ import numpy as np
 import pandas as pd
 
 PERIODS = 520  # covers the longest active lookback (reversal_5y = 504)
-SYMBOLS = ["AAA", "BBB", "CCC"]
+SYMBOLS = ["AAA", "BBB", "CCC", "DDD", "EEE", "FFF"]
+INDUSTRY_CODES_SW_L1 = ["801010", "801010", "801020", "801020", "801030", "801030"]
+INDUSTRY_CODES_SW_L2 = ["801011", "801011", "801021", "801021", "801031", "801031"]
+INDUSTRY_CODES_CITIC_L1 = ["CI005001", "CI005001", "CI005002", "CI005002", "CI005003", "CI005003"]
 
 # Factors whose formula is legitimately all-NaN or requires more history than
 # any reasonable synthetic fixture provides; listed explicitly so a future
@@ -31,13 +34,12 @@ KNOWN_DEGENERATE = frozenset(
         # (lookback=720 for window=120); the fixture's 520 bars legitimately
         # never produce a finite value for this one name.
         "talib_t3_120",
-        # Cluster factors requiring >3 stocks to form meaningful cross-sectional clusters.
+        # Cluster factors requiring >=5 stocks per cluster to form non-NaN output.
         "cl_lead_lag_cross_mom_5_20",
         "cl_rel_ep_divergence",
         "cl_rel_rev_growth_spread",
         "cl_flow_diffusion_10d",
-        # Industry-group factors requiring multi-stock discrete industry buckets.
-        "ind_neutral_rev3m_low_vol_60d",
+        # Industry-group factors requiring specific multi-stock/event conditions.
         "ha_mainline_follower_revgrowth",
         "gate_ar_inv_surge_anomaly",
         # Wide-gap event factor on the smooth 0.3%-std synthetic open.
@@ -78,7 +80,8 @@ def synthetic_panels() -> dict[str, pd.DataFrame]:
         index=dates,
         columns=SYMBOLS,
     )
-    amount = volume * close
+    vwap = (high + low + close) / 3.0
+    amount = volume * vwap
     turnover_rate = pd.DataFrame(
         rng.uniform(0.5, 8.0, size=(n, k)), index=dates, columns=SYMBOLS
     )
@@ -89,11 +92,38 @@ def synthetic_panels() -> dict[str, pd.DataFrame]:
 
     market_cap = close * rng.uniform(5e7, 5e9, size=(1, k))
     circulating_market_cap = market_cap * rng.uniform(0.4, 1.0, size=(1, k))
-    positive = pd.DataFrame(
-        rng.uniform(1.0, 50.0, size=(n, k)), index=dates, columns=SYMBOLS
+    pe_ratio = pd.DataFrame(
+        rng.uniform(8.0, 45.0, size=(n, k)), index=dates, columns=SYMBOLS
+    )
+    pe_ttm = pe_ratio * pd.DataFrame(
+        rng.uniform(0.92, 1.08, size=(n, k)), index=dates, columns=SYMBOLS
+    )
+    pb_ratio = pd.DataFrame(
+        rng.uniform(0.8, 6.0, size=(n, k)), index=dates, columns=SYMBOLS
+    )
+    ps_ratio = pd.DataFrame(
+        rng.uniform(0.5, 10.0, size=(n, k)), index=dates, columns=SYMBOLS
+    )
+    pcf_ratio = pd.DataFrame(
+        rng.uniform(5.0, 40.0, size=(n, k)), index=dates, columns=SYMBOLS
+    )
+    dv_ratio = pd.DataFrame(
+        rng.uniform(0.2, 6.0, size=(n, k)), index=dates, columns=SYMBOLS
+    )
+    dv_ttm = dv_ratio * pd.DataFrame(
+        rng.uniform(0.90, 1.10, size=(n, k)), index=dates, columns=SYMBOLS
     )
     net_inflow = pd.DataFrame(
         rng.normal(0, 1e6, size=(n, k)), index=dates, columns=SYMBOLS
+    )
+    sw_l1 = pd.DataFrame(
+        np.tile(INDUSTRY_CODES_SW_L1[:k], (n, 1)), index=dates, columns=SYMBOLS
+    )
+    sw_l2 = pd.DataFrame(
+        np.tile(INDUSTRY_CODES_SW_L2[:k], (n, 1)), index=dates, columns=SYMBOLS
+    )
+    citic_l1 = pd.DataFrame(
+        np.tile(INDUSTRY_CODES_CITIC_L1[:k], (n, 1)), index=dates, columns=SYMBOLS
     )
 
     panels: dict[str, pd.DataFrame] = {
@@ -110,20 +140,22 @@ def synthetic_panels() -> dict[str, pd.DataFrame]:
         "daily.change_pct": change_pct,
         "valuation.market_cap": market_cap,
         "valuation.circulating_market_cap": circulating_market_cap,
+        "valuation.pe_ratio": pe_ratio,
+        "valuation.pe_ttm": pe_ttm,
+        "valuation.pb_ratio": pb_ratio,
+        "valuation.ps_ratio": ps_ratio,
+        "valuation.pcf_ratio": pcf_ratio,
+        "valuation.dv_ratio": dv_ratio,
+        "valuation.dv_ttm": dv_ttm,
         "money_flow.net_inflow": net_inflow,
         "money_flow.super_large_net_inflow": net_inflow * 0.5,
         "money_flow.large_net_inflow": net_inflow * 0.3,
+        "industry.sw_l1": sw_l1,
+        "industry.sw_l2": sw_l2,
+        "industry.citic_l1": citic_l1,
+        "industry.industry": sw_l1.copy(),
+        "industry.industry_code": sw_l1.copy(),
     }
-    for field in (
-        "pe_ratio",
-        "pe_ttm",
-        "pb_ratio",
-        "ps_ratio",
-        "pcf_ratio",
-        "dv_ratio",
-        "dv_ttm",
-    ):
-        panels[f"valuation.{field}"] = positive.copy()
     return panels
 
 

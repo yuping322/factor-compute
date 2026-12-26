@@ -20,10 +20,12 @@ from __future__ import annotations
 
 import json
 import os
+import time
+import urllib.error
 import urllib.request
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
@@ -84,6 +86,61 @@ def _broadcast_series(
     return pd.DataFrame(arr.copy(), index=dates, columns=syms, dtype=float)
 
 
+def _resolve_pub_date(df: pd.DataFrame, table: str) -> pd.DataFrame:
+    """Ensure ``pub_date`` is populated from a true announcement date column.
+
+    Never falls back to ``report_date`` / ``end_date`` to prevent lookahead leaks.
+    """
+    if "pub_date" in df.columns and pd.to_datetime(df["pub_date"], errors="coerce").notna().any():
+        return df
+    for col in ("ann_date", "announce_date"):
+        if col in df.columns and pd.to_datetime(df[col], errors="coerce").notna().any():
+            out = df.copy()
+            out["pub_date"] = df[col]
+            return out
+    raise QDataProviderError(
+        f"Table {table!r} is missing publication date column "
+        "('pub_date', 'ann_date', or 'announce_date'); refusing lookahead fallback"
+    )
+
+
+def _consecutive_streak(flag: pd.DataFrame) -> pd.DataFrame:
+    """Compute consecutive True streak counts per column (0 when False)."""
+    arr = flag.fillna(False).to_numpy(dtype=bool)
+    out = np.zeros(arr.shape, dtype=np.float64)
+    for t in range(arr.shape[0]):
+        if t == 0:
+            out[t] = arr[t].astype(np.float64)
+        else:
+            out[t] = np.where(arr[t], out[t - 1] + 1.0, 0.0)
+    return pd.DataFrame(out, index=flag.index, columns=flag.columns, dtype=float)
+
+
+def _as_of_string_panel(
+    frame: pd.DataFrame,
+    *,
+    value_field: str,
+    date_field: str,
+    evaluation_dates: pd.DatetimeIndex,
+    instruments: Sequence[str],
+) -> pd.DataFrame:
+    """Strictly causal forward-fill of string/object values (e.g., industry labels)."""
+    syms = list(dict.fromkeys(str(s) for s in instruments))
+    sub = frame.loc[:, ["symbol", date_field, value_field]].copy()
+    sub["symbol"] = sub["symbol"].astype(str)
+    sub = sub.loc[sub["symbol"].isin(set(syms))]
+    sub[date_field] = pd.to_datetime(sub[date_field], errors="coerce")
+    sub = sub.dropna(subset=["symbol", date_field, value_field]).sort_values(date_field)
+    sub = sub.drop_duplicates(subset=[date_field, "symbol"], keep="last")
+    if sub.empty:
+        return pd.DataFrame(np.nan, index=evaluation_dates, columns=syms, dtype=object)
+    piv = sub.pivot(index=date_field, columns="symbol", values=value_field)
+    aligned = piv.reindex(evaluation_dates.union(piv.index)).sort_index().ffill().reindex(index=evaluation_dates, columns=syms)
+    aligned.index.name = None
+    aligned.columns.name = None
+    return aligned
+
+
 def _encode_audit_opinion(series: pd.Series) -> pd.Series:
     """Map Chinese/English audit opinion strings to numeric quality scores."""
     def _map(val: Any) -> float:
@@ -111,8 +168,10 @@ class ParquetStorePanelProvider(PanelProvider):
         *,
         instruments: Sequence[str] = (),
         exclude_synthetic: bool = True,
-        prefer_adjust: str = "none",
+        prefer_adjust: str = "hfq",
         enable_optional_external_hooks: bool = False,
+        allow_proxies: bool = False,
+        allow_static_industry: bool = True,
     ) -> None:
         self.root = Path(root)
         if not self.root.exists():
@@ -120,6 +179,8 @@ class ParquetStorePanelProvider(PanelProvider):
         self.exclude_synthetic = exclude_synthetic
         self.prefer_adjust = prefer_adjust
         self.enable_optional_external_hooks = enable_optional_external_hooks
+        self.allow_proxies = allow_proxies
+        self.allow_static_industry = allow_static_industry
         self._table_cache: dict[str, pd.DataFrame] = {}
         self._panel_cache: dict[str, pd.DataFrame] = {}
         self._base_dates: pd.DatetimeIndex | None = None
@@ -296,6 +357,7 @@ class ParquetStorePanelProvider(PanelProvider):
             df = self._read_table(dataset)
             if col not in df.columns:
                 raise QDataProviderError(f"Table {dataset!r} missing column {col!r}")
+            df = _resolve_pub_date(df, dataset)
             panel = _as_of_panel(
                 df,
                 value_field=col,
@@ -323,6 +385,22 @@ class ParquetStorePanelProvider(PanelProvider):
         if reference in _INDUSTRY_FIELDS:
             ind = self._read_table("industry")
             col = _INDUSTRY_FIELDS[reference]
+            date_col = next(
+                (c for c in ("pub_date", "in_date", "date", "entry_date", "effective_date") if c in ind.columns),
+                None,
+            )
+            if date_col is not None:
+                return _as_of_string_panel(
+                    ind,
+                    value_field=col,
+                    date_field=date_col,
+                    evaluation_dates=dates,
+                    instruments=syms,
+                )
+            if not self.allow_static_industry:
+                raise QDataProviderError(
+                    "Table 'industry' has no date/pub_date/in_date column and allow_static_industry=False"
+                )
             mapping = (
                 ind.dropna(subset=["symbol", col])
                 .drop_duplicates("symbol", keep="last")
@@ -358,14 +436,20 @@ class ParquetStorePanelProvider(PanelProvider):
             close = self._load_full_panel("daily.close")
             pre = self._load_full_panel("daily.pre_close")
             ret = _safe_div(close - pre, pre)
-            is_20pct = np.asarray([s.startswith(("300", "301", "688", "689")) for s in syms], dtype=bool)
-            thresh_row = np.where(is_20pct, 0.195, 0.095)
-            thresh = pd.DataFrame(
-                np.broadcast_to(thresh_row[None, :], (len(dates), len(syms))).copy(),
-                index=dates,
-                columns=syms,
-            )
-            return (ret >= thresh).astype(float) if "up" in reference else (ret <= -thresh).astype(float)
+            is_star = np.asarray([s.startswith(("688", "689")) for s in syms], dtype=bool)
+            is_chinext = np.asarray([s.startswith(("300", "301")) for s in syms], dtype=bool)
+            is_bse = np.asarray([s.startswith(("4", "8", "92")) for s in syms], dtype=bool)
+            base_row = np.where(is_bse, 0.295, np.where(is_star, 0.195, 0.095))
+            thresh_arr = np.broadcast_to(base_row[None, :], (len(dates), len(syms))).copy()
+            # ChiNext transitioned from 10% to 20% daily limit on 2020-08-24
+            if np.any(is_chinext):
+                post_reform = np.asarray(dates >= pd.Timestamp("2020-08-24"), dtype=bool)
+                thresh_arr[np.ix_(post_reform, is_chinext)] = 0.195
+            thresh = pd.DataFrame(thresh_arr, index=dates, columns=syms)
+            flag = (ret >= thresh) if "up" in reference else (ret <= -thresh)
+            if reference in ("limit.up_times", "limit.down_times"):
+                return _consecutive_streak(flag)
+            return flag.astype(float)
 
         if reference in _MARGIN_FIELDS:
             return self._pivot_daily_table("margin_trading", _MARGIN_FIELDS[reference])
@@ -493,14 +577,17 @@ class ParquetStorePanelProvider(PanelProvider):
         ):
             df = self._read_table("restricted_release").copy()
             col = _EVENT_FIELDS[reference]
-            ann_col = "announce_date" if "announce_date" in df.columns else ("ann_date" if "ann_date" in df.columns else None)
-            if ann_col is not None:
-                ann_dt = pd.to_datetime(df[ann_col], errors="coerce")
-                rel_dt = pd.to_datetime(df["release_date"], errors="coerce")
-                df["pub_date"] = ann_dt.where(ann_dt.notna(), rel_dt)
-            else:
-                df["pub_date"] = df["release_date"]
-            return _as_of_panel(df, value_field=col, evaluation_dates=dates, instruments=syms, date_field="release_date", require_published=True).fillna(0.0)
+            df = _resolve_pub_date(df, "restricted_release")
+            df["pub_date"] = pd.to_datetime(df["pub_date"], errors="coerce")
+            df["_eff_date"] = df["pub_date"]
+            return _as_of_panel(
+                df,
+                value_field=col,
+                evaluation_dates=dates,
+                instruments=syms,
+                date_field="_eff_date",
+                require_published=True,
+            ).fillna(0.0)
 
         if reference == "event.pledge_ratio":
             df = self._read_table("equity_pledge").copy()
@@ -532,7 +619,11 @@ class ParquetStorePanelProvider(PanelProvider):
                 df["date"] = pd.to_datetime(df["survey_date"], errors="coerce")
                 sub = df.loc[df["symbol"].isin(set(syms))].groupby(["date", "symbol"], as_index=False)["institution"].count()
                 return sub.pivot(index="date", columns="symbol", values="institution").reindex(index=dates, columns=syms).fillna(0.0)
-            return pd.DataFrame(0.0, index=dates, columns=syms)
+            if self.allow_proxies:
+                return pd.DataFrame(0.0, index=dates, columns=syms)
+            raise QDataProviderError(
+                "Table 'institutional_research' not found for 'event.announcement_count' and allow_proxies=False"
+            )
 
         if reference == "event.contract_revenue_ratio":
             cl = self._load_full_panel("pit.contract_liabilities").fillna(0.0)
@@ -555,9 +646,7 @@ class ParquetStorePanelProvider(PanelProvider):
             "shareholder.num_shareholders_change_pct",
             "shareholder.count_change_pct",
         ):
-            df = self._read_table("shareholder").copy()
-            if "pub_date" not in df.columns:
-                df["pub_date"] = df["report_date"]
+            df = _resolve_pub_date(self._read_table("shareholder"), "shareholder")
             return _as_of_panel(
                 df,
                 value_field=_SHAREHOLDER_FIELDS[reference],
@@ -571,8 +660,7 @@ class ParquetStorePanelProvider(PanelProvider):
             df = self._read_table("top10_holders").copy()
             col = _SHAREHOLDER_FIELDS[reference]
             if col in df.columns:
-                if "pub_date" not in df.columns:
-                    df["pub_date"] = df.get("ann_date", df.get("end_date"))
+                df = _resolve_pub_date(df, "top10_holders")
                 return _as_of_panel(df, value_field=col, evaluation_dates=dates, instruments=syms, date_field="end_date", require_published=True)
         raise QDataProviderError(f"Table 'top10_holders' needed for {reference!r} not found in parquet store")
 
@@ -580,8 +668,7 @@ class ParquetStorePanelProvider(PanelProvider):
         df = self._read_table("analyst_forecast").copy()
         col = _ANALYST_FIELDS[reference]
         if col in df.columns:
-            if "pub_date" not in df.columns:
-                df["pub_date"] = df["report_date"]
+            df = _resolve_pub_date(df, "analyst_forecast")
             return _as_of_panel(df, value_field=col, evaluation_dates=dates, instruments=syms, date_field="report_date", require_published=True)
         raise QDataProviderError(f"analyst_forecast missing column {col!r} (can be served by TusharePanelProvider)")
 
@@ -657,10 +744,21 @@ class ParquetStorePanelProvider(PanelProvider):
             ld = self._load_full_panel("limit.down_flag")
             return _broadcast_series(ld.sum(axis=1), dates, syms)
         if reference == "cross_asset.qvix_300etf":
-            # Realized 20d annualized vol proxy of HS300 when option QVIX table is absent
-            hs300 = self._load_full_panel("cross_asset.hs300_close").iloc[:, 0]
-            rv20 = qf.realized_volatility(hs300.pct_change(), window=20, ddof=1, periods_per_year=252.0) * 100.0
-            return _broadcast_series(rv20, dates, syms)
+            for tbl in ("qvix_300etf", "option_qvix"):
+                if self._has_table(tbl):
+                    df = self._read_table(tbl).copy()
+                    val_col = next((c for c in ("qvix", "close", "value") if c in df.columns), None)
+                    if val_col is not None:
+                        s = df.set_index(pd.to_datetime(df["date"], errors="coerce"))[val_col].astype(float)
+                        return _broadcast_series(s, dates, syms)
+            if self.allow_proxies:
+                # Realized 20d annualized vol proxy of HS300 when option QVIX table is absent
+                hs300 = self._load_full_panel("cross_asset.hs300_close").iloc[:, 0]
+                rv20 = qf.realized_volatility(hs300.pct_change(), window=20, ddof=1, periods_per_year=252.0) * 100.0
+                return _broadcast_series(rv20, dates, syms)
+            raise QDataProviderError(
+                "Table 'qvix_300etf' not found in parquet store and allow_proxies=False"
+            )
         if reference == "cross_asset.ah_premium":
             if self._has_table("ah_premium"):
                 df = self._read_table("ah_premium")
@@ -681,7 +779,17 @@ class ParquetStorePanelProvider(PanelProvider):
         col = _FUTURES_FIELDS[reference]
         if col == "settle" and "settle" not in df.columns:
             col = "close"
-        s = df.groupby(pd.to_datetime(df["date"]))[col].mean().sort_index()
+        df["date"] = pd.to_datetime(df["date"], errors="coerce")
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+        df = df.dropna(subset=["date", col]).sort_values("date")
+        if col in ("open", "high", "low", "close", "settle") and "symbol" in df.columns and df["symbol"].nunique() > 1:
+            # Normalize each contract to base 100 at its first valid date before aggregating
+            # to avoid averaging raw prices across incompatible commodity units.
+            first_vals = df.groupby("symbol")[col].transform("first").replace(0.0, np.nan)
+            df["_norm_val"] = df[col] / first_vals * 100.0
+            s = df.groupby("date")["_norm_val"].mean().sort_index()
+        else:
+            s = df.groupby("date")[col].mean().sort_index()
         return _broadcast_series(s, dates, syms)
 
     def _load_attention(self, reference: str, dates: pd.DatetimeIndex, syms: list[str]) -> pd.DataFrame:
@@ -691,11 +799,21 @@ class ParquetStorePanelProvider(PanelProvider):
             sub = df.loc[df["symbol"].isin(set(syms))].groupby(["date", "symbol"], as_index=False)["num_participants"].sum()
             return sub.pivot(index="date", columns="symbol", values="num_participants").reindex(index=dates, columns=syms).fillna(0.0)
         if reference == "attention.stock_attention_index":
-            # Cross-sectional turnover z-score proxy when Eastmoney search index is absent
-            tr = self._load_full_panel("daily.turnover_rate")
-            diff = qf.ts_av_diff(tr, window=20)
-            sd = qf.realized_volatility(tr, window=20, ddof=1, periods_per_year=None).replace(0.0, np.nan)
-            return diff.div(sd)
+            for tbl in ("stock_attention_index", "attention_index"):
+                if self._has_table(tbl):
+                    df = self._read_table(tbl)
+                    val_col = next((c for c in ("stock_attention_index", "attention_index", "value") if c in df.columns), None)
+                    if val_col is not None:
+                        return self._pivot_daily_table(tbl, val_col)
+            if self.allow_proxies:
+                # Cross-sectional turnover z-score proxy when Eastmoney search index is absent
+                tr = self._load_full_panel("daily.turnover_rate")
+                diff = qf.ts_av_diff(tr, window=20)
+                sd = qf.realized_volatility(tr, window=20, ddof=1, periods_per_year=None).replace(0.0, np.nan)
+                return diff.div(sd)
+            raise QDataProviderError(
+                "Table 'stock_attention_index' not found in parquet store and allow_proxies=False"
+            )
         raise UnsupportedReferenceError(reference)
 
     def load(
@@ -724,7 +842,18 @@ class ParquetStorePanelProvider(PanelProvider):
 class TusharePanelProvider(PanelProvider):
     """Live Tushare Pro ``PanelProvider`` with strict ``ann_date`` PIT alignment."""
 
-    API_URL = "http://api.tushare.pro"
+    API_URL = "https://api.tushare.pro"
+    _TRANSIENT_HTTP_STATUS = frozenset({429, 500, 502, 503, 504})
+    _VALUATION_TS_MAP: ClassVar[dict[str, str]] = {
+        "market_cap": "total_mv",
+        "circulating_market_cap": "circ_mv",
+        "pe_ratio": "pe",
+        "pe_ttm": "pe_ttm",
+        "pb_ratio": "pb",
+        "ps_ratio": "ps",
+        "dv_ratio": "dv_ratio",
+        "dv_ttm": "dv_ttm",
+    }
 
     def __init__(
         self,
@@ -732,6 +861,9 @@ class TusharePanelProvider(PanelProvider):
         *,
         instruments: Sequence[str] = (),
         timeout: int = 30,
+        max_retries: int = 3,
+        backoff_base: float = 0.5,
+        price_adjustment: str = "hfq",
     ) -> None:
         resolved = token or os.environ.get("TUSHARE_TOKEN", "")
         if not resolved:
@@ -741,7 +873,46 @@ class TusharePanelProvider(PanelProvider):
         self._token = resolved
         self.instruments = tuple(str(s) for s in instruments)
         self.timeout = timeout
-        self._cache: dict[tuple[str, str | None, str | None], pd.DataFrame] = {}
+        self.max_retries = max(0, int(max_retries))
+        self.backoff_base = float(backoff_base)
+        self.price_adjustment = price_adjustment
+        self._cache: dict[tuple[str, str | None, str | None, int, str], pd.DataFrame] = {}
+
+    @property
+    def supported_references(self) -> tuple[str, ...]:
+        refs: list[str] = [
+            *_DAILY_FIELDS.keys(),
+            "daily.returns",
+            "daily.change",
+            "daily.change_pct",
+            *(
+                ref
+                for ref, field in _VALUATION_FIELDS.items()
+                if field in self._VALUATION_TS_MAP
+            ),
+            *_MONEY_FLOW_FIELDS.keys(),
+            "macro.pmi_manufacturing",
+            "macro.pmi_non_manufacturing",
+            "macro.social_financing_yoy",
+            "northbound.market_net_inflow",
+            "cross_asset.hs300_close",
+            "cross_asset.csi1000_close",
+            "cross_asset.hs300_pe",
+            *_CB_FIELDS.keys(),
+            "analyst.eps_mean",
+            "analyst.forecast_eps_mean",
+            "analyst.eps_mean_fy1",
+            "analyst.eps_mean_fy2",
+            "analyst.eps_next_year_mean",
+            "analyst.eps_max",
+            "analyst.eps_min",
+            "analyst.target_price",
+            "analyst.num_analysts",
+            "analyst.forecast_num_analysts",
+            "analyst.report_count",
+            "analyst.rating_score",
+        ]
+        return tuple(dict.fromkeys(refs))
 
     def query_api(self, api_name: str, params: dict[str, Any], fields: str = "") -> pd.DataFrame:
         payload = json.dumps(
@@ -757,11 +928,28 @@ class TusharePanelProvider(PanelProvider):
             data=payload,
             headers={
                 "Content-Type": "application/json",
-                "User-Agent": "Mozilla/5.0 (compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)",
+                "User-Agent": "factor-compute/0.1",
             },
         )
-        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
+        last_exc: Exception | None = None
+        body: dict[str, Any] | None = None
+        for attempt in range(self.max_retries + 1):
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                    body = json.loads(resp.read().decode("utf-8"))
+                break
+            except urllib.error.HTTPError as exc:
+                if exc.code not in self._TRANSIENT_HTTP_STATUS or attempt >= self.max_retries:
+                    raise
+                last_exc = exc
+                time.sleep(self.backoff_base * (2 ** attempt))
+            except (urllib.error.URLError, TimeoutError) as exc:
+                if attempt >= self.max_retries:
+                    raise
+                last_exc = exc
+                time.sleep(self.backoff_base * (2 ** attempt))
+        if body is None:
+            raise QDataProviderError(f"Tushare API {api_name!r} failed: {last_exc}")
         if body.get("code") != 0:
             raise QDataProviderError(f"Tushare API {api_name!r} error: {body.get('msg')}")
         data = body.get("data") or {}
@@ -801,7 +989,7 @@ class TusharePanelProvider(PanelProvider):
         end: str | None,
         lookback: int,
     ) -> pd.DataFrame:
-        key = (reference, start, end)
+        key = (reference, start, end, lookback, self.price_adjustment)
         if key in self._cache:
             return self._cache[key]
         if start is None or end is None:
@@ -815,38 +1003,63 @@ class TusharePanelProvider(PanelProvider):
             p = self.load("daily.pre_close", start, end, lookback)
             return _safe_div(c - p, p) * 100.0
 
-        s_ymd = pd.Timestamp(start).strftime("%Y%m%d")
-        e_ymd = pd.Timestamp(end).strftime("%Y%m%d")
+        start_ts = pd.Timestamp(start)
+        end_ts = pd.Timestamp(end)
+        s_ymd = start_ts.strftime("%Y%m%d")
+        e_ymd = end_ts.strftime("%Y%m%d")
+        cal_start_ymd = (
+            (start_ts - pd.Timedelta(days=max(lookback * 2 + 10, 30))).strftime("%Y%m%d")
+            if lookback > 0
+            else s_ymd
+        )
         cal = self.query_api(
             "trade_cal",
-            {"exchange": "SSE", "start_date": s_ymd, "end_date": e_ymd, "is_open": "1"},
+            {"exchange": "SSE", "start_date": cal_start_ymd, "end_date": e_ymd, "is_open": "1"},
             fields="cal_date",
         )
-        trade_dates = sorted(cal["cal_date"].astype(str).tolist())
+        all_trade_dates = sorted(cal["cal_date"].astype(str).tolist())
+        if lookback > 0:
+            prior = [d for d in all_trade_dates if d < s_ymd][-lookback:]
+            in_range = [d for d in all_trade_dates if d >= s_ymd]
+            trade_dates = prior + in_range
+        else:
+            trade_dates = [d for d in all_trade_dates if d >= s_ymd]
         eval_dates = pd.to_datetime(trade_dates, format="%Y%m%d")
+        fetch_s_ymd = trade_dates[0] if trade_dates else s_ymd
         syms = list(self.instruments) if self.instruments else ["MARKET"]
 
-        # Macro: PMI & Social Financing
+        # Macro: PMI & Social Financing (with publication lag)
         if reference in ("macro.pmi_manufacturing", "macro.pmi_non_manufacturing"):
-            df = self.query_api("cn_pmi", {"start_m": s_ymd[:6], "end_m": e_ymd[:6]})
+            pmi_start_m = (start_ts - pd.DateOffset(months=2)).strftime("%Y%m")
+            df = self.query_api("cn_pmi", {"start_m": pmi_start_m, "end_m": e_ymd[:6]})
             col = "pmi010000" if reference == "macro.pmi_manufacturing" else "pmi020100"
             if col not in df.columns:
-                col = df.columns[1]
-            s = pd.Series(pd.to_numeric(df[col], errors="coerce").to_numpy(), index=pd.to_datetime(df["month"], format="%Y%m") + pd.offsets.MonthEnd(0))
+                col = str(df.columns[1])
+            pub_idx = pd.to_datetime(df["month"], format="%Y%m") + pd.offsets.MonthBegin(1)
+            s = pd.Series(pd.to_numeric(df[col], errors="coerce").to_numpy(), index=pub_idx)
             panel = _broadcast_series(s, eval_dates, syms)
             self._cache[key] = panel
             return panel
 
         if reference == "macro.social_financing_yoy":
-            df = self.query_api("sf_month", {"start_m": s_ymd[:6], "end_m": e_ymd[:6]})
-            s = pd.Series(pd.to_numeric(df["inc_month"], errors="coerce").to_numpy(), index=pd.to_datetime(df["month"], format="%Y%m") + pd.offsets.MonthEnd(0))
-            panel = _broadcast_series(s, eval_dates, syms)
+            sf_start_m = (start_ts - pd.DateOffset(months=14)).strftime("%Y%m")
+            df = self.query_api("sf_month", {"start_m": sf_start_m, "end_m": e_ymd[:6]})
+            month_idx = pd.to_datetime(df["month"], format="%Y%m")
+            base_col = "stk_endval" if "stk_endval" in df.columns and pd.to_numeric(df["stk_endval"], errors="coerce").notna().any() else "inc_month"
+            raw_s = pd.Series(pd.to_numeric(df[base_col], errors="coerce").to_numpy(), index=month_idx).sort_index()
+            raw_s = raw_s[~raw_s.index.duplicated(keep="last")]
+            prev_year = raw_s.copy()
+            prev_year.index = prev_year.index + pd.DateOffset(months=12)
+            prev_aligned = prev_year.reindex(raw_s.index)
+            yoy_s = _safe_div(raw_s - prev_aligned, prev_aligned) * 100.0
+            yoy_s.index = yoy_s.index + pd.offsets.MonthBegin(1) + pd.Timedelta(days=14)
+            panel = _broadcast_series(yoy_s, eval_dates, syms)
             self._cache[key] = panel
             return panel
 
         # Northbound market net inflow
         if reference == "northbound.market_net_inflow":
-            df = self.query_api("moneyflow_hsgt", {"start_date": s_ymd, "end_date": e_ymd})
+            df = self.query_api("moneyflow_hsgt", {"start_date": fetch_s_ymd, "end_date": e_ymd})
             s = pd.Series(pd.to_numeric(df["north_money"], errors="coerce").to_numpy(), index=pd.to_datetime(df["trade_date"], format="%Y%m%d"))
             panel = _broadcast_series(s, eval_dates, syms)
             self._cache[key] = panel
@@ -855,14 +1068,14 @@ class TusharePanelProvider(PanelProvider):
         # Cross-asset index close / PE
         if reference in ("cross_asset.hs300_close", "cross_asset.csi1000_close"):
             code = "000300.SH" if "hs300" in reference else "000852.SH"
-            df = self.query_api("index_daily", {"ts_code": code, "start_date": s_ymd, "end_date": e_ymd}, fields="trade_date,close")
+            df = self.query_api("index_daily", {"ts_code": code, "start_date": fetch_s_ymd, "end_date": e_ymd}, fields="trade_date,close")
             s = pd.Series(pd.to_numeric(df["close"], errors="coerce").to_numpy(), index=pd.to_datetime(df["trade_date"], format="%Y%m%d"))
             panel = _broadcast_series(s, eval_dates, syms)
             self._cache[key] = panel
             return panel
 
         if reference == "cross_asset.hs300_pe":
-            df = self.query_api("index_dailybasic", {"ts_code": "000300.SH", "start_date": s_ymd, "end_date": e_ymd}, fields="trade_date,pe")
+            df = self.query_api("index_dailybasic", {"ts_code": "000300.SH", "start_date": fetch_s_ymd, "end_date": e_ymd}, fields="trade_date,pe")
             s = pd.Series(pd.to_numeric(df["pe"], errors="coerce").to_numpy(), index=pd.to_datetime(df["trade_date"], format="%Y%m%d"))
             panel = _broadcast_series(s, eval_dates, syms)
             self._cache[key] = panel
@@ -871,29 +1084,25 @@ class TusharePanelProvider(PanelProvider):
         # Daily & Valuation & MoneyFlow
         if reference in _DAILY_FIELDS:
             col_map = {"amount": "amount", "volume": "vol", "turnover_rate": "turnover_rate"}
-            ts_col = col_map.get(_DAILY_FIELDS[reference], _DAILY_FIELDS[reference])
-            api = "daily_basic" if ts_col == "turnover_rate" else "daily"
-            raw = self.fetch_by_trade_dates(api, trade_dates, fields=f"ts_code,trade_date,{ts_col}")
-            panel = self._pivot_ts(raw, ts_col)
+            daily_col = col_map.get(_DAILY_FIELDS[reference], _DAILY_FIELDS[reference])
+            api = "daily_basic" if daily_col == "turnover_rate" else "daily"
+            raw = self.fetch_by_trade_dates(api, trade_dates, fields=f"ts_code,trade_date,{daily_col}")
+            panel = self._pivot_ts(raw, daily_col)
+            if self.price_adjustment == "hfq" and daily_col in ("open", "high", "low", "close", "pre_close"):
+                adj_raw = self.fetch_by_trade_dates("adj_factor", trade_dates, fields="ts_code,trade_date,adj_factor")
+                adj_panel = self._pivot_ts(adj_raw, "adj_factor").reindex(index=panel.index, columns=panel.columns)
+                if daily_col == "pre_close":
+                    adj_panel = adj_panel.shift(1).fillna(adj_panel)
+                panel = panel * adj_panel
             self._cache[key] = panel
             return panel
 
         if reference in _VALUATION_FIELDS:
-            v_map = {
-                "market_cap": "total_mv",
-                "circulating_market_cap": "circ_mv",
-                "pe_ratio": "pe",
-                "pe_ttm": "pe_ttm",
-                "pb_ratio": "pb",
-                "ps_ratio": "ps",
-                "dv_ratio": "dv_ratio",
-                "dv_ttm": "dv_ttm",
-            }
-            ts_col = v_map.get(_VALUATION_FIELDS[reference])
-            if not ts_col:
+            val_col: str | None = self._VALUATION_TS_MAP.get(_VALUATION_FIELDS[reference])
+            if not val_col:
                 raise UnsupportedReferenceError(f"Tushare daily_basic has no field for {reference!r}")
-            raw = self.fetch_by_trade_dates("daily_basic", trade_dates, fields=f"ts_code,trade_date,{ts_col}")
-            panel = self._pivot_ts(raw, ts_col)
+            raw = self.fetch_by_trade_dates("daily_basic", trade_dates, fields=f"ts_code,trade_date,{val_col}")
+            panel = self._pivot_ts(raw, val_col)
             self._cache[key] = panel
             return panel
 
@@ -914,10 +1123,17 @@ class TusharePanelProvider(PanelProvider):
             elif reference == "money_flow.small_net_inflow":
                 raw["val"] = pd.to_numeric(raw["buy_sm_amount"], errors="coerce") - pd.to_numeric(raw["sell_sm_amount"], errors="coerce")
             else:
-                total = sum(
-                    pd.to_numeric(raw[c], errors="coerce").fillna(0.0)
-                    for c in ("buy_sm_amount", "sell_sm_amount", "buy_md_amount", "sell_md_amount", "buy_lg_amount", "sell_lg_amount", "buy_elg_amount", "sell_elg_amount")
-                ).replace(0.0, np.nan)
+                mf_cols = [
+                    "buy_sm_amount", "sell_sm_amount", "buy_md_amount", "sell_md_amount",
+                    "buy_lg_amount", "sell_lg_amount", "buy_elg_amount", "sell_elg_amount",
+                ]
+                total = (
+                    raw[mf_cols]
+                    .apply(pd.to_numeric, errors="coerce")
+                    .fillna(0.0)
+                    .sum(axis=1)
+                    .replace(0.0, np.nan)
+                )
                 raw["val"] = pd.to_numeric(raw["net_mf_amount"], errors="coerce") / total * 100.0
             panel = self._pivot_ts(raw, "val")
             self._cache[key] = panel
@@ -935,11 +1151,11 @@ class TusharePanelProvider(PanelProvider):
                 "cb.convert_price": "conv_price",
                 "cb.underlying_close": "stk_close",
             }
-            ts_col = cb_map[reference]
-            raw = self.fetch_by_trade_dates("cb_daily", trade_dates, fields=f"ts_code,trade_date,{ts_col}")
-            if ts_col not in raw.columns:
-                raise QDataProviderError(f"cb_daily missing {ts_col!r}")
-            panel = self._pivot_ts(raw, ts_col)
+            cb_col = cb_map[reference]
+            raw = self.fetch_by_trade_dates("cb_daily", trade_dates, fields=f"ts_code,trade_date,{cb_col}")
+            if cb_col not in raw.columns:
+                raise QDataProviderError(f"cb_daily missing {cb_col!r}")
+            panel = self._pivot_ts(raw, cb_col)
             self._cache[key] = panel
             return panel
 
@@ -952,19 +1168,40 @@ class TusharePanelProvider(PanelProvider):
                 raw["eps"] = pd.to_numeric(raw["eps"], errors="coerce")
             if "max_price" in raw.columns:
                 raw["max_price"] = pd.to_numeric(raw["max_price"], errors="coerce")
-            if reference in ("analyst.eps_mean", "analyst.forecast_eps_mean", "analyst.eps_mean_fy1", "analyst.eps_mean_fy2", "analyst.eps_next_year_mean"):
+            if "min_price" in raw.columns:
+                raw["min_price"] = pd.to_numeric(raw["min_price"], errors="coerce")
+            if reference in ("analyst.eps_mean_fy1", "analyst.eps_mean_fy2", "analyst.eps_next_year_mean"):
+                fy_src = "quarter" if "quarter" in raw.columns else ("year" if "year" in raw.columns else None)
+                if fy_src is not None:
+                    fyear = pd.to_numeric(raw[fy_src].astype(str).str.slice(0, 4), errors="coerce")
+                    ryear = pd.to_datetime(raw["date"]).dt.year
+                    target_offset = 0 if reference == "analyst.eps_mean_fy1" else 1
+                    sub_raw = raw.loc[fyear == (ryear + target_offset)]
+                    agg = sub_raw.groupby(["date", "symbol"], as_index=False)["eps"].mean().rename(columns={"eps": "val"})
+                else:
+                    agg = raw.groupby(["date", "symbol"], as_index=False)["eps"].mean().rename(columns={"eps": "val"})
+            elif reference in ("analyst.eps_mean", "analyst.forecast_eps_mean"):
                 agg = raw.groupby(["date", "symbol"], as_index=False)["eps"].mean().rename(columns={"eps": "val"})
             elif reference == "analyst.eps_max":
                 agg = raw.groupby(["date", "symbol"], as_index=False)["eps"].max().rename(columns={"eps": "val"})
             elif reference == "analyst.eps_min":
                 agg = raw.groupby(["date", "symbol"], as_index=False)["eps"].min().rename(columns={"eps": "val"})
             elif reference == "analyst.target_price":
-                agg = raw.groupby(["date", "symbol"], as_index=False)["max_price"].mean().rename(columns={"max_price": "val"})
+                if "min_price" in raw.columns and "max_price" in raw.columns:
+                    both = raw["min_price"].notna() & raw["max_price"].notna()
+                    raw["tgt"] = np.where(
+                        both,
+                        (raw["min_price"] + raw["max_price"]) / 2.0,
+                        raw["max_price"].fillna(raw["min_price"]),
+                    )
+                    agg = raw.groupby(["date", "symbol"], as_index=False)["tgt"].mean().rename(columns={"tgt": "val"})
+                else:
+                    agg = raw.groupby(["date", "symbol"], as_index=False)["max_price"].mean().rename(columns={"max_price": "val"})
             elif reference in ("analyst.num_analysts", "analyst.forecast_num_analysts", "analyst.report_count"):
                 agg = raw.groupby(["date", "symbol"], as_index=False)["org_name"].count().rename(columns={"org_name": "val"})
             elif reference == "analyst.rating_score":
                 rating_map = {"买入": 5.0, "强烈推荐": 5.0, "增持": 4.0, "推荐": 4.0, "中性": 3.0, "减持": 2.0, "卖出": 1.0}
-                raw["rscore"] = raw.get("rating", pd.Series(dtype=object)).map(lambda x: rating_map.get(str(x), 3.0))
+                raw["rscore"] = raw.get("rating", pd.Series(dtype=object)).map(lambda x: rating_map.get(str(x), np.nan))
                 agg = raw.groupby(["date", "symbol"], as_index=False)["rscore"].mean().rename(columns={"rscore": "val"})
             else:
                 raise UnsupportedReferenceError(reference)

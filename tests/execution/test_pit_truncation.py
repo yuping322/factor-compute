@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from factor_compute import CATALOG, rank_ema
+from factor_compute import CATALOG, FactorRunner, rank_ema
 from factor_compute.execution import apply_causal_rank_ema
 from factor_compute.factors.behavioral import _BEHAVIORAL_FACTORS
 from factor_compute.factors.gs_quant import _GS_QUANT_FACTORS
@@ -30,8 +30,28 @@ BATCH1_FACTORS: tuple[str, ...] = tuple(
     )
 )
 
+# Minimal explicit allowlist for factors with lookback < cut (280) that still
+# produce all-NaN on the synthetic PIT fixture. Any other factor with
+# lookback < cut returning all-NaN fails the PIT truncation audit.
+KNOWN_ALL_NAN_ON_PIT_FIXTURE: frozenset[str] = frozenset(
+    {
+        # Cluster factors requiring >=5 stocks per cluster.
+        "cl_flow_diffusion_10d",
+        "cl_lead_lag_cross_mom_5_20",
+        "cl_rel_ep_divergence",
+        "cl_rel_rev_growth_spread",
+        # High-attack / risk / barra factors needing longer warm-up or specific
+        # cross-asset / quarterly surprise conditions than the 280-bar cut.
+        "bond_stock_ratio",
+        "ha_forecast_high_surprise",
+        "ha_roic_oplev_inflection",
+        "residual_volatility",
+        "residual_volatility_annualized",
+    }
+)
 
-def _build_full_synthetic_panels(n_days: int = 320, n_stocks: int = 8) -> dict[str, pd.DataFrame]:
+
+def _build_full_synthetic_panels(n_days: int = 320, n_stocks: int = 12) -> dict[str, pd.DataFrame]:
     """Generate strictly positive, realistic OHLCV + valuation + PIT fundamental panels
     covering every input key referenced by any pure spec in ``CATALOG``."""
     rng = np.random.default_rng(20261215)
@@ -103,6 +123,26 @@ def _build_full_synthetic_panels(n_days: int = 320, n_stocks: int = 8) -> dict[s
         }
     )
 
+    # Discrete industry code panels across 4 buckets (not continuous floats)
+    sw_l1_codes = ["801010", "801020", "801030", "801040"]
+    sw_l2_codes = ["801011", "801021", "801031", "801041"]
+    citic_l1_codes = ["CI005001", "CI005002", "CI005003", "CI005004"]
+    sw_l1_row = [sw_l1_codes[i % len(sw_l1_codes)] for i in range(n_stocks)]
+    sw_l2_row = [sw_l2_codes[i % len(sw_l2_codes)] for i in range(n_stocks)]
+    citic_l1_row = [citic_l1_codes[i % len(citic_l1_codes)] for i in range(n_stocks)]
+    sw_l1_df = pd.DataFrame(np.tile(sw_l1_row, (n_days, 1)), index=dates, columns=cols)
+    sw_l2_df = pd.DataFrame(np.tile(sw_l2_row, (n_days, 1)), index=dates, columns=cols)
+    citic_l1_df = pd.DataFrame(np.tile(citic_l1_row, (n_days, 1)), index=dates, columns=cols)
+    panels.update(
+        {
+            "industry.sw_l1": sw_l1_df,
+            "industry.sw_l2": sw_l2_df,
+            "industry.citic_l1": citic_l1_df,
+            "industry.industry": sw_l1_df.copy(),
+            "industry.industry_code": sw_l1_df.copy(),
+        }
+    )
+
     # Quarterly step-function PIT fundamental panels (deterministic per key)
     pure_specs = [s for s in CATALOG.values() if s.category != "provider"]
     all_keys = sorted({v for s in pure_specs for v in s.inputs.values()})
@@ -135,7 +175,15 @@ def _build_full_synthetic_panels(n_days: int = 320, n_stocks: int = 8) -> dict[s
     return panels
 
 
-def _assert_pit_invariant(full: pd.DataFrame, trunc: pd.DataFrame, cut: int, name: str) -> None:
+def _assert_pit_invariant(
+    full: pd.DataFrame,
+    trunc: pd.DataFrame,
+    cut: int,
+    name: str,
+    *,
+    lookback: int = 0,
+    allow_all_nan: bool = False,
+) -> None:
     a = full.iloc[:cut].to_numpy(dtype=float, copy=False)
     b = trunc.to_numpy(dtype=float, copy=False)
     assert a.shape == b.shape, f"{name}: shape mismatch {a.shape} vs {b.shape}"
@@ -147,7 +195,11 @@ def _assert_pit_invariant(full: pd.DataFrame, trunc: pd.DataFrame, cut: int, nam
         f"(full finite={fa.sum()}, trunc finite={fb.sum()})"
     )
     if fa.sum() == 0:
-        return
+        if allow_all_nan or lookback >= cut:
+            return
+        raise AssertionError(
+            f"{name}: produced all-NaN on truncated window (cut={cut}, lookback={lookback})"
+        )
     va = a[fa]
     vb = b[fb]
     max_diff = float(np.max(np.abs(va - vb)))
@@ -163,7 +215,7 @@ def _assert_pit_invariant(full: pd.DataFrame, trunc: pd.DataFrame, cut: int, nam
 
 def test_all_pure_specs_pit_truncation_invariance() -> None:
     """Every single pure FactorSpec in CATALOG must be strictly PIT truncation-invariant."""
-    panels_full = _build_full_synthetic_panels(n_days=320, n_stocks=8)
+    panels_full = _build_full_synthetic_panels(n_days=320, n_stocks=12)
     cut = 280
     panels_trunc = {k: v.iloc[:cut] for k, v in panels_full.items()}
 
@@ -186,7 +238,14 @@ def test_all_pure_specs_pit_truncation_invariance() -> None:
             continue
 
         try:
-            _assert_pit_invariant(res_full, res_trunc, cut=cut, name=spec.name)
+            _assert_pit_invariant(
+                res_full,
+                res_trunc,
+                cut=cut,
+                name=spec.name,
+                lookback=spec.lookback,
+                allow_all_nan=spec.name in KNOWN_ALL_NAN_ON_PIT_FIXTURE,
+            )
         except AssertionError as exc:
             leaks.append(str(exc))
 
@@ -211,7 +270,9 @@ def test_declarative_rank_ema_pit_and_turnover_reduction() -> None:
     ema_trunc = ema_spec.compute(**{p: panels_trunc[r] for p, r in ema_spec.inputs.items()})
 
     # 1. Strict PIT invariance
-    _assert_pit_invariant(ema_full, ema_trunc, cut=cut, name=ema_spec.name)
+    _assert_pit_invariant(
+        ema_full, ema_trunc, cut=cut, name=ema_spec.name, lookback=ema_spec.lookback
+    )
 
     # 2. Equivalence with execution-layer helper apply_causal_rank_ema
     direct = apply_causal_rank_ema(raw_full, span=20)
@@ -233,3 +294,47 @@ def test_declarative_rank_ema_pit_and_turnover_reduction() -> None:
     raw_churn = float(np.nanmean(np.abs(np.diff(raw_rank.iloc[30:].to_numpy(dtype=float), axis=0))))
     ema_churn = float(np.nanmean(np.abs(np.diff(ema_full.iloc[30:].to_numpy(dtype=float), axis=0))))
     assert ema_churn < raw_churn * 0.5, f"Expected >50% churn reduction: raw={raw_churn:.4f}, ema={ema_churn:.4f}"
+
+
+def test_factor_runner_pit_truncation_and_monotonic_dates() -> None:
+    """End-to-end FactorRunner check with multi-panel inputs, discrete industries, and monotonic dates."""
+    panels_full = _build_full_synthetic_panels(n_days=200, n_stocks=12)
+    cut = 150
+    cutoff_date = str(panels_full["daily.close"].index[cut - 1].date())
+    panels_trunc = {k: v.iloc[:cut] for k, v in panels_full.items()}
+
+    factor_names = [
+        "vwap_deviation",
+        "alpha191_001",
+        "ind_neutral_rev3m_low_vol_60d",
+    ]
+    runner = FactorRunner(CATALOG)
+
+    full_wide = runner.compute(factor_names, panels=panels_full, output="wide")
+    trunc_wide = runner.compute(factor_names, panels=panels_trunc, output="wide")
+
+    assert isinstance(full_wide.index, pd.DatetimeIndex)
+    assert full_wide.index.is_monotonic_increasing and full_wide.index.is_unique
+    assert trunc_wide.index.is_monotonic_increasing and trunc_wide.index.is_unique
+
+    for name in factor_names:
+        spec = CATALOG.get(name)
+        _assert_pit_invariant(
+            full_wide[name],
+            trunc_wide[name],
+            cut=cut,
+            name=f"FactorRunner:{name}",
+            lookback=spec.lookback,
+        )
+
+    full_long = runner.compute(
+        factor_names, panels=panels_full, end=cutoff_date, output="long"
+    )
+    trunc_long = runner.compute(factor_names, panels=panels_trunc, output="long")
+    assert full_long.index.names == ["date", "symbol"]
+    full_dates = full_long.index.get_level_values("date")
+    trunc_dates = trunc_long.index.get_level_values("date")
+    assert full_dates.is_monotonic_increasing
+    assert trunc_dates.is_monotonic_increasing
+    assert full_dates.max() == pd.Timestamp(cutoff_date)
+    pd.testing.assert_frame_equal(full_long, trunc_long, rtol=1e-6, atol=1e-12)
