@@ -136,9 +136,15 @@ def _spectral_bipartition(corr_mat: np.ndarray, indices: np.ndarray) -> tuple[np
     np.fill_diagonal(aff, 0.0)
     deg = aff.sum(axis=1)
     if float(deg.min()) <= 1e-12:
-        # Fallback to 2nd eigenvector of correlation matrix directly
-        _, vecs = np.linalg.eigh(sub)
-        v = vecs[:, -2]
+        if n > 256:
+            # Add tiny positive epsilon affinity so isolated nodes stay in O(k*N^2) Lanczos
+            aff_reg = aff + 1e-6
+            np.fill_diagonal(aff_reg, 0.0)
+            v = _fiedler_lanczos_sym(aff_reg, aff_reg.sum(axis=1))
+        else:
+            # Fallback to 2nd eigenvector of correlation matrix directly
+            _, vecs = np.linalg.eigh(sub)
+            v = vecs[:, -2]
     elif n > 256:
         v = _fiedler_lanczos_sym(aff, deg)
     else:

@@ -152,6 +152,7 @@ _MOMENTUM_EXTRA_FACTORS = (
         name="single_day_vpt",
         function=_vpt,
         inputs={"close": "daily.close", "volume": "daily.volume"},
+        lookback=1,
         category="momentum",
         aliases=("VPT",),
     ),

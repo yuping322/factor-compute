@@ -248,3 +248,24 @@ def test_zt_count_full_a_board_and_chinext_regime_rules() -> None:
     out_excl = spec.compute(close=close[excl_cols], pre_close=pre_close[excl_cols])
     assert (out_excl.to_numpy(dtype=np.float64) == 0.0).all()
 
+
+
+def test_spectral_bipartition_large_n_with_isolated_node():
+    """n > 256 with an isolated zero-positive-corr node stays in Lanczos and is deterministic."""
+    from factor_compute.factors.dynamic_cluster import _spectral_bipartition
+
+    rng = np.random.default_rng(7)
+    n = 270
+    x = rng.standard_normal((120, n))
+    x[:, :135] += rng.standard_normal((120, 1)) * 1.5
+    x[:, 135:269] += rng.standard_normal((120, 1)) * 1.5
+    corr = np.corrcoef(x, rowvar=False)
+    corr[269, :269] = -0.2
+    corr[:269, 269] = -0.2
+    corr[269, 269] = 1.0
+    idx = np.arange(n, dtype=np.int64)
+    left1, right1 = _spectral_bipartition(corr, idx)
+    left2, right2 = _spectral_bipartition(corr, idx)
+    assert np.array_equal(left1, left2) and np.array_equal(right1, right2)
+    assert left1.size + right1.size == n
+    assert left1.size >= 3 and right1.size >= 3

@@ -7797,7 +7797,7 @@
         "balance": "fundamental.accounts_receivable",
         "revenue": "fundamental.revenue"
       },
-      "lookback": 0,
+      "lookback": 1,
       "status": "active"
     },
     "account_receivable_turnover_days": {
@@ -7821,7 +7821,7 @@
         "accounts_payable": "fundamental.accounts_payable",
         "cost": "fundamental.operating_cost"
       },
-      "lookback": 0,
+      "lookback": 1,
       "status": "active"
     },
     "accounts_payable_turnover_rate": {
@@ -14743,7 +14743,7 @@
         "amount": "daily.amount",
         "close": "daily.close"
       },
-      "lookback": 0,
+      "lookback": 1,
       "status": "active"
     },
     "defense_amihud_illiq_20": {
@@ -15642,7 +15642,7 @@
       "inputs": {
         "quarterly": "fundamental.earnings_quarterly"
       },
-      "lookback": 0,
+      "lookback": 4,
       "status": "active"
     },
     "earnings_yield": {
@@ -15666,7 +15666,7 @@
       "inputs": {
         "values": "fundamental.earnings"
       },
-      "lookback": 0,
+      "lookback": 4,
       "status": "active"
     },
     "ebit": {
@@ -16900,7 +16900,7 @@
         "close": "daily.close",
         "volume": "daily.volume"
       },
-      "lookback": 0,
+      "lookback": 1,
       "status": "active"
     },
     "force_index_ma": {
@@ -17933,7 +17933,7 @@
       "inputs": {
         "values": "fundamental.net_profit_quarterly"
       },
-      "lookback": 0,
+      "lookback": 4,
       "status": "active"
     },
     "inc_op_profit_yoy": {
@@ -17946,7 +17946,7 @@
       "inputs": {
         "values": "fundamental.operating_profit_quarterly"
       },
-      "lookback": 0,
+      "lookback": 4,
       "status": "active"
     },
     "inc_return": {
@@ -18837,7 +18837,7 @@
         "balance": "fundamental.inventory",
         "revenue": "fundamental.operating_cost"
       },
-      "lookback": 0,
+      "lookback": 1,
       "status": "active"
     },
     "inventory_turnover_days": {
@@ -18859,7 +18859,7 @@
         "cost": "fundamental.operating_cost",
         "inventory": "fundamental.inventory"
       },
-      "lookback": 0,
+      "lookback": 1,
       "status": "active"
     },
     "inventory_turnover_rate": {
@@ -19859,7 +19859,7 @@
       "inputs": {
         "close": "daily.close"
       },
-      "lookback": 0,
+      "lookback": 35,
       "status": "active"
     },
     "machinery": {
@@ -21787,7 +21787,7 @@
         "close": "daily.close",
         "volume": "daily.volume"
       },
-      "lookback": 0,
+      "lookback": 60,
       "status": "active"
     },
     "obv_slope": {
@@ -21960,7 +21960,7 @@
         "inventory": "fundamental.inventory",
         "revenue": "fundamental.revenue"
       },
-      "lookback": 0,
+      "lookback": 1,
       "status": "active"
     },
     "operating_liability": {
@@ -21982,7 +21982,7 @@
       "inputs": {
         "values": "fundamental.operating_profit_quarterly"
       },
-      "lookback": 0,
+      "lookback": 4,
       "status": "active"
     },
     "operating_profit_per_share": {
@@ -33790,7 +33790,7 @@
       "inputs": {
         "values": "fundamental.revenue_quarterly"
       },
-      "lookback": 0,
+      "lookback": 4,
       "status": "active"
     },
     "reversal_10": {
@@ -35029,7 +35029,7 @@
         "close": "daily.close",
         "volume": "daily.volume"
       },
-      "lookback": 0,
+      "lookback": 1,
       "status": "active"
     },
     "single_day_vpt_12": {
@@ -35408,7 +35408,7 @@
         "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 0,
+      "lookback": 60,
       "status": "active"
     },
     "talib_ADOSC": {
@@ -36125,7 +36125,7 @@
         "close": "daily.close",
         "volume": "daily.volume"
       },
-      "lookback": 0,
+      "lookback": 60,
       "status": "active"
     },
     "talib_PLUS_DI_14": {
@@ -36743,7 +36743,7 @@
         "high": "daily.high",
         "low": "daily.low"
       },
-      "lookback": 0,
+      "lookback": 1,
       "status": "active"
     },
     "talib_TRIX_10": {
@@ -37434,7 +37434,7 @@
       "inputs": {
         "values": "fundamental.total_assets_quarterly"
       },
-      "lookback": 0,
+      "lookback": 4,
       "status": "active"
     },
     "total_asset_turnover": {
@@ -37446,7 +37446,7 @@
         "balance": "fundamental.total_assets",
         "revenue": "fundamental.revenue"
       },
-      "lookback": 0,
+      "lookback": 1,
       "status": "active"
     },
     "total_asset_turnover_rate": {

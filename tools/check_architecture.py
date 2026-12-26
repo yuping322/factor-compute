@@ -45,8 +45,7 @@ SLIDING_WINDOW_VIEW_ALLOWLIST: frozenset[str] = frozenset(
         "factors/pit_fundamental_batch2.py",
         "factors/sector_flow_event_batch3.py",
         "factors/talib_signals_batch3.py",
-        "qdata_provider.py",
-    }
+        }
 )
 
 

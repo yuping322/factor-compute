@@ -399,3 +399,57 @@ def test_tushare_security_retry_hfq_macro_and_analyst(monkeypatch):
     # UNKNOWN_RATING maps to NaN -> mean of [5.0, NaN] = 5.0
     assert rscore.loc[pd.Timestamp("2026-01-05"), "000001.SZ"] == pytest.approx(5.0)
 
+
+
+def test_tushare_pre_close_ex_dividend_and_volume_hfq_scaling():
+    """Tushare pre_close[t] multiplies adj_factor[t] (no shift(1)), and vol divides by adj_factor."""
+    from factor_compute.parquet_tushare_provider import TusharePanelProvider
+
+    prov = TusharePanelProvider(token="dummy", instruments=("000001.SZ",), price_adjustment="hfq")
+
+    def fake_query_api(api_name, params, fields=""):
+        if api_name == "trade_cal":
+            return pd.DataFrame({"cal_date": ["20240509", "20240510"]})
+        if api_name == "cn_pmi":
+            assert params["start_m"] <= "202401"
+            return pd.DataFrame({"month": ["202401", "202404"], "pmi010000": [49.2, 50.4]})
+        return pd.DataFrame()
+
+    def fake_fetch(api, trade_dates, fields=""):
+        if api == "daily":
+            return pd.DataFrame(
+                {
+                    "symbol": ["000001.SZ", "000001.SZ"],
+                    "date": pd.to_datetime(["2024-05-09", "2024-05-10"]),
+                    "close": [20.0, 10.0],
+                    "pre_close": [20.0, 10.0],
+                    "vol": [100.0, 200.0],
+                }
+            )
+        if api == "adj_factor":
+            return pd.DataFrame(
+                {
+                    "symbol": ["000001.SZ", "000001.SZ"],
+                    "date": pd.to_datetime(["2024-05-09", "2024-05-10"]),
+                    "adj_factor": [1.0, 2.0],
+                }
+            )
+        return pd.DataFrame()
+
+    prov.query_api = fake_query_api  # type: ignore[method-assign]
+    prov.fetch_by_trade_dates = fake_fetch  # type: ignore[method-assign]
+
+    close = prov.load("daily.close", "2024-05-09", "2024-05-10", 0)
+    pre_close = prov.load("daily.pre_close", "2024-05-09", "2024-05-10", 0)
+    vol = prov.load("daily.volume", "2024-05-09", "2024-05-10", 0)
+    assert np.allclose(close.iloc[:, 0].to_numpy(), [20.0, 20.0])
+    assert np.allclose(pre_close.iloc[:, 0].to_numpy(), [20.0, 20.0])
+    assert np.allclose(vol.iloc[:, 0].to_numpy(), [100.0, 100.0])
+
+
+def test_parquet_provider_defaults_allow_static_industry_false(tmp_path):
+    from factor_compute.parquet_tushare_provider import ParquetStorePanelProvider
+
+    prov = ParquetStorePanelProvider(tmp_path)
+    assert prov.allow_static_industry is False
+    assert prov.allow_proxies is False

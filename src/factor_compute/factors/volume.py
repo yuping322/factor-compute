@@ -139,6 +139,7 @@ _MONEY_FLOW_FACTORS = (
         name="force_index",
         function=_force_index,
         inputs={"close": "daily.close", "volume": "daily.volume"},
+        lookback=1,
         category="volume",
         aliases=("FORCE_INDEX",),
     ),

@@ -46,7 +46,7 @@ class FactorRunner:
                 common_columns = first.columns
                 for panel in panels_list[1:]:
                     common_index = common_index.intersection(panel.index)
-                    common_columns = common_columns.intersection(panel.columns)
+                    common_columns = common_columns.union(panel.columns)
                 common_index = common_index.sort_values()
                 common_columns = common_columns.sort_values()
                 result = {

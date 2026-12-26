@@ -130,106 +130,106 @@ def _detect_ocf_ni_divergence_2q(
 ) -> np.ndarray:
     """Detect 2 consecutive quarters of NI > 0 & OCF < 0 across reporting periods.
 
-    For sparse step-function PIT panels (where consecutive value updates are
-    >= 15 trading days apart), computes single-quarter increments (resetting on
-    FY->Q1 drops where |cur| < 0.65 * |prev| for both series) so YTD
-    cumulative figures cannot distort consecutive-quarter divergence checks.
-    For dense panels (values changing frequently, e.g. TTM or daily series),
-    falls back to comparing the current row against a 63-trading-day lag.
+    Strictly causal online detector (never inspects rows > ``row_idx``):
+    - By default tracks sparse step-function PIT panels where consecutive
+      reporting-period updates are >= 15 trading days apart, computing
+      single-quarter increments (resetting on FY->Q1 drops where
+      ``|cur| < 0.65 * |prev|`` for both series).
+    - If a column exhibits >= 3 rapid consecutive updates (< 15 trading days
+      apart) strictly in its past history (``0..row_idx``), it transitions
+      causally to dense mode and evaluates against the 63-trading-day lag.
     """
     t, n = ocf.shape
     out = np.full((t, n), np.nan, dtype=np.float64)
     if t == 0 or n == 0:
         return out
 
-    # Detect whether the panel behaves as a sparse reporting-period step panel.
-    valid_both = np.isfinite(ocf) & np.isfinite(ni)
-    change_count = np.zeros(n, dtype=np.int64)
-    if t > 1:
-        tol_o = 1e-6 * np.maximum(1.0, np.abs(ocf[:-1]))
-        tol_n = 1e-6 * np.maximum(1.0, np.abs(ni[:-1]))
-        step_pair = valid_both[1:] & valid_both[:-1]
-        changed_any = step_pair & (
-            (np.abs(ocf[1:] - ocf[:-1]) > tol_o) | (np.abs(ni[1:] - ni[:-1]) > tol_n)
-        )
-        change_count = np.sum(changed_any, axis=0)
-    # Real quarterly reporting changes at most ~4-5 times per 252 trading days.
-    max_sparse_changes = max(6, int(np.ceil(t / 20.0)) + 2)
-    is_sparse = change_count <= max_sparse_changes
+    for col in range(n):
+        prev_o = np.nan
+        prev_n = np.nan
+        last_raw_o = np.nan
+        last_raw_n = np.nan
+        prev_div = np.nan
+        cur_div = np.nan
+        periods_seen = 0
+        last_period_t = -1000
+        last_raw_change_t = -1000
+        rapid_changes = 0
+        is_dense = False
 
-    if np.any(~is_sparse):
-        ocf_prev_lag = _shift_2d(ocf, 63)
-        ni_prev_lag = _shift_2d(ni, 63)
-        valid_dense = (
-            valid_both & np.isfinite(ocf_prev_lag) & np.isfinite(ni_prev_lag)
-        )
-        div_dense = (
-            (ni > 0.0)
-            & (ocf < 0.0)
-            & (ni_prev_lag > 0.0)
-            & (ocf_prev_lag < 0.0)
-            & (~fin_mask)
-        )
-        dense_cols = ~is_sparse
-        vd = valid_dense[:, dense_cols]
-        out[:, dense_cols] = np.where(vd, np.where(div_dense[:, dense_cols], 1.0, 0.0), np.nan)
-        fm_dense = fin_mask[:, dense_cols] & np.isfinite(ni[:, dense_cols])
-        out[:, dense_cols] = np.where(fm_dense, 0.0, out[:, dense_cols])
+        for row_idx in range(t):
+            co = ocf[row_idx, col]
+            cn = ni[row_idx, col]
+            if fin_mask[row_idx, col] and np.isfinite(cn):
+                out[row_idx, col] = 0.0
+                continue
+            if not (np.isfinite(co) and np.isfinite(cn)):
+                continue
 
-    sparse_indices = np.flatnonzero(is_sparse)
-    if sparse_indices.size > 0:
-        for col in sparse_indices:
-            prev_o = np.nan
-            prev_n = np.nan
-            prev_div = np.nan  # NaN until first quarter evaluated
-            cur_div = np.nan
-            has_two_periods = False
-            periods_seen = 0
-            last_change_t = -1000
-            for row_idx in range(t):
-                if fin_mask[row_idx, col] and np.isfinite(ni[row_idx, col]):
-                    out[row_idx, col] = 0.0
-                    continue
-                co = ocf[row_idx, col]
-                cn = ni[row_idx, col]
-                if not (np.isfinite(co) and np.isfinite(cn)):
-                    continue
-                if not (np.isfinite(prev_o) and np.isfinite(prev_n)):
-                    prev_o = co
-                    prev_n = cn
-                    cur_div = 1.0 if (cn > 0.0 and co < 0.0) else 0.0
-                    periods_seen = 1
-                    last_change_t = row_idx
-                    continue
-                tol_o = 1e-6 * max(1.0, abs(prev_o))
-                tol_n = 1e-6 * max(1.0, abs(prev_n))
-                changed = (abs(co - prev_o) > tol_o) or (abs(cn - prev_n) > tol_n)
-                if changed and (row_idx - last_change_t) >= 15:
-                    # Detect FY->Q1 YTD reset when both series drop substantially
-                    # (or sign-neutral magnitude contraction after prior report).
-                    is_reset = (
-                        abs(prev_n) > 0.0
-                        and abs(cn) < 0.65 * abs(prev_n)
-                        and abs(prev_o) > 0.0
-                        and abs(co) < 0.65 * abs(prev_o)
-                    )
-                    if is_reset:
-                        q_o = co
-                        q_n = cn
-                    else:
-                        q_o = co - prev_o
-                        q_n = cn - prev_n
-                    prev_div = cur_div
-                    cur_div = 1.0 if (q_n > 0.0 and q_o < 0.0) else 0.0
-                    prev_o = co
-                    prev_n = cn
-                    periods_seen += 1
-                    has_two_periods = periods_seen >= 2
-                    last_change_t = row_idx
-                if has_two_periods:
-                    out[row_idx, col] = 1.0 if (cur_div == 1.0 and prev_div == 1.0) else 0.0
+            # Update causal rapid-change detector using strictly past observations.
+            if np.isfinite(last_raw_o) and np.isfinite(last_raw_n):
+                raw_tol_o = 1e-6 * max(1.0, abs(last_raw_o))
+                raw_tol_n = 1e-6 * max(1.0, abs(last_raw_n))
+                raw_changed = (abs(co - last_raw_o) > raw_tol_o) or (
+                    abs(cn - last_raw_n) > raw_tol_n
+                )
+                if raw_changed:
+                    if (row_idx - last_raw_change_t) < 15:
+                        rapid_changes += 1
+                        if rapid_changes >= 3:
+                            is_dense = True
+                    last_raw_change_t = row_idx
+            else:
+                last_raw_change_t = row_idx
+            last_raw_o = co
+            last_raw_n = cn
+
+            if is_dense:
+                if row_idx >= 63:
+                    lo = ocf[row_idx - 63, col]
+                    ln = ni[row_idx - 63, col]
+                    if np.isfinite(lo) and np.isfinite(ln):
+                        out[row_idx, col] = (
+                            1.0
+                            if (cn > 0.0 and co < 0.0 and ln > 0.0 and lo < 0.0)
+                            else 0.0
+                        )
+                continue
+
+            # Sparse reporting-period mode (strictly causal).
+            if not (np.isfinite(prev_o) and np.isfinite(prev_n)):
+                prev_o = co
+                prev_n = cn
+                cur_div = 1.0 if (cn > 0.0 and co < 0.0) else 0.0
+                periods_seen = 1
+                last_period_t = row_idx
+                continue
+
+            tol_o = 1e-6 * max(1.0, abs(prev_o))
+            tol_n = 1e-6 * max(1.0, abs(prev_n))
+            changed = (abs(co - prev_o) > tol_o) or (abs(cn - prev_n) > tol_n)
+            if changed and (row_idx - last_period_t) >= 15:
+                is_reset = (
+                    abs(prev_n) > 0.0
+                    and abs(cn) < 0.65 * abs(prev_n)
+                    and abs(prev_o) > 0.0
+                    and abs(co) < 0.65 * abs(prev_o)
+                )
+                if is_reset:
+                    q_o = co
+                    q_n = cn
+                else:
+                    q_o = co - prev_o
+                    q_n = cn - prev_n
+                prev_div = cur_div
+                cur_div = 1.0 if (q_n > 0.0 and q_o < 0.0) else 0.0
+                prev_o = co
+                prev_n = cn
+                periods_seen += 1
+                last_period_t = row_idx
+            if periods_seen >= 2:
+                out[row_idx, col] = 1.0 if (cur_div == 1.0 and prev_div == 1.0) else 0.0
     return out
-
 
 def _gate_insider_net_sell_20d(
     sell_shares: pd.DataFrame,

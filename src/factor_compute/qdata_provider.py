@@ -549,29 +549,44 @@ def _encode_audit_opinion(series: pd.Series) -> pd.Series:
     return series.map(_map).astype(float)
 
 
-def _window_std_1d(arr: np.ndarray, window: int, ddof: int = 1) -> np.ndarray:
-    """Trailing window sample standard deviation without calling pandas .rolling()."""
-    out = np.full(len(arr), np.nan, dtype=np.float64)
-    if len(arr) < window or window <= ddof:
-        return out
-    windows = np.lib.stride_tricks.sliding_window_view(arr.astype(np.float64), window)
-    out[window - 1 :] = np.nanstd(windows, axis=1, ddof=ddof)
-    return out
+def _as_of_string_panel(
+    frame: pd.DataFrame,
+    *,
+    value_field: str,
+    date_field: str,
+    evaluation_dates: pd.DatetimeIndex,
+    instruments: Sequence[str],
+) -> pd.DataFrame:
+    """Strictly causal forward-fill of string/object values (e.g., industry labels)."""
+    syms = list(dict.fromkeys(str(s) for s in instruments))
+    sub = frame.loc[:, ["symbol", date_field, value_field]].copy()
+    sub["symbol"] = sub["symbol"].astype(str)
+    if syms:
+        sub = sub.loc[sub["symbol"].isin(set(syms))]
+    sub[date_field] = pd.to_datetime(sub[date_field], errors="coerce")
+    sub = sub.dropna(subset=["symbol", date_field, value_field]).sort_values(date_field)
+    sub = sub.drop_duplicates(subset=[date_field, "symbol"], keep="last")
+    if sub.empty:
+        return pd.DataFrame(np.nan, index=evaluation_dates, columns=syms, dtype=object)
+    piv = sub.pivot(index=date_field, columns="symbol", values=value_field)
+    aligned = (
+        piv.reindex(evaluation_dates.union(piv.index))
+        .sort_index()
+        .ffill()
+        .reindex(index=evaluation_dates, columns=syms)
+    )
+    aligned.index.name = None
+    aligned.columns.name = None
+    return aligned
 
 
-def _window_zscore_panel(panel: pd.DataFrame, window: int = 20, ddof: int = 1) -> pd.DataFrame:
-    """Trailing window z-score per column without calling pandas .rolling()."""
-    data = panel.to_numpy(dtype=np.float64)
-    out = np.full_like(data, np.nan, dtype=np.float64)
-    if data.shape[0] >= window > ddof:
-        for j in range(data.shape[1]):
-            col = data[:, j]
-            windows = np.lib.stride_tricks.sliding_window_view(col, window)
-            mu = np.nanmean(windows, axis=1)
-            sd = np.nanstd(windows, axis=1, ddof=ddof)
-            sd = np.where(sd > 0.0, sd, np.nan)
-            out[window - 1 :, j] = (col[window - 1 :] - mu) / sd
-    return pd.DataFrame(out, index=panel.index, columns=panel.columns, dtype=float)
+def _window_zscore_panel(panel: pd.DataFrame, window: int = 20) -> pd.DataFrame:
+    """Trailing window z-score per column delegated to quant-core indicators."""
+    import quant_core.indicators as qi
+
+    mu = qi.ma(panel, window=window)
+    sd = qi.ts_std(panel, window=window)
+    return _safe_div(panel - mu, sd)
 
 
 def _compute_pit_period_frame(
@@ -740,9 +755,9 @@ def compute_derived_financial_panel(
         )
         return _nan_sum(debt, -loader("fundamental.cash_equivalents"))
     if reference == "fundamental.net_interest_expense":
-        return (
-            loader("fundamental.interest_expense").fillna(0.0)
-            - loader("pit.interest_income").fillna(0.0)
+        return _nan_sum(
+            loader("fundamental.interest_expense"),
+            -loader("pit.interest_income"),
         )
     if reference == "fundamental.retained_earnings":
         return _nan_sum(
@@ -836,7 +851,7 @@ def compute_derived_financial_panel(
             loader("fundamental.bonds_payable"),
         )
     if reference == "fundamental.financial_assets":
-        return loader("fundamental.cash_equivalents").fillna(0.0)
+        return loader("fundamental.cash_equivalents")
     if reference == "fundamental.operating_assets":
         return loader("fundamental.total_assets") - loader("fundamental.cash_equivalents")
     if reference == "fundamental.operating_liability":
@@ -845,12 +860,11 @@ def compute_derived_financial_panel(
             - compute_derived_financial_panel("fundamental.financial_liability", loader, period_loader=period_loader)
         )
     if reference == "fundamental.interest_carry_current_liability":
-        return loader("fundamental.short_term_loan").fillna(0.0)
+        return loader("fundamental.short_term_loan")
     if reference == "fundamental.interest_free_current_liability":
-        return (
-            loader("fundamental.current_liabilities")
-            - loader("fundamental.short_term_loan").fillna(0.0)
-        )
+        cl = loader("fundamental.current_liabilities")
+        stl = loader("fundamental.short_term_loan")
+        return _nan_sum(cl, -stl).where(cl.notna())
     if reference == "fundamental.non_recurring_gain_loss":
         return loader("fundamental.net_profit") - loader("fundamental.adjusted_net_profit")
     if reference == "fundamental.total_assets_quarterly":
@@ -882,6 +896,8 @@ class QDataPanelProvider(PanelProvider):
         instruments: Sequence[str] = (),
         strict: bool = True,
         price_adjustment: Literal["hfq", "qfq", "none"] = "hfq",
+        allow_proxies: bool = False,
+        allow_static_industry: bool = False,
     ) -> None:
         if price_adjustment not in {"hfq", "qfq", "none"}:
             raise ValueError(
@@ -895,6 +911,9 @@ class QDataPanelProvider(PanelProvider):
         self.instruments = tuple(str(value) for value in instruments)
         self.strict = strict
         self.price_adjustment = price_adjustment
+        self.allow_proxies = allow_proxies
+        self.allow_static_industry = allow_static_industry
+        self._universe_symbols_cache: list[str] | None = None
 
     @classmethod
     def from_root(
@@ -905,6 +924,8 @@ class QDataPanelProvider(PanelProvider):
         instruments: Sequence[str] = (),
         strict: bool = True,
         price_adjustment: Literal["hfq", "qfq", "none"] = "hfq",
+        allow_proxies: bool = False,
+        allow_static_industry: bool = False,
     ) -> QDataPanelProvider:
         from qdata import open_client
 
@@ -913,6 +934,8 @@ class QDataPanelProvider(PanelProvider):
             instruments=instruments,
             strict=strict,
             price_adjustment=price_adjustment,
+            allow_proxies=allow_proxies,
+            allow_static_industry=allow_static_industry,
         )
 
     @property
@@ -955,7 +978,7 @@ class QDataPanelProvider(PanelProvider):
     ) -> pd.DataFrame:
         if reference == "daily.returns":
             close = self.load("daily.close", start, end, lookback + 1)
-            return close.pct_change()
+            return close.pct_change(fill_method=None)
         if reference == "daily.change":
             close = self.load("daily.close", start, end, lookback)
             pre_close = self.load("daily.pre_close", start, end, lookback)
@@ -1089,12 +1112,41 @@ class QDataPanelProvider(PanelProvider):
         )
         return _pivot(frame, date_field="date", value_field=value_field, instruments=self.instruments)
 
+    def _resolve_universe_symbols(
+        self,
+        start: str | None,
+        end: str | None,
+    ) -> list[str]:
+        if self.instruments:
+            return list(dict.fromkeys(str(s) for s in self.instruments))
+        if self._universe_symbols_cache is not None:
+            return list(self._universe_symbols_cache)
+        try:
+            daily = self._query_frame(
+                "stock_daily",
+                columns=("symbol",),
+                start=start,
+                end=end,
+                require_complete=False,
+                use_instruments=False,
+            )
+            if "symbol" in daily.columns:
+                syms = sorted(daily["symbol"].dropna().astype(str).unique().tolist())
+                if syms:
+                    self._universe_symbols_cache = syms
+                    return list(syms)
+        except (QDataProviderError, KeyError, AttributeError, ImportError):
+            return []
+        return []
+
     def _resolve_eval_window(
         self,
         start: str | None,
         end: str | None,
         lookback: int,
         frame: pd.DataFrame | None = None,
+        *,
+        broadcast_universe: bool = False,
     ) -> tuple[pd.DatetimeIndex, list[str]]:
         dates = self._calendar_dates()
         query_start = self._warmup_start(start, dates, lookback)
@@ -1113,10 +1165,12 @@ class QDataPanelProvider(PanelProvider):
             raise QDataProviderError(f"qdata has no evaluation dates in range=({start!r}, {end!r})")
         if self.instruments:
             syms = list(dict.fromkeys(str(s) for s in self.instruments))
+        elif broadcast_universe:
+            syms = self._resolve_universe_symbols(query_start, end)
         elif frame is not None and "symbol" in frame.columns:
             syms = sorted(frame["symbol"].dropna().astype(str).unique())
         else:
-            syms = []
+            syms = self._resolve_universe_symbols(query_start, end)
         return dates, syms
 
     @staticmethod
@@ -1179,10 +1233,29 @@ class QDataPanelProvider(PanelProvider):
         col = _INDUSTRY_FIELDS[reference]
         frame = self._query_frame(
             "industry",
-            columns=("symbol", col),
+            columns=(),
             require_complete=False,
         )
+        if col not in frame.columns:
+            raise QDataProviderError(f"qdata dataset 'industry' missing column {col!r}")
         dates, syms = self._resolve_eval_window(start, end, lookback, frame)
+        date_col = next(
+            (c for c in ("pub_date", "in_date", "date", "entry_date", "effective_date") if c in frame.columns),
+            None,
+        )
+        if date_col is not None:
+            return _as_of_string_panel(
+                frame,
+                value_field=col,
+                date_field=date_col,
+                evaluation_dates=dates,
+                instruments=syms,
+            )
+        if not self.allow_static_industry:
+            raise QDataProviderError(
+                f"{reference!r} has only static industry labels with no effective date column; "
+                "pass allow_static_industry=True to opt in to static broadcast"
+            )
         clean = frame.dropna(subset=["symbol", col]).copy()
         clean["symbol"] = clean["symbol"].astype(str)
         mapping = clean.drop_duplicates("symbol", keep="last").set_index("symbol")[col].to_dict()
@@ -1206,6 +1279,7 @@ class QDataPanelProvider(PanelProvider):
                 start=query_start,
                 end=end,
                 require_complete=False,
+                use_instruments=False,
             )
             sub = frame.loc[frame["indicator"] == col, ["date", "value"]].copy()
             if sub.empty:
@@ -1219,13 +1293,14 @@ class QDataPanelProvider(PanelProvider):
                 start=query_start,
                 end=end,
                 require_complete=False,
+                use_instruments=False,
             )
             if col not in frame.columns:
                 raise QDataProviderError(f"qdata dataset {dataset!r} missing column {col!r}")
             sub = frame.loc[:, ["date", col]].copy()
             sub["date"] = pd.to_datetime(sub["date"], errors="coerce")
             series = sub.dropna(subset=["date"]).set_index("date")[col]
-        eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame)
+        eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame, broadcast_universe=True)
         return self._broadcast_series(series, eval_dates, syms)
 
     def _load_lhb(
@@ -1304,8 +1379,9 @@ class QDataPanelProvider(PanelProvider):
                 start=query_start,
                 end=end,
                 require_complete=False,
+                use_instruments=False,
             )
-            eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame)
+            eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame, broadcast_universe=True)
             sub = frame.copy()
             sub["date"] = pd.to_datetime(sub["date"], errors="coerce")
             series = sub.dropna(subset=["date"]).set_index("date")["north_money"]
@@ -1490,13 +1566,14 @@ class QDataPanelProvider(PanelProvider):
             ann_dt = pd.to_datetime(data["announce_date"], errors="coerce") if "announce_date" in data.columns else pd.Series(pd.NaT, index=data.index)
             rel_dt = pd.to_datetime(data["release_date"], errors="coerce")
             data["pub_date"] = ann_dt.where(ann_dt.notna(), rel_dt)
+            data["_eff_date"] = data["pub_date"]
             eval_dates = self._evaluation_dates(query_start, end, data)
             return _as_of_panel(
                 data,
                 value_field=col,
                 evaluation_dates=eval_dates,
                 instruments=self.instruments,
-                date_field="release_date",
+                date_field="_eff_date",
                 require_published=True,
             ).fillna(0.0)
         if reference == "event.pledge_ratio":
@@ -1564,6 +1641,11 @@ class QDataPanelProvider(PanelProvider):
                 data, date_field="announce_date", value_field="val", dates=eval_dates, syms=syms, agg="sum", fill_value=0.0
             )
         if reference == "event.announcement_count":
+            if not self.allow_proxies:
+                raise QDataProviderError(
+                    "event.announcement_count uses institutional_research survey counts as a proxy; "
+                    "pass allow_proxies=True to opt in"
+                )
             frame = self._query_frame(
                 "institutional_research",
                 columns=("symbol", "survey_date", "institution"),
@@ -1598,6 +1680,7 @@ class QDataPanelProvider(PanelProvider):
                 start=query_start,
                 end=end,
                 require_complete=False,
+                use_instruments=False,
             )
             data = frame.copy()
             data["date"] = pd.to_datetime(data["date"], errors="coerce")
@@ -1608,7 +1691,7 @@ class QDataPanelProvider(PanelProvider):
             s = sub.groupby("date")["close"].mean().sort_index()
             if "change_pct" in reference:
                 s = s.pct_change(fill_method=None) * 100.0
-            eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame)
+            eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame, broadcast_universe=True)
             return self._broadcast_series(s, eval_dates, syms)
         if reference == "cross_asset.hs300_pe":
             frame = self._query_frame(
@@ -1617,11 +1700,12 @@ class QDataPanelProvider(PanelProvider):
                 start=query_start,
                 end=end,
                 require_complete=False,
+                use_instruments=False,
             )
             sub = frame.loc[frame["index_code"].astype(str).str.contains("000300", na=False)].copy()
             sub["date"] = pd.to_datetime(sub["date"], errors="coerce")
             s = sub.dropna(subset=["date"]).set_index("date")["pe"]
-            eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame)
+            eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame, broadcast_universe=True)
             return self._broadcast_series(s, eval_dates, syms)
         if reference in ("cross_asset.hs300_close", "cross_asset.csi1000_close"):
             frame = self._query_frame(
@@ -1630,12 +1714,13 @@ class QDataPanelProvider(PanelProvider):
                 start=query_start,
                 end=end,
                 require_complete=False,
+                use_instruments=False,
             )
             code = "000300" if "hs300" in reference else "000852"
             sub = frame.loc[frame["symbol"].astype(str).str.contains(code, na=False)].copy()
             sub["date"] = pd.to_datetime(sub["date"], errors="coerce")
             s = sub.dropna(subset=["date"]).set_index("date")["close"]
-            eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame)
+            eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame, broadcast_universe=True)
             return self._broadcast_series(s, eval_dates, syms)
         if reference == "cross_asset.index_dividend_yield":
             dv = self.load("valuation.dv_ttm", start, end, lookback)
@@ -1647,19 +1732,29 @@ class QDataPanelProvider(PanelProvider):
                 start=query_start,
                 end=end,
                 require_complete=False,
+                use_instruments=False,
             )
             sub = frame.copy()
             sub["date"] = pd.to_datetime(sub["date"], errors="coerce")
             s = sub.dropna(subset=["date"]).set_index("date")["ah_premium"]
-            eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame)
+            eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame, broadcast_universe=True)
             return self._broadcast_series(s, eval_dates, syms)
         if reference == "cross_asset.qvix_300etf":
+            if not self.allow_proxies:
+                raise QDataProviderError(
+                    "cross_asset.qvix_300etf uses HS300 20d realized volatility as a proxy; "
+                    "pass allow_proxies=True to opt in"
+                )
+            import quant_core.factors as qf
+
             hs300 = self._load_cross_asset("cross_asset.hs300_close", start, end, lookback + 20)
-            rets = hs300.iloc[:, 0].pct_change(fill_method=None).to_numpy(dtype=np.float64)
-            rv20 = _window_std_1d(rets, window=20, ddof=1) * np.sqrt(252.0) * 100.0
-            s = pd.Series(rv20, index=hs300.index)
-            eval_dates, syms = self._resolve_eval_window(start, end, lookback)
-            return self._broadcast_series(s, eval_dates, syms)
+            if hs300.shape[1] == 0:
+                eval_dates, syms = self._resolve_eval_window(start, end, lookback, broadcast_universe=True)
+                return pd.DataFrame(np.nan, index=eval_dates, columns=syms, dtype=float)
+            rets = hs300.iloc[:, [0]].pct_change(fill_method=None)
+            rv20 = qf.realized_volatility(rets, window=20, ddof=1, periods_per_year=252.0).iloc[:, 0] * 100.0
+            eval_dates, syms = self._resolve_eval_window(start, end, lookback, broadcast_universe=True)
+            return self._broadcast_series(rv20, eval_dates, syms)
         if reference in (
             "cross_asset.industry_close",
             "cross_asset.industry_change_pct",
@@ -1689,13 +1784,17 @@ class QDataPanelProvider(PanelProvider):
             pre = self.load("daily.pre_close", start, end, lookback)
             ret = _safe_div(close - pre, pre)
             syms = list(close.columns)
-            is_20pct = np.asarray([s.startswith(("300", "301", "688", "689")) for s in syms], dtype=bool)
-            thresh_row = np.where(is_20pct, 0.195, 0.095)
-            thresh = pd.DataFrame(
-                np.broadcast_to(thresh_row[None, :], (len(close.index), len(syms))).copy(),
-                index=close.index,
-                columns=syms,
-            )
+            codes = [str(s).split(".")[0] for s in syms]
+            is_bse = np.asarray([c.startswith(("4", "8", "92")) for c in codes], dtype=bool)
+            is_star = np.asarray([c.startswith(("688", "689")) for c in codes], dtype=bool)
+            is_chinext = np.asarray([c.startswith(("300", "301")) for c in codes], dtype=bool)
+            post_reform = (close.index >= pd.Timestamp("2020-08-24")).to_numpy(dtype=bool)
+            thresh_arr = np.full((len(close.index), len(syms)), 0.095, dtype=np.float64)
+            thresh_arr[:, is_star] = 0.195
+            thresh_arr[:, is_bse] = 0.295
+            if np.any(is_chinext) and np.any(post_reform):
+                thresh_arr[np.ix_(post_reform, is_chinext)] = 0.195
+            thresh = pd.DataFrame(thresh_arr, index=close.index, columns=syms)
             flags = (ret >= thresh).astype(float) if reference == "cross_asset.limit_up_count" else (ret <= -thresh).astype(float)
             return self._broadcast_series(flags.sum(axis=1), close.index, syms)
         raise UnsupportedReferenceError(f"Unsupported cross_asset reference: {reference!r}")
@@ -1712,16 +1811,24 @@ class QDataPanelProvider(PanelProvider):
         query_start = self._warmup_start(start, cal_dates, lookback)
         frame = self._query_frame(
             "commodity_futures_daily",
-            columns=("date", col),
+            columns=("symbol", "date", col),
             start=query_start,
             end=end,
             require_complete=False,
+            use_instruments=False,
         )
         data = frame.copy()
         data["date"] = pd.to_datetime(data["date"], errors="coerce")
         data[col] = pd.to_numeric(data[col], errors="coerce")
-        s = data.dropna(subset=["date"]).groupby("date")[col].mean().sort_index()
-        eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame)
+        data = data.dropna(subset=["date", col]).sort_values("date")
+        if "symbol" in data.columns and col in ("open", "high", "low", "close", "settle"):
+            piv = data.pivot_table(index="date", columns="symbol", values=col, aggfunc="last").sort_index()
+            base = piv.apply(lambda c: c.dropna().iloc[0] if c.notna().any() else np.nan)
+            base = base.where(base.abs() > 0.0)
+            s = piv.div(base, axis=1).mul(100.0).mean(axis=1).sort_index()
+        else:
+            s = data.groupby("date")[col].mean().sort_index()
+        eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame, broadcast_universe=True)
         return self._broadcast_series(s, eval_dates, syms)
 
     def _load_attention(
@@ -1752,8 +1859,13 @@ class QDataPanelProvider(PanelProvider):
                 fill_value=0.0,
             )
         if reference == "attention.stock_attention_index":
+            if not self.allow_proxies:
+                raise QDataProviderError(
+                    "attention.stock_attention_index uses 20d turnover_rate z-score as a proxy; "
+                    "pass allow_proxies=True to opt in"
+                )
             tr = self.load("daily.turnover_rate", start, end, lookback + 20)
-            z = _window_zscore_panel(tr, window=20, ddof=1)
+            z = _window_zscore_panel(tr, window=20)
             if start is not None:
                 cal_dates = self._calendar_dates()
                 query_start = self._warmup_start(start, cal_dates, lookback)
@@ -1874,13 +1986,14 @@ class QDataPanelProvider(PanelProvider):
         adjustment: str = "none",
         all_revisions: bool = False,
         require_complete: bool,
+        use_instruments: bool = True,
     ) -> pd.DataFrame:
         from qdata import DataQuery
 
         result = self.client.query(
             DataQuery(
                 dataset,
-                instruments=self.instruments,
+                instruments=self.instruments if use_instruments else (),
                 start=start,
                 end=end,
                 columns=tuple(columns),

@@ -369,3 +369,25 @@ def test_margin_crowding_rev_60d_window_and_spec():
     assert np.isclose(out.iloc[79, 0], expected_60d, rtol=1e-10)
     assert not np.isclose(out.iloc[79, 0], -float(np.mean(ratio_vals[60:80])), rtol=1e-2)
 
+
+
+def test_gate_ocf_ni_divergence_2q_strictly_causal_under_future_cadence_change():
+    """Future restatements or cadence flips must NEVER alter historical outputs."""
+    from factor_compute.factors.risk_gates_v12 import _detect_ocf_ni_divergence_2q
+
+    t_full = 220
+    cut = 140
+    ocf = np.zeros((t_full, 1), dtype=np.float64)
+    ni = np.zeros((t_full, 1), dtype=np.float64)
+    fin = np.zeros((t_full, 1), dtype=bool)
+    ocf[:60, 0] = -5.0
+    ni[:60, 0] = 10.0
+    ocf[60:cut, 0] = -12.0
+    ni[60:cut, 0] = 22.0
+    ocf[cut:, 0] = np.linspace(-12.0, -50.0, t_full - cut)
+    ni[cut:, 0] = np.linspace(22.0, 80.0, t_full - cut)
+
+    out_full = _detect_ocf_ni_divergence_2q(ocf, ni, fin)
+    out_cut = _detect_ocf_ni_divergence_2q(ocf[:cut], ni[:cut], fin[:cut])
+    assert np.allclose(out_full[:cut], out_cut, equal_nan=True)
+    assert out_full[cut - 1, 0] == 1.0

@@ -352,3 +352,77 @@ def test_fundamental_repurchase_amount_dispatches_to_event() -> None:
     panel = provider.load("fundamental.repurchase_amount", "2025-01-06", "2025-01-08", 0)
     assert panel["000001.SZ"].tolist() == [123456.0, 123456.0, 123456.0]
 
+
+
+def test_qdata_non_stock_tables_omit_instruments_and_broadcast_universe(monkeypatch):
+    """Non-stock tables must not filter by stock instruments and must broadcast to stock universe."""
+    import sys
+    import types
+
+    from factor_compute.qdata_provider import QDataPanelProvider, QDataProviderError
+
+    class _FakeDQ:
+        def __init__(self, dataset, **kwargs):
+            self.dataset = dataset
+            self.kwargs = kwargs
+
+    fake_qdata = types.ModuleType("qdata")
+    fake_qdata.DataQuery = _FakeDQ  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "qdata", fake_qdata)
+
+    class _Res:
+        def __init__(self, df):
+            self._df = df
+        def raise_for_failure(self):
+            return None
+        def require_complete(self):
+            return None
+        def to_pandas(self):
+            return self._df
+
+    class _Client:
+        resolved_snapshot_id = "snap-1"
+        def snapshot(self, sid):
+            return self
+        def query(self, dq):
+            inst = tuple(dq.kwargs.get("instruments", ()))
+            if dq.dataset == "trading_calendar":
+                return _Res(pd.DataFrame({"date": ["2024-01-02", "2024-01-03"], "is_trading_day": [True, True], "fetch_date": ["2024-01-04", "2024-01-04"]}))
+            if dq.dataset == "stock_daily":
+                return _Res(pd.DataFrame({"symbol": ["000001.SZ", "600000.SH"], "date": ["2024-01-02", "2024-01-02"], "close": [10.0, 20.0]}))
+            if dq.dataset == "macro_series":
+                assert inst == (), f"macro_series must not filter by stock instruments, got {inst}"
+                return _Res(pd.DataFrame({"date": ["2024-01-02", "2024-01-03"], "indicator": ["pmi_manufacturing", "pmi_manufacturing"], "value": [49.5, 49.8]}))
+            if dq.dataset == "industry":
+                return _Res(pd.DataFrame({"symbol": ["000001.SZ"], "industry_l1": ["银行"]}))
+            if dq.dataset == "commodity_futures_daily":
+                assert inst == ()
+                return _Res(pd.DataFrame({
+                    "symbol": ["CU2403", "CU2403", "RB2405", "RB2405"],
+                    "date": ["2024-01-02", "2024-01-03", "2024-01-02", "2024-01-03"],
+                    "close": [70000.0, 77000.0, 4000.0, 4000.0],
+                }))
+            return _Res(pd.DataFrame())
+
+    prov = QDataPanelProvider(_Client(), instruments=("000001.SZ",))
+    mac = prov.load("macro.pmi_manufacturing", "2024-01-02", "2024-01-03", 0)
+    assert list(mac.columns) == ["000001.SZ"]
+    assert np.allclose(mac["000001.SZ"].to_numpy(), [49.5, 49.8])
+
+    prov_all = QDataPanelProvider(_Client(), instruments=())
+    mac_all = prov_all.load("macro.pmi_manufacturing", "2024-01-02", "2024-01-03", 0)
+    assert list(mac_all.columns) == ["000001.SZ", "600000.SH"]
+    fut = prov_all.load("futures.close", "2024-01-02", "2024-01-03", 0)
+    assert list(fut.columns) == ["000001.SZ", "600000.SH"]
+    assert np.allclose(fut["000001.SZ"].to_numpy(), [100.0, 105.0])
+
+    assert prov.allow_proxies is False
+    assert prov.allow_static_industry is False
+    with pytest.raises(QDataProviderError, match="allow_proxies"):
+        prov.load("cross_asset.qvix_300etf", "2024-01-02", "2024-01-03", 0)
+    with pytest.raises(QDataProviderError, match="allow_proxies"):
+        prov.load("attention.stock_attention_index", "2024-01-02", "2024-01-03", 0)
+    with pytest.raises(QDataProviderError, match="allow_proxies"):
+        prov.load("event.announcement_count", "2024-01-02", "2024-01-03", 0)
+    with pytest.raises(QDataProviderError, match="allow_static_industry"):
+        prov.load("industry.sw_l1", "2024-01-02", "2024-01-03", 0)

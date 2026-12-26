@@ -325,6 +325,7 @@ _DEFENSE_SENTIMENT_FACTORS = (
         name="defense_amihud",
         function=_defense_amihud,
         inputs={"close": "daily.close", "amount": "daily.amount"},
+        lookback=1,
         category="defense_liquidity",
         aliases=("AMIHUD",),
     ),

@@ -159,6 +159,7 @@ FINANCIAL_RATIO_FACTORS: tuple[FactorSpec, ...] = (
         name="operating_profit_growth_rate", function=qf.year_over_year,
         inputs={"values": f"{_FR}operating_profit_quarterly"},
         params={"periods_per_year": 4, "zero_denominator": "nan"},
+        lookback=4,
         category="financial",
     ),
     parameterized_spec(
@@ -173,6 +174,7 @@ FINANCIAL_RATIO_FACTORS: tuple[FactorSpec, ...] = (
         name="revenue_growth", function=qf.year_over_year,
         inputs={"values": f"{_FR}revenue_quarterly"},
         params={"periods_per_year": 4, "zero_denominator": "nan"},
+        lookback=4,
         category="financial",
         aliases=("sales_growth",),
     ),
@@ -180,16 +182,19 @@ FINANCIAL_RATIO_FACTORS: tuple[FactorSpec, ...] = (
         name="total_asset_growth_rate", function=qf.year_over_year,
         inputs={"values": f"{_FR}total_assets_quarterly"},
         params={"periods_per_year": 4, "zero_denominator": "nan"},
+        lookback=4,
         category="financial",
     ),
     parameterized_spec(
         name="inc_net_profit_yoy", function=_yoy_pct,
         inputs={"values": f"{_FR}net_profit_quarterly"},
+        lookback=4,
         category="financial",
     ),
     parameterized_spec(
         name="inc_op_profit_yoy", function=_yoy_pct,
         inputs={"values": f"{_FR}operating_profit_quarterly"},
+        lookback=4,
         category="financial",
     ),
     parameterized_spec(

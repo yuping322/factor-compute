@@ -279,6 +279,7 @@ def cci_14(high, low, close):
 @factor(
     name="obv",
     inputs={"close": "daily.close", "volume": "daily.volume"},
+    lookback=60,
     category="volume",
 )
 def obv(close, volume):
@@ -574,6 +575,7 @@ _TECHNICAL_EXTRA_FACTORS = (
         name="macdc",
         function=_macdc,
         inputs={"close": "daily.close"},
+        lookback=35,
         category="technical",
         aliases=("MACDC",),
         description="Normalized MACD histogram (hist / close).",
@@ -863,6 +865,7 @@ _TALIB_FACTORS = (
         name="talib_OBV",
         function=_talib_obv,
         inputs={"close": "daily.close", "volume": "daily.volume"},
+        lookback=60,
         category="talib",
         aliases=("OBV_TALIB",),
     ),
@@ -889,6 +892,7 @@ _TALIB_FACTORS = (
             "close": "daily.close",
             "volume": "daily.volume",
         },
+        lookback=60,
         category="talib",
         aliases=("AD_TALIB",),
     ),
@@ -946,6 +950,7 @@ _TALIB_FACTORS = (
         name="talib_TRANGE",
         function=_talib_trange,
         inputs={"high": "daily.high", "low": "daily.low", "close": "daily.close"},
+        lookback=1,
         category="talib",
     ),
 )

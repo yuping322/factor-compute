@@ -171,7 +171,7 @@ class ParquetStorePanelProvider(PanelProvider):
         prefer_adjust: str = "hfq",
         enable_optional_external_hooks: bool = False,
         allow_proxies: bool = False,
-        allow_static_industry: bool = True,
+        allow_static_industry: bool = False,
     ) -> None:
         self.root = Path(root)
         if not self.root.exists():
@@ -314,7 +314,7 @@ class ParquetStorePanelProvider(PanelProvider):
 
         # T1: Daily OHLCV + derived returns / change / change_pct
         if reference == "daily.returns":
-            return self._load_full_panel("daily.close").pct_change()
+            return self._load_full_panel("daily.close").pct_change(fill_method=None)
         if reference == "daily.pre_close":
             close = self._load_full_panel("daily.close")
             daily = self._read_table("stock_daily")
@@ -337,6 +337,38 @@ class ParquetStorePanelProvider(PanelProvider):
             if "change_pct" in daily.columns and daily["change_pct"].notna().any():
                 return self._pivot_daily_table("stock_daily", "change_pct").fillna(derived)
             return derived
+        if reference == "daily.volume" and self.prefer_adjust != "none":
+            vol = self._pivot_daily_table("stock_daily", "volume")
+            daily = self._read_table("stock_daily")
+            if "adj_factor" in daily.columns and self.prefer_adjust == "hfq":
+                adj_f = self._pivot_daily_table("stock_daily", "adj_factor")
+                return _safe_div(vol, adj_f)
+            # If raw parquet contains both unadjusted ("none") and adjusted partitions,
+            # scale volume by raw_close / adj_close so amount / volume == adj_vwap.
+            files = self._find_table_files("stock_daily")
+            if files:
+                frames = [pd.read_parquet(fp) for fp in files]
+                raw_all = pd.concat(frames, ignore_index=True) if len(frames) > 1 else frames[0]
+                if self.exclude_synthetic:
+                    raw_all = _strip_synthetic(raw_all)
+                if "adjust" in raw_all.columns and "close" in raw_all.columns:
+                    raw_none = raw_all.loc[raw_all["adjust"] == "none"]
+                    if not raw_none.empty:
+                        raw_sub = raw_none.loc[:, ["date", "symbol", "close"]].copy()
+                        raw_sub["date"] = pd.to_datetime(raw_sub["date"], errors="coerce")
+                        raw_sub["symbol"] = raw_sub["symbol"].astype(str)
+                        raw_sub["close"] = pd.to_numeric(raw_sub["close"], errors="coerce")
+                        raw_sub = raw_sub.dropna(subset=["date"]).drop_duplicates(
+                            subset=["date", "symbol"], keep="last"
+                        )
+                        raw_close = raw_sub.pivot(index="date", columns="symbol", values="close").reindex(
+                            index=dates, columns=syms
+                        ).astype(float)
+                        adj_close = self._load_full_panel("daily.close")
+                        ratio = _safe_div(adj_close, raw_close)
+                        scaled = _safe_div(vol, ratio)
+                        return scaled.where(scaled.notna(), vol)
+            return vol
         if reference in _DAILY_FIELDS:
             return self._pivot_daily_table("stock_daily", _DAILY_FIELDS[reference])
 
@@ -371,9 +403,9 @@ class ParquetStorePanelProvider(PanelProvider):
                     _safe_div(self._load_full_panel("valuation.market_cap"), self._load_full_panel("daily.close"))
                 )
             elif reference in ("pit.operating_revenue_yoy", "fundamental.inc_revenue_yoy", "fundamental.inc_total_revenue_yoy"):
-                panel = panel.fillna(self._load_full_panel("pit.operating_revenue").pct_change(252))
+                panel = panel.fillna(self._load_full_panel("pit.operating_revenue").pct_change(252, fill_method=None))
             elif reference == "pit.net_profit_yoy":
-                panel = panel.fillna(self._load_full_panel("pit.net_profit").pct_change(252))
+                panel = panel.fillna(self._load_full_panel("pit.net_profit").pct_change(252, fill_method=None))
             return panel
         if reference in _DERIVED_PIT_SPECS:
             return compute_derived_financial_panel(reference, self._load_full_panel)
@@ -682,7 +714,7 @@ class ParquetStorePanelProvider(PanelProvider):
                 raise QDataProviderError(f"commodity_futures_daily has no matching series for {reference!r}")
             s = sub.groupby("date")["close"].mean().sort_index()
             if "change_pct" in reference:
-                s = s.pct_change() * 100.0
+                s = s.pct_change(fill_method=None) * 100.0
             return _broadcast_series(s, dates, syms)
 
         if reference == "cross_asset.hs300_pe":
@@ -706,7 +738,7 @@ class ParquetStorePanelProvider(PanelProvider):
             # Market-cap weighted large-cap / small-cap composite fallback from ZZ800
             close = self._load_full_panel("daily.close")
             mc = self._load_full_panel("valuation.market_cap")
-            ret = close.pct_change()
+            ret = close.pct_change(fill_method=None)
             if "hs300" in reference:
                 w = mc.div(mc.sum(axis=1), axis=0)
                 idx_ret = (ret * w).sum(axis=1)
@@ -754,7 +786,7 @@ class ParquetStorePanelProvider(PanelProvider):
             if self.allow_proxies:
                 # Realized 20d annualized vol proxy of HS300 when option QVIX table is absent
                 hs300 = self._load_full_panel("cross_asset.hs300_close").iloc[:, 0]
-                rv20 = qf.realized_volatility(hs300.pct_change(), window=20, ddof=1, periods_per_year=252.0) * 100.0
+                rv20 = qf.realized_volatility(hs300.pct_change(fill_method=None), window=20, ddof=1, periods_per_year=252.0) * 100.0
                 return _broadcast_series(rv20, dates, syms)
             raise QDataProviderError(
                 "Table 'qvix_300etf' not found in parquet store and allow_proxies=False"
@@ -995,7 +1027,7 @@ class TusharePanelProvider(PanelProvider):
         if start is None or end is None:
             raise QDataProviderError("TusharePanelProvider.load requires start and end dates")
         if reference == "daily.returns":
-            return self.load("daily.close", start, end, lookback + 1).pct_change()
+            return self.load("daily.close", start, end, lookback + 1).pct_change(fill_method=None)
         if reference == "daily.change":
             return self.load("daily.close", start, end, lookback) - self.load("daily.pre_close", start, end, lookback)
         if reference == "daily.change_pct":
@@ -1030,7 +1062,7 @@ class TusharePanelProvider(PanelProvider):
 
         # Macro: PMI & Social Financing (with publication lag)
         if reference in ("macro.pmi_manufacturing", "macro.pmi_non_manufacturing"):
-            pmi_start_m = (start_ts - pd.DateOffset(months=2)).strftime("%Y%m")
+            pmi_start_m = (pd.Timestamp(fetch_s_ymd) - pd.DateOffset(months=2)).strftime("%Y%m")
             df = self.query_api("cn_pmi", {"start_m": pmi_start_m, "end_m": e_ymd[:6]})
             col = "pmi010000" if reference == "macro.pmi_manufacturing" else "pmi020100"
             if col not in df.columns:
@@ -1042,7 +1074,7 @@ class TusharePanelProvider(PanelProvider):
             return panel
 
         if reference == "macro.social_financing_yoy":
-            sf_start_m = (start_ts - pd.DateOffset(months=14)).strftime("%Y%m")
+            sf_start_m = (pd.Timestamp(fetch_s_ymd) - pd.DateOffset(months=14)).strftime("%Y%m")
             df = self.query_api("sf_month", {"start_m": sf_start_m, "end_m": e_ymd[:6]})
             month_idx = pd.to_datetime(df["month"], format="%Y%m")
             base_col = "stk_endval" if "stk_endval" in df.columns and pd.to_numeric(df["stk_endval"], errors="coerce").notna().any() else "inc_month"
@@ -1088,12 +1120,15 @@ class TusharePanelProvider(PanelProvider):
             api = "daily_basic" if daily_col == "turnover_rate" else "daily"
             raw = self.fetch_by_trade_dates(api, trade_dates, fields=f"ts_code,trade_date,{daily_col}")
             panel = self._pivot_ts(raw, daily_col)
-            if self.price_adjustment == "hfq" and daily_col in ("open", "high", "low", "close", "pre_close"):
+            if self.price_adjustment == "hfq" and daily_col in ("open", "high", "low", "close", "pre_close", "vol"):
                 adj_raw = self.fetch_by_trade_dates("adj_factor", trade_dates, fields="ts_code,trade_date,adj_factor")
                 adj_panel = self._pivot_ts(adj_raw, "adj_factor").reindex(index=panel.index, columns=panel.columns)
-                if daily_col == "pre_close":
-                    adj_panel = adj_panel.shift(1).fillna(adj_panel)
-                panel = panel * adj_panel
+                if daily_col == "vol":
+                    panel = _safe_div(panel, adj_panel)
+                else:
+                    # Tushare daily.pre_close[t] is already the exchange ex-dividend reference
+                    # close for day t, so it multiplies adj_factor[t] directly (never shift(1)).
+                    panel = panel * adj_panel
             self._cache[key] = panel
             return panel
 

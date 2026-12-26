@@ -132,13 +132,15 @@ def test_multi_panel_inputs_are_aligned_to_common_sorted_grid():
     runner = FactorRunner(catalog)
     result = runner.compute(["spread"], panels={"daily.a": panel_a, "daily.b": panel_b})
     expected_idx = pd.date_range("2026-01-03", periods=3)
-    expected_cols = pd.Index(["A", "C"])
+    expected_cols = pd.Index(["A", "B", "C"])
     assert captured["a"][0].equals(expected_idx)
     assert captured["b"][0].equals(expected_idx)
     assert captured["a"][1].equals(expected_cols)
     assert captured["b"][1].equals(expected_cols)
     assert result.loc[(pd.Timestamp("2026-01-03"), "A"), "spread"] == 28.0
     assert result.loc[(pd.Timestamp("2026-01-05"), "C"), "spread"] == 3.0
+    # Sparse column B is preserved as NaN rather than silently dropped from universe
+    assert np.isnan(result.loc[(pd.Timestamp("2026-01-03"), "B"), "spread"])
 
 
 def test_runner_compute_enforces_as_of_pit_gate():

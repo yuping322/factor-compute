@@ -478,7 +478,7 @@ def _make_trix(window: int):
         e1 = qi.ema_seeded(close, window=window)
         e2 = qi.ema_seeded(e1, window=window, skip=window - 1)
         e3 = qi.ema_seeded(e2, window=window, skip=2 * (window - 1))
-        return e3.pct_change() * 100.0
+        return e3.pct_change(fill_method=None) * 100.0
 
     return _compute
 
