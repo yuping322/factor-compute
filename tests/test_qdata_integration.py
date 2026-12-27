@@ -295,3 +295,25 @@ def test_qdata_provider_aligns_lookback_for_valuation_and_fundamental(tmp_path):
     assert fund.index.tolist() == daily.index.tolist()
 
 
+
+
+
+def test_v2_pin_portable_and_missing_partition(tmp_path, monkeypatch):
+    from factor_compute.qdata_provider import QDataPanelProvider, QDataProviderError
+
+    _publish_fixture(tmp_path)
+    (tmp_path / "catalog").rename(tmp_path / "offline")
+    pointer = tmp_path / "snapshots/CURRENT"
+    sid = pointer.read_text().strip()
+    pointer.rename(tmp_path / "unpublished")
+    monkeypatch.delenv("QDATA_SNAPSHOT_ID", raising=False)
+    with pytest.raises(FileNotFoundError):
+        QDataPanelProvider.from_root(tmp_path)
+    monkeypatch.setenv("QDATA_SNAPSHOT_ID", sid)
+    provider = QDataPanelProvider.from_root(tmp_path / "market_data", strict=False)
+    assert provider.snapshot_id == sid
+    assert len(provider._calendar_dates()) == 7
+    path = next(p for p in (tmp_path / "canonical").rglob("data.parquet") if "trading_calendar" in str(p))
+    path.rename(tmp_path / "unreadable")
+    with pytest.raises(QDataProviderError, match="PARTITION_UNREADABLE"):
+        provider._calendar_dates()

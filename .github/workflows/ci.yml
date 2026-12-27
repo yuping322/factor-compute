@@ -19,7 +19,7 @@ jobs:
       - name: Install dependencies
         run: |
           python3 -m pip install --upgrade pip
-          python3 -m pip install -e ".[dev]"
+          python3 -m pip install -e ".[dev]" -r requirements-qdata.txt
 
       - name: Architecture Guardrails
         run: python3 tools/check_architecture.py

@@ -7,6 +7,8 @@ factor runtime remains usable with in-memory panels and other providers.
 
 from __future__ import annotations
 
+import json
+import os
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Literal
@@ -927,7 +929,24 @@ class QDataPanelProvider(PanelProvider):
         allow_proxies: bool = False,
         allow_static_industry: bool = False,
     ) -> QDataPanelProvider:
-        from qdata import open_client
+        from qdata import __version__, open_client
+
+        if not __version__.startswith("2."):
+            raise QDataProviderError("Install qdata v2 with pip install -r requirements-qdata.txt")
+        root = Path(root).expanduser()
+        if root.name in {"snapshots", "market_data"}:
+            root = root.parent
+        if snapshot == "latest":
+            snapshot = os.environ.get("QDATA_SNAPSHOT_ID", "").strip() or "latest"
+        if snapshot == "latest":
+            snapshot = (root / "snapshots" / "CURRENT").read_text(encoding="utf-8").strip()
+        if not snapshot or snapshot == "latest" or Path(snapshot).name != snapshot:
+            raise RuntimeError(f"Invalid qdata snapshot id: {snapshot!r}")
+        manifest = root / "snapshots" / f"{snapshot}.json"
+        state = json.loads(manifest.read_text(encoding="utf-8"))
+        if (state.get("snapshot_id") != snapshot or state.get("status") != "COMMITTED"
+                or not state.get("partitions")):
+            raise RuntimeError(f"Invalid qdata publication: {manifest}")
 
         return cls(
             open_client(root, snapshot=snapshot),
@@ -2003,6 +2022,9 @@ class QDataPanelProvider(PanelProvider):
             )
         )
         result.raise_for_failure()
+        for warning in getattr(result, "warnings", ()):
+            if warning.code in {"PARTITION_UNREADABLE", "ADJ_FACTOR_MISSING", "ADJ_FACTOR_UNUSABLE"}:
+                raise QDataProviderError(f"{warning.code}: {warning.message}")
         if require_complete and self.strict:
             result.require_complete()
         frame = result.to_pandas()
@@ -2023,6 +2045,9 @@ class QDataPanelProvider(PanelProvider):
             )
         )
         result.raise_for_failure()
+        for warning in getattr(result, "warnings", ()):
+            if warning.code in {"PARTITION_UNREADABLE", "ADJ_FACTOR_MISSING", "ADJ_FACTOR_UNUSABLE"}:
+                raise QDataProviderError(f"{warning.code}: {warning.message}")
         frame = result.to_pandas()
         if frame.empty:
             if self.strict:

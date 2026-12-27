@@ -97,3 +97,9 @@ wide = get_factors(
 目录保留 `PendingFactorError` 保护机制：若未来引入尚未迁移的清单项，调用会明确抛出
 `PendingFactorError`，不会偷偷回退到旧实现。旧名称、别名和缓存列名由 manifest/契约测试锁定；
 旧 `analysis_v2` 仓库不作为运行时依赖，也不被修改。
+
+## qdata v2
+
+在项目环境执行 `python -m pip install -r requirements-qdata.txt`，安装与 `routine-lake-v2-r1` 一致的固定版本。
+将 `QDATA_ROOT` 指向包含 `snapshots/CURRENT` 和 `canonical/` 的库根目录。可用 `QDATA_SNAPSHOT_ID` 固定具体快照，跨进程复现时请显式指定。发布指针或清单损坏时停止读取。
+默认提供器在创建时固定快照，命令行可用 --snapshot 指定历史版本。允许部分覆盖也会拒绝无法读取的分区和不可用的复权因子。
