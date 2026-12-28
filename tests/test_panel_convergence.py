@@ -1,8 +1,10 @@
-
-
 import numpy as np
 
-from factor_compute.factors._panel_ops import rolling_sum_2d, rolling_sum_partial_2d, shift_2d
+from factor_compute.factors._panel_ops import (
+    rolling_sum_2d,
+    rolling_sum_partial_2d,
+    shift_2d,
+)
 
 
 def test_previous_outlier_must_not_erase_a_later_window():
