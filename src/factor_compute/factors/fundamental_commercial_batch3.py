@@ -219,10 +219,11 @@ def _geom_mean_8q(x: pd.DataFrame, min_periods: int = 2) -> pd.DataFrame:
     one_plus = 1.0 + stack
     valid = np.isfinite(one_plus) & (one_plus > 1e-6)
     cnt = valid.sum(axis=0)
-    with np.errstate(invalid="ignore", divide="ignore"):
+    with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
         log_vals = np.where(valid, np.log(np.where(valid, one_plus, 1.0)), 0.0)
         mean_log = np.where(cnt >= min_periods, log_vals.sum(axis=0) / cnt, np.nan)
         out = np.exp(mean_log) - 1.0
+        out = np.where(np.isfinite(out), out, np.nan)
     return _wrap(out, x)
 
 

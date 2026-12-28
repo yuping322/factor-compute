@@ -464,7 +464,7 @@ TALIB_FACTORS: tuple[FactorSpec, ...] = (
     *(
         parameterized_spec(
             name=f"talib_ADXR_{w}", function=_talib_adxr, inputs=_HLC,
-            params={"window": w}, lookback=w * 2, category="talib",
+            params={"window": w}, lookback=w * 3, category="talib",
         )
         for w in (14, 21)
     ),

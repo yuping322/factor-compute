@@ -60,10 +60,18 @@ class FactorRunner:
         frame: pd.DataFrame, *, start: str | None, end: str | None
     ) -> pd.DataFrame:
         result = frame
+        idx_tz = result.index.tz if isinstance(result.index, pd.DatetimeIndex) else None
+
+        def _bound(value: str) -> pd.Timestamp:
+            ts = pd.Timestamp(value)
+            if idx_tz is not None:
+                return ts.tz_localize(idx_tz) if ts.tzinfo is None else ts.tz_convert(idx_tz)
+            return ts.tz_localize(None) if ts.tzinfo is not None else ts
+
         if start is not None:
-            result = result.loc[result.index >= pd.Timestamp(start)]
+            result = result.loc[result.index >= _bound(start)]
         if end is not None:
-            result = result.loc[result.index <= pd.Timestamp(end)]
+            result = result.loc[result.index <= _bound(end)]
         return result
 
     def compute(

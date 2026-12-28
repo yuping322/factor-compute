@@ -7,7 +7,12 @@ import pandas as pd
 from numpy.lib.stride_tricks import sliding_window_view
 
 from ..model import FactorSpec
-from ._panel_ops import compute_chip_panels, rolling_mean_2d, rolling_std_2d
+from ._panel_ops import (
+    compute_chip_panels,
+    normalize_turnover_causal,
+    rolling_mean_2d,
+    rolling_std_2d,
+)
 
 
 def _cgo_panel(
@@ -16,10 +21,7 @@ def _cgo_panel(
     """Grinblatt-Han Capital Gain Overhang via vectorized sliding_window_view."""
 
     p = price.to_numpy(dtype=np.float64)
-    tr = turnover.reindex_like(price).to_numpy(dtype=np.float64)
-    finite_tr = tr[np.isfinite(tr) & (tr > 0)]
-    if len(finite_tr) > 0 and float(np.median(finite_tr)) > 0.5:
-        tr = tr / 100.0
+    tr = normalize_turnover_causal(turnover.reindex_like(price).to_numpy(dtype=np.float64))
     tr = np.clip(np.where(np.isfinite(tr) & (tr > 0), tr, 0.01), 0.0005, 0.95)
 
     n_rows, n_cols = p.shape

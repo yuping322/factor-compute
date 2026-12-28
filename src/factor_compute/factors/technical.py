@@ -523,7 +523,7 @@ def _shadow_imbalance_panel(open_, high, low, close):
 
 
 def _ema_ratio(close, *, span: int):
-    return qi.ema(close, span=span) / close
+    return qi.ema(close, span=span) / close.mask(close == 0)
 
 
 _EMAC_FACTORS = family_specs(

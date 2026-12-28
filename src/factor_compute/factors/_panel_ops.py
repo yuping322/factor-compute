@@ -291,9 +291,30 @@ def cross_sectional_rank_pct(panel: pd.DataFrame) -> pd.DataFrame:
 
 
 # Bounded per-panel cache for the 4 heavy triangular-PDF chip distribution panels.
-# Keyed by exact object ids + shape + boundary timestamps so stale values cannot leak.
-_CHIP_PANEL_CACHE: OrderedDict[tuple, dict[str, pd.DataFrame]] = OrderedDict()
+# Holds strong refs to input panels alongside results so Python GC cannot reuse id()s,
+# and returns defensive copies so caller mutations cannot corrupt cached frames.
+_CHIP_PANEL_CACHE: OrderedDict[
+    tuple, tuple[tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame], dict[str, pd.DataFrame]]
+] = OrderedDict()
 _CHIP_CACHE_MAX = 2
+
+
+def normalize_turnover_causal(t_arr: np.ndarray) -> np.ndarray:
+    """Strictly PIT-causal turnover scale normalization (% -> fraction).
+
+    Determines whether turnover is expressed in percentage points (e.g. 2.5 = 2.5%)
+    versus fractions (e.g. 0.025) using ONLY the earliest row containing a finite
+    positive observation, so future rows can never retroactively rescale past values.
+    """
+
+    finite_pos = np.isfinite(t_arr) & (t_arr > 0)
+    row_has = np.any(finite_pos, axis=1)
+    if np.any(row_has):
+        first_t = int(np.argmax(row_has))
+        first_vals = t_arr[first_t, finite_pos[first_t]]
+        if float(np.median(first_vals)) > 0.5:
+            return t_arr / 100.0
+    return t_arr
 
 
 def _chip_single_stock(
@@ -404,16 +425,20 @@ def compute_chip_panels(
     )
     cached = _CHIP_PANEL_CACHE.get(key)
     if cached is not None:
-        _CHIP_PANEL_CACHE.move_to_end(key)
-        return cached
+        cached_inputs, cached_result = cached
+        if (
+            cached_inputs[0] is close
+            and cached_inputs[1] is high
+            and cached_inputs[2] is low
+            and cached_inputs[3] is turnover
+        ):
+            _CHIP_PANEL_CACHE.move_to_end(key)
+            return {k: v.copy() for k, v in cached_result.items()}
 
     c_arr = close.to_numpy(dtype=np.float64)
     h_arr = high.reindex_like(close).to_numpy(dtype=np.float64)
     l_arr = low.reindex_like(close).to_numpy(dtype=np.float64)
-    t_arr = turnover.reindex_like(close).to_numpy(dtype=np.float64)
-    finite_t = t_arr[np.isfinite(t_arr) & (t_arr > 0)]
-    if len(finite_t) > 0 and float(np.median(finite_t)) > 0.5:
-        t_arr = t_arr / 100.0
+    t_arr = normalize_turnover_causal(turnover.reindex_like(close).to_numpy(dtype=np.float64))
 
     n_rows, n_cols = c_arr.shape
     asr_m = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
@@ -526,10 +551,10 @@ def compute_chip_panels(
         "chip_ckdw": pd.DataFrame(ckdw_m, index=close.index, columns=close.columns),
         "chip_prp": pd.DataFrame(prp_m, index=close.index, columns=close.columns),
     }
-    _CHIP_PANEL_CACHE[key] = result
+    _CHIP_PANEL_CACHE[key] = ((close, high, low, turnover), result)
     while len(_CHIP_PANEL_CACHE) > _CHIP_CACHE_MAX:
         _CHIP_PANEL_CACHE.popitem(last=False)
-    return result
+    return {k: v.copy() for k, v in result.items()}
 
 
 def shift_2d(values: np.ndarray, periods: int = 1) -> np.ndarray:

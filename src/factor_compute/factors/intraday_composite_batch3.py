@@ -2432,7 +2432,7 @@ _INTRADAY_COMPOSITE_BATCH3_FACTORS: tuple[FactorSpec, ...] = (
             "low": "daily.low",
             "volume": "daily.volume",
         },
-        lookback=80,
+        lookback=86,
         category="alpha191",
         aliases=("alpha191_120",),
         description="Alpha191 #120: -1 * (rank(corr(sum((high+low)/2, 20), sum(mean(volume, 60), 20), 9)) < rank(open - min(open, 14))).",

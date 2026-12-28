@@ -22,6 +22,7 @@ def get_factors(
     symbols: Sequence[str] | None = None,
     catalog: FactorCatalog | None = None,
     output: str = "long",
+    as_of: str | None = None,
 ) -> pd.DataFrame:
     """Compute named factors into a business-facing frame.
 
@@ -33,7 +34,13 @@ def get_factors(
 
     requested = [names] if isinstance(names, str) else names
     return FactorRunner(catalog or CATALOG, loader=loader).compute(
-        requested, panels=panels, start=start, end=end, symbols=symbols, output=output
+        requested,
+        panels=panels,
+        start=start,
+        end=end,
+        symbols=symbols,
+        output=output,
+        as_of=as_of,
     )
 
 
@@ -48,6 +55,8 @@ def get_factors_from_qdata(
     strict: bool = True,
     price_adjustment: Literal["hfq", "qfq", "none"] = "hfq",
     catalog: FactorCatalog | None = None,
+    output: str = "long",
+    as_of: str | None = None,
 ) -> pd.DataFrame:
     """Compute factors from one committed quant-data-platform snapshot."""
 
@@ -70,6 +79,8 @@ def get_factors_from_qdata(
         end=end,
         symbols=symbols,
         catalog=catalog,
+        output=output,
+        as_of=as_of,
     )
 
 

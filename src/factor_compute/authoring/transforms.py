@@ -9,25 +9,53 @@ from ..model import FactorSpec, Panel
 
 
 def _causal_rank_ema_panel(panel: Panel, *, span: int) -> Panel:
-    """Cross-sectional percentile rank followed by strictly causal NumPy EMA."""
+    """Cross-sectional percentile rank followed by strictly causal NumPy EMA.
 
-    ranked = panel.rank(axis=1, pct=True)
+    Handles both 2D DataFrames and 1D Series, nullable ExtensionDtypes, and
+    unsorted row indices without reverse-time leakage.
+    """
+
+    is_series = isinstance(panel, pd.Series)
+    df: pd.DataFrame = panel.to_frame() if is_series else panel
+
+    needs_sort = len(df.index) > 1 and not df.index.is_monotonic_increasing
+    if needs_sort:
+        order = np.argsort(df.index.to_numpy(), kind="mergesort")
+        work = df.iloc[order]
+    else:
+        order = None
+        work = df
+
+    raw_arr = work.to_numpy(dtype=np.float64, na_value=np.nan)
+    clean_arr = np.where(np.isfinite(raw_arr), raw_arr, np.nan)
+    clean = pd.DataFrame(clean_arr, index=work.index, columns=work.columns)
+    ranked = clean.rank(axis=1, pct=True)
     if span <= 1:
-        return ranked
-    arr = ranked.to_numpy(dtype=np.float64)
-    n_rows, n_cols = arr.shape
-    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    alpha = 2.0 / (float(span) + 1.0)
-    one_m = 1.0 - alpha
-    state = np.full(n_cols, np.nan, dtype=np.float64)
-    for t in range(n_rows):
-        row = arr[t]
-        valid = np.isfinite(row)
-        init = valid & ~np.isfinite(state)
-        upd = valid & np.isfinite(state)
-        state = np.where(init, row, np.where(upd, alpha * row + one_m * state, state))
-        out[t] = np.where(valid, state, np.nan)
-    return pd.DataFrame(out, index=panel.index, columns=panel.columns)
+        result = ranked
+    else:
+        arr = ranked.to_numpy(dtype=np.float64, na_value=np.nan)
+        n_rows, n_cols = arr.shape
+        out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
+        alpha = 2.0 / (float(span) + 1.0)
+        one_m = 1.0 - alpha
+        state = np.full(n_cols, np.nan, dtype=np.float64)
+        for t in range(n_rows):
+            row = arr[t]
+            valid = np.isfinite(row)
+            init = valid & ~np.isfinite(state)
+            upd = valid & np.isfinite(state)
+            state = np.where(init, row, np.where(upd, alpha * row + one_m * state, state))
+            out[t] = np.where(valid, state, np.nan)
+        result = pd.DataFrame(out, index=work.index, columns=work.columns)
+
+    if order is not None:
+        inv_order = np.empty_like(order)
+        inv_order[order] = np.arange(len(order))
+        result = result.iloc[inv_order]
+
+    if is_series:
+        return result.iloc[:, 0].rename(panel.name)
+    return result
 
 
 def rank_ema(

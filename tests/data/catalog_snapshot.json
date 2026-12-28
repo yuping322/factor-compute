@@ -8265,7 +8265,7 @@
       "inputs": {
         "close": "daily.close"
       },
-      "lookback": 6,
+      "lookback": 8,
       "status": "active"
     },
     "alpha101_006": {
@@ -8306,7 +8306,7 @@
         "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 8,
+      "lookback": 13,
       "status": "active"
     },
     "alpha101_009": {
@@ -8357,7 +8357,7 @@
         "high": "daily.high",
         "low": "daily.low"
       },
-      "lookback": 8,
+      "lookback": 13,
       "status": "active"
     },
     "alpha101_013": {
@@ -8511,7 +8511,7 @@
         "high": "daily.high",
         "low": "daily.low"
       },
-      "lookback": 20,
+      "lookback": 34,
       "status": "active"
     },
     "alpha101_025": {
@@ -8655,7 +8655,7 @@
         "close": "daily.close",
         "open_": "daily.open"
       },
-      "lookback": 20,
+      "lookback": 31,
       "status": "active"
     },
     "alpha101_036": {
@@ -8774,7 +8774,7 @@
         "close": "daily.close",
         "volume": "daily.volume"
       },
-      "lookback": 28,
+      "lookback": 37,
       "status": "active"
     },
     "alpha101_045": {
@@ -8838,7 +8838,7 @@
       "inputs": {
         "volume": "daily.volume"
       },
-      "lookback": 20,
+      "lookback": 38,
       "status": "active"
     },
     "alpha101_050": {
@@ -8850,7 +8850,7 @@
       "inputs": {
         "close": "daily.close"
       },
-      "lookback": 18,
+      "lookback": 21,
       "status": "active"
     },
     "alpha101_051": {
@@ -8913,7 +8913,7 @@
       "inputs": {
         "close": "daily.close"
       },
-      "lookback": 12,
+      "lookback": 23,
       "status": "active"
     },
     "alpha101_056": {
@@ -8949,7 +8949,7 @@
       "inputs": {
         "close": "daily.close"
       },
-      "lookback": 7,
+      "lookback": 11,
       "status": "active"
     },
     "alpha101_059": {
@@ -8976,7 +8976,7 @@
         "close": "daily.close",
         "volume": "daily.volume"
       },
-      "lookback": 7,
+      "lookback": 13,
       "status": "active"
     },
     "alpha101_061": {
@@ -9014,7 +9014,7 @@
       "inputs": {
         "close": "daily.close"
       },
-      "lookback": 10,
+      "lookback": 19,
       "status": "active"
     },
     "alpha101_064": {
@@ -9026,7 +9026,7 @@
       "inputs": {
         "close": "daily.close"
       },
-      "lookback": 10,
+      "lookback": 16,
       "status": "active"
     },
     "alpha101_065": {
@@ -9038,7 +9038,7 @@
       "inputs": {
         "close": "daily.close"
       },
-      "lookback": 9,
+      "lookback": 11,
       "status": "active"
     },
     "alpha101_066": {
@@ -9051,7 +9051,7 @@
         "close": "daily.close",
         "volume": "daily.volume"
       },
-      "lookback": 20,
+      "lookback": 23,
       "status": "active"
     },
     "alpha101_067": {
@@ -9705,7 +9705,7 @@
       "inputs": {
         "close": "daily.close"
       },
-      "lookback": 20,
+      "lookback": 24,
       "status": "active"
     },
     "alpha191_011": {
@@ -9774,7 +9774,7 @@
         "low": "daily.low",
         "volume": "daily.volume"
       },
-      "lookback": 9,
+      "lookback": 13,
       "status": "active"
     },
     "alpha191_016": {
@@ -10995,7 +10995,7 @@
         "open_": "daily.open",
         "volume": "daily.volume"
       },
-      "lookback": 80,
+      "lookback": 86,
       "status": "active"
     },
     "alpha191_121": {
@@ -11197,7 +11197,7 @@
         "high": "daily.high",
         "volume": "daily.volume"
       },
-      "lookback": 15,
+      "lookback": 23,
       "status": "active"
     },
     "alpha191_139": {
@@ -13531,7 +13531,7 @@
       "inputs": {
         "close": "daily.close"
       },
-      "lookback": 60,
+      "lookback": 85,
       "status": "active"
     },
     "cl_cohesion_rev_20d": {
@@ -13542,7 +13542,7 @@
       "inputs": {
         "close": "daily.close"
       },
-      "lookback": 60,
+      "lookback": 85,
       "status": "active"
     },
     "cl_flow_diffusion_10d": {
@@ -13630,7 +13630,7 @@
       "inputs": {
         "close": "daily.close"
       },
-      "lookback": 60,
+      "lookback": 85,
       "status": "active"
     },
     "cl_resid_rev_20d": {
@@ -13641,7 +13641,7 @@
       "inputs": {
         "close": "daily.close"
       },
-      "lookback": 60,
+      "lookback": 85,
       "status": "active"
     },
     "cl_residual_alpha_stability_60d": {
@@ -17393,7 +17393,7 @@
       "inputs": {
         "close": "daily.close"
       },
-      "lookback": 252,
+      "lookback": 311,
       "status": "active"
     },
     "gs_average_recovery_time": {
@@ -17527,7 +17527,7 @@
       "inputs": {
         "close": "daily.close"
       },
-      "lookback": 60,
+      "lookback": 119,
       "status": "active"
     },
     "gs_omega_ratio": {
@@ -17851,7 +17851,7 @@
         "close": "daily.close",
         "turnover": "daily.turnover_rate"
       },
-      "lookback": 21,
+      "lookback": 38,
       "status": "active"
     },
     "historical_sigma": {
@@ -19640,7 +19640,7 @@
         "close": "daily.close",
         "turnover": "daily.turnover_rate"
       },
-      "lookback": 21,
+      "lookback": 38,
       "status": "active"
     },
     "lower_shadow_ratio": {
@@ -22305,7 +22305,7 @@
       "inputs": {
         "close": "daily.close"
       },
-      "lookback": 12,
+      "lookback": 22,
       "status": "active"
     },
     "plrc_24": {
@@ -22317,7 +22317,7 @@
       "inputs": {
         "close": "daily.close"
       },
-      "lookback": 24,
+      "lookback": 46,
       "status": "active"
     },
     "plrc_6": {
@@ -22329,7 +22329,7 @@
       "inputs": {
         "close": "daily.close"
       },
-      "lookback": 6,
+      "lookback": 10,
       "status": "active"
     },
     "pmi_manufacturing": {
@@ -35435,7 +35435,7 @@
         "high": "daily.high",
         "low": "daily.low"
       },
-      "lookback": 28,
+      "lookback": 42,
       "status": "active"
     },
     "talib_ADXR_21": {
@@ -35448,7 +35448,7 @@
         "high": "daily.high",
         "low": "daily.low"
       },
-      "lookback": 42,
+      "lookback": 63,
       "status": "active"
     },
     "talib_ADX_14": {

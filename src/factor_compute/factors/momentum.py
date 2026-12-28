@@ -62,12 +62,14 @@ def _price_ma(close, *, window: int):
 
 
 def _vpt(close, volume, *, window: int | None = None):
-    vpt = (close / qi.ref(close, periods=1) - 1.0) * volume
+    prev = qi.ref(close, periods=1)
+    vpt = (close / prev.mask(prev == 0) - 1.0) * volume
     return vpt if window is None else qi.ma(vpt, window=window)
 
 
 def _volume_1m(volume, close):
-    returns = close / qi.ref(close, periods=1) - 1.0
+    prev = qi.ref(close, periods=1)
+    returns = close / prev.mask(prev == 0) - 1.0
     return qf.value_ratio(volume, qi.ma(volume, window=20), zero_denominator="nan") * (
         qi.ts_sum(returns, window=20) / 20.0
     )
@@ -221,12 +223,14 @@ def _cr20(high, low):
 
 
 def _plrc(close, *, window: int):
-    normalized = close.div(qi.ma(close, window=window))
+    ma = qi.ma(close, window=window)
+    normalized = close.div(ma.mask(ma == 0))
     return qi.ts_slope(normalized, window=window)
 
 
 def _reversal_shift(close, *, periods: int, negate: bool = False):
-    result = close.div(qi.ref(close, periods=periods)) - 1.0
+    prev = qi.ref(close, periods=periods)
+    result = close.div(prev.mask(prev == 0)) - 1.0
     return -result if negate else result
 
 
@@ -237,13 +241,15 @@ def _vroc12_price_rev(close):
 
 
 def _log_return(close, *, periods: int):
+    prev = qi.ref(close, periods=periods)
     return np.log(
-        close.div(qi.ref(close, periods=periods)).clip(lower=1e-10, upper=1e10)
+        close.div(prev.mask(prev == 0)).clip(lower=1e-10, upper=1e10)
     )
 
 
 def _price_change(close, *, periods: int):
-    return close.div(qi.ref(close, periods=periods)) - 1.0
+    prev = qi.ref(close, periods=periods)
+    return close.div(prev.mask(prev == 0)) - 1.0
 
 
 def _reversal_10(close):
@@ -272,7 +278,7 @@ _MOMENTUM_COMPAT_FACTORS = (
         function=_plrc,
         inputs={"close": "daily.close"},
         params={"window": 6},
-        lookback=6,
+        lookback=10,
         category="momentum",
         aliases=("PLRC6",),
     ),
@@ -281,7 +287,7 @@ _MOMENTUM_COMPAT_FACTORS = (
         function=_plrc,
         inputs={"close": "daily.close"},
         params={"window": 12},
-        lookback=12,
+        lookback=22,
         category="momentum",
         aliases=("PLRC12",),
     ),
@@ -290,7 +296,7 @@ _MOMENTUM_COMPAT_FACTORS = (
         function=_plrc,
         inputs={"close": "daily.close"},
         params={"window": 24},
-        lookback=24,
+        lookback=46,
         category="momentum",
         aliases=("PLRC24",),
     ),

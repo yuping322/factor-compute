@@ -51,7 +51,7 @@ def coerce_output(
     validate_panel(spec_name, value)
     if not value.empty:
         num_cols = value.select_dtypes(include=[np.number]).columns
-        if len(num_cols) > 0 and np.isinf(value[num_cols].to_numpy(dtype=float, copy=False)).any():
+        if len(num_cols) > 0 and np.isinf(value[num_cols].to_numpy(dtype=float, na_value=np.nan)).any():
             value = value.replace([np.inf, -np.inf], np.nan)
     return value
 
@@ -64,6 +64,14 @@ def validate_point_in_time(
     cutoff = pd.Timestamp(as_of)
     if not isinstance(panel.index, pd.DatetimeIndex):
         raise TypeError("PIT panels must use a DatetimeIndex")
+    if panel.index.tz is not None:
+        cutoff = (
+            cutoff.tz_localize(panel.index.tz)
+            if cutoff.tzinfo is None
+            else cutoff.tz_convert(panel.index.tz)
+        )
+    elif cutoff.tzinfo is not None:
+        cutoff = cutoff.tz_localize(None)
     if (panel.index > cutoff).any():
         raise ValueError(f"PIT panel contains data after as_of={cutoff.date()}")
     return panel

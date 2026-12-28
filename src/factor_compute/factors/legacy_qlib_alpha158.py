@@ -55,32 +55,36 @@ _V = {"volume": "daily.volume"}
 # ---------------------------------------------------------------------------
 
 
+def _nz(panel):
+    return panel.mask(panel == 0)
+
+
 def _roc(close, *, window: int):
-    return qi.ref(close, periods=window) / close
+    return qi.ref(close, periods=window) / _nz(close)
 
 
 def _ma(close, *, window: int):
-    return qi.qlib_mean(close, window=window) / close
+    return qi.qlib_mean(close, window=window) / _nz(close)
 
 
 def _std(close, *, window: int):
-    return qi.qlib_std(close, window=window) / close
+    return qi.qlib_std(close, window=window) / _nz(close)
 
 
 def _beta(close, *, window: int):
-    return qi.qlib_ols_slope(close, window=window) / close
+    return qi.qlib_ols_slope(close, window=window) / _nz(close)
 
 
 def _resi(close, *, window: int):
-    return qi.qlib_ols_resi(close, window=window) / close
+    return qi.qlib_ols_resi(close, window=window) / _nz(close)
 
 
 def _qtlu(close, *, window: int):
-    return qi.qlib_quantile(close, window=window, q=0.8) / close
+    return qi.qlib_quantile(close, window=window, q=0.8) / _nz(close)
 
 
 def _qtld(close, *, window: int):
-    return qi.qlib_quantile(close, window=window, q=0.2) / close
+    return qi.qlib_quantile(close, window=window, q=0.2) / _nz(close)
 
 
 def _rank(close, *, window: int):
@@ -97,11 +101,11 @@ def _max(high, *, window: int):
 
 
 def _max_over_close(high, close, *, window: int):
-    return qi.qlib_max(high, window=window) / close
+    return qi.qlib_max(high, window=window) / _nz(close)
 
 
 def _min_over_close(low, close, *, window: int):
-    return qi.qlib_min(low, window=window) / close
+    return qi.qlib_min(low, window=window) / _nz(close)
 
 
 def _imax(high, *, window: int):
@@ -126,8 +130,8 @@ def _corr(close, volume, *, window: int):
 
 
 def _cord(close, volume, *, window: int):
-    close_ratio = close / qi.ref(close, periods=1)
-    volume_ratio = np.log(volume / qi.ref(volume, periods=1) + 1)
+    close_ratio = close / _nz(qi.ref(close, periods=1))
+    volume_ratio = np.log(volume / _nz(qi.ref(volume, periods=1)) + 1)
     return qi.qlib_corr(close_ratio, volume_ratio, window=window)
 
 

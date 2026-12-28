@@ -48,10 +48,31 @@ def _to_df(x: Any, template: pd.DataFrame | None = None) -> pd.DataFrame:
 
 def _safe_div(a: Any, b: Any) -> Any:
     if isinstance(b, pd.DataFrame):
-        return a / b.replace(0.0, np.nan)
+        res = a / b.replace(0.0, np.nan)
+        return res.replace([np.inf, -np.inf], np.nan) if isinstance(res, pd.DataFrame) else res
     if isinstance(b, (int, float)):
-        return a / b if b != 0 else np.nan
+        if b == 0:
+            if isinstance(a, pd.DataFrame):
+                return pd.DataFrame(np.nan, index=a.index, columns=a.columns)
+            if isinstance(a, pd.Series):
+                return pd.Series(np.nan, index=a.index, name=a.name, dtype=np.float64)
+            return np.nan
+        return a / b
     return a / np.where(b == 0, np.nan, b)
+
+
+def _safe_pow(a: Any, b: Any) -> Any:
+    with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
+        res = operator.pow(a, b)
+    if isinstance(res, pd.DataFrame):
+        return res.replace([np.inf, -np.inf], np.nan)
+    if isinstance(res, pd.Series):
+        return res.replace([np.inf, -np.inf], np.nan)
+    if isinstance(res, np.ndarray):
+        return np.where(np.isfinite(res), res, np.nan)
+    if isinstance(res, (int, float, np.floating)):
+        return float(res) if np.isfinite(res) else np.nan
+    return res
 
 
 def _where(cond: Any, a: Any, b: Any) -> Any:
@@ -86,11 +107,17 @@ def _min2(a: Any, b: Any) -> Any:
 
 
 def _delay(x: pd.DataFrame, d: int = 1) -> pd.DataFrame:
-    return qi.ref(x, periods=int(d))
+    lag = int(d)
+    if lag < 0:
+        raise ValueError(f"delay lag must be >= 0 for causal expressions, got {lag}")
+    return qi.ref(x, periods=lag)
 
 
 def _delta(x: pd.DataFrame, d: int = 1) -> pd.DataFrame:
-    return x - qi.ref(x, periods=int(d))
+    lag = int(d)
+    if lag < 0:
+        raise ValueError(f"delta lag must be >= 0 for causal expressions, got {lag}")
+    return x - qi.ref(x, periods=lag)
 
 
 def _ts_mean(x: pd.DataFrame, d: int) -> pd.DataFrame:
@@ -391,6 +418,7 @@ _FUNCTIONS.update(
         "max2": _max2,
         "min2": _min2,
         "safe_div": _safe_div,
+        "ref": _delay,
         "delay": _delay,
         "delta": _delta,
         "ts_mean": _ts_mean,
@@ -434,6 +462,8 @@ def compile_expression(expression: str):
             right = visit(node.right, env)
             if isinstance(node.op, ast.Div):
                 return _safe_div(left, right)
+            if isinstance(node.op, ast.Pow):
+                return _safe_pow(left, right)
             return _BINOPS[type(node.op)](left, right)
         if isinstance(node, ast.UnaryOp) and type(node.op) in _UNARYOPS:
             return _UNARYOPS[type(node.op)](visit(node.operand, env))

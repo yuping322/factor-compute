@@ -161,8 +161,16 @@ class _PanelCache:
         panel = self._panels[reference]
         if panel.empty:
             return panel
-        start_ts = pd.Timestamp(req_start)
-        end_ts = pd.Timestamp(req_end)
+        idx_tz = panel.index.tz if isinstance(panel.index, pd.DatetimeIndex) else None
+
+        def _align_ts(val: str) -> pd.Timestamp:
+            ts = pd.Timestamp(val)
+            if idx_tz is not None:
+                return ts.tz_localize(idx_tz) if ts.tzinfo is None else ts.tz_convert(idx_tz)
+            return ts.tz_localize(None) if ts.tzinfo is not None else ts
+
+        start_ts = _align_ts(req_start)
+        end_ts = _align_ts(req_end)
         bounded = panel.loc[panel.index <= end_ts]
         if bounded.empty:
             return bounded
