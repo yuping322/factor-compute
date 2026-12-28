@@ -126,12 +126,14 @@ def _imxd(high, low, *, window: int):
 
 
 def _corr(close, volume, *, window: int):
-    return qi.qlib_corr(close, np.log(volume + 1), window=window)
+    vol_p1 = volume + 1
+    return qi.qlib_corr(close, np.log(vol_p1.where(vol_p1 > 0)), window=window)
 
 
 def _cord(close, volume, *, window: int):
     close_ratio = close / _nz(qi.ref(close, periods=1))
-    volume_ratio = np.log(volume / _nz(qi.ref(volume, periods=1)) + 1)
+    vr_raw = volume / _nz(qi.ref(volume, periods=1)) + 1
+    volume_ratio = np.log(vr_raw.where(vr_raw > 0))
     return qi.qlib_corr(close_ratio, volume_ratio, window=window)
 
 
@@ -149,11 +151,11 @@ def _down_day(close):
 
 
 def _cntp(close, *, window: int):
-    return qi.qlib_mean(_up_day(close), window=window)
+    return qi.qlib_mean(_up_day(close), window=window).where(close.notna())
 
 
 def _cntn(close, *, window: int):
-    return qi.qlib_mean(_down_day(close), window=window)
+    return qi.qlib_mean(_down_day(close), window=window).where(close.notna())
 
 
 def _cntd(close, *, window: int):

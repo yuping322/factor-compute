@@ -136,6 +136,7 @@ class _PanelCache:
         self.start = start
         self.end = end
         self._panels: dict[str, pd.DataFrame] = {}
+        self._loaded_meta: dict[str, tuple[pd.Timestamp, pd.Timestamp, int]] = {}
 
     def __call__(
         self,
@@ -146,14 +147,26 @@ class _PanelCache:
     ) -> pd.DataFrame:
         req_start = start or self.start
         req_end = end or self.end
-        if reference not in self._panels:
+        req_start_ts = pd.Timestamp(req_start)
+        req_end_ts = pd.Timestamp(req_end)
+        meta = self._loaded_meta.get(reference)
+        need_load = (
+            reference not in self._panels
+            or meta is None
+            or req_start_ts < meta[0]
+            or req_end_ts > meta[1]
+            or lookback > meta[2]
+        )
+        if need_load:
             started = time.perf_counter()
+            target_lb = max(self.lookbacks.get(reference, lookback), lookback)
             self._panels[reference] = self.provider.load(
                 reference,
                 req_start,
                 req_end,
-                self.lookbacks.get(reference, lookback),
+                target_lb,
             )
+            self._loaded_meta[reference] = (req_start_ts, req_end_ts, target_lb)
             panel = self._panels[reference]
             print(
                 f"loaded {reference}: {panel.shape[0]} dates x "

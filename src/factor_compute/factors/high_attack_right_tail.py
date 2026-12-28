@@ -451,9 +451,10 @@ def _ha_mainline_follower_revgrowth(
     ry = _to_np(rev_yoy)
 
     c60 = _shift_2d(c, 60)
-    ret_60 = np.where((c60 > 0) & np.isfinite(c60), c / c60 - 1.0, np.nan)
     h120 = rolling_max_2d(h, 120, 40)
-    prox_120 = np.where((h120 > 0) & np.isfinite(h120), c / h120, np.nan)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ret_60 = np.where((c60 > 0) & np.isfinite(c60), c / c60 - 1.0, np.nan)
+        prox_120 = np.where((h120 > 0) & np.isfinite(h120), c / h120, np.nan)
     turn_20 = rolling_mean_2d(tr, 20, 5)
     turn_20_pct = _rank_2d(turn_20)
     crowd_ok = (turn_20_pct <= 0.85) | ~np.isfinite(turn_20_pct)
@@ -551,9 +552,10 @@ def _ha_inv_ar_quality_inflect(
 
     c5 = _shift_2d(c, 5)
     c65 = _shift_2d(c, 65)
-    ret_60_s5 = np.where((c65 > 0) & np.isfinite(c65), c5 / c65 - 1.0, np.nan)
     h120 = rolling_max_2d(h, 120, 40)
-    prox_120 = np.where((h120 > 0) & np.isfinite(h120), c / h120, np.nan)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ret_60_s5 = np.where((c65 > 0) & np.isfinite(c65), c5 / c65 - 1.0, np.nan)
+        prox_120 = np.where((h120 > 0) & np.isfinite(h120), c / h120, np.nan)
     turn_20 = rolling_mean_2d(tr, 20, 5)
     turn_20_pct = _rank_2d(turn_20)
     crowd_ok = (turn_20_pct <= 0.85) | ~np.isfinite(turn_20_pct)
@@ -561,8 +563,9 @@ def _ha_inv_ar_quality_inflect(
     mv_pct = _rank_2d(mv)
     mv_smallmid = ((mv_pct >= 0.05) & (mv_pct <= 0.70)) | ~np.isfinite(mv_pct)
 
-    inv_rev = np.where((rev > 0) & np.isfinite(rev) & np.isfinite(inv), inv / rev, np.nan)
-    ar_rev = np.where((rev > 0) & np.isfinite(rev) & np.isfinite(ar), ar / rev, np.nan)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        inv_rev = np.where((rev > 0) & np.isfinite(rev) & np.isfinite(inv), inv / rev, np.nan)
+        ar_rev = np.where((rev > 0) & np.isfinite(rev) & np.isfinite(ar), ar / rev, np.nan)
     inv_rev_yoy = inv_rev - _shift_2d(inv_rev, 252)
     ar_rev_yoy = ar_rev - _shift_2d(ar_rev, 252)
 

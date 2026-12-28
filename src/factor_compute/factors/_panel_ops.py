@@ -6,6 +6,7 @@ Rolling primitives delegate to ``quant_core.indicators`` so factor modules stay
 
 from __future__ import annotations
 
+import hashlib
 from collections import OrderedDict
 
 import numpy as np
@@ -327,7 +328,7 @@ def cross_sectional_rank_pct(panel: pd.DataFrame) -> pd.DataFrame:
 # Holds strong refs to input panels alongside results so Python GC cannot reuse id()s,
 # and returns defensive copies so caller mutations cannot corrupt cached frames.
 _CHIP_PANEL_CACHE: OrderedDict[
-    tuple, tuple[tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame], dict[str, pd.DataFrame]]
+    tuple[object, ...], dict[str, pd.DataFrame]
 ] = OrderedDict()
 _CHIP_CACHE_MAX = 2
 
@@ -446,32 +447,28 @@ def compute_chip_panels(
 ) -> dict[str, pd.DataFrame]:
     """Compute all 4 triangular-PDF chip panels once (vectorized across stocks)."""
 
-    key = (
-        id(close),
-        id(high),
-        id(low),
-        id(turnover),
-        close.shape,
-        close.index[0] if len(close.index) else None,
-        close.index[-1] if len(close.index) else None,
-        n_bins,
-    )
-    cached = _CHIP_PANEL_CACHE.get(key)
-    if cached is not None:
-        cached_inputs, cached_result = cached
-        if (
-            cached_inputs[0] is close
-            and cached_inputs[1] is high
-            and cached_inputs[2] is low
-            and cached_inputs[3] is turnover
-        ):
-            _CHIP_PANEL_CACHE.move_to_end(key)
-            return {k: v.copy() for k, v in cached_result.items()}
-
     c_arr = close.to_numpy(dtype=np.float64)
     h_arr = high.reindex_like(close).to_numpy(dtype=np.float64)
     l_arr = low.reindex_like(close).to_numpy(dtype=np.float64)
     t_arr = normalize_turnover_causal(turnover.reindex_like(close).to_numpy(dtype=np.float64))
+
+    digest = hashlib.blake2b(digest_size=16)
+    digest.update(np.ascontiguousarray(c_arr).tobytes())
+    digest.update(np.ascontiguousarray(h_arr).tobytes())
+    digest.update(np.ascontiguousarray(l_arr).tobytes())
+    digest.update(np.ascontiguousarray(t_arr).tobytes())
+    if isinstance(close.index, pd.DatetimeIndex):
+        digest.update(close.index.asi8.tobytes())
+    key = (
+        digest.digest(),
+        close.shape,
+        tuple(close.columns),
+        n_bins,
+    )
+    cached_result = _CHIP_PANEL_CACHE.get(key)
+    if cached_result is not None:
+        _CHIP_PANEL_CACHE.move_to_end(key)
+        return {k: v.copy() for k, v in cached_result.items()}
 
     n_rows, n_cols = c_arr.shape
     asr_m = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
@@ -482,7 +479,8 @@ def compute_chip_panels(
     min_days = 20
     if n_rows >= min_days and n_cols > 0:
         valid_c = np.isfinite(c_arr) & (c_arr > 0)
-        active_cols = np.flatnonzero(valid_c.sum(axis=0) >= min_days)
+        # Only skip columns with zero valid observations; enforce min_days causally per bar.
+        active_cols = np.flatnonzero(valid_c.any(axis=0))
         if len(active_cols) > 0:
             n_grid = max(n_bins, 120)
             exp_grid = np.exp(np.linspace(-2.5, 2.5, n_grid, dtype=np.float64))
@@ -502,12 +500,14 @@ def compute_chip_panels(
                 grid = p0[:, None] * exp_grid[None, :]  # (m, n_grid)
                 chips = np.zeros((m, n_grid), dtype=np.float64)
                 initialized = np.zeros(m, dtype=bool)
+                valid_count = np.zeros(m, dtype=np.int64)
 
                 for t in range(n_rows):
                     c = cc[t]
                     ok = vc[t]
                     if not np.any(ok):
                         continue
+                    valid_count += ok.astype(np.int64)
                     h = np.where(np.isfinite(hh[t]) & (hh[t] >= c), hh[t], c)
                     low_value = np.where(np.isfinite(ll[t]) & (ll[t] > 0) & (ll[t] <= c), ll[t], c)
                     tr = np.where(np.isfinite(tt[t]) & (tt[t] > 0), tt[t], 0.01)
@@ -548,7 +548,7 @@ def compute_chip_panels(
                         continue
 
                     total = chips.sum(axis=1)
-                    emit = ok & (total > 1e-12)
+                    emit = ok & (total > 1e-12) & (valid_count >= min_days)
                     if not np.any(emit):
                         continue
 
@@ -584,7 +584,7 @@ def compute_chip_panels(
         "chip_ckdw": pd.DataFrame(ckdw_m, index=close.index, columns=close.columns),
         "chip_prp": pd.DataFrame(prp_m, index=close.index, columns=close.columns),
     }
-    _CHIP_PANEL_CACHE[key] = ((close, high, low, turnover), result)
+    _CHIP_PANEL_CACHE[key] = result
     while len(_CHIP_PANEL_CACHE) > _CHIP_CACHE_MAX:
         _CHIP_PANEL_CACHE.popitem(last=False)
     return {k: v.copy() for k, v in result.items()}

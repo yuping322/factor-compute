@@ -26,7 +26,7 @@ def _aroon_component(series, *, window: int, high: bool):
     )
     result = (position + 1.0) / window * 100.0
     result.iloc[: max(0, window - 1)] = np.nan
-    return result
+    return result.where(series.notna())
 
 
 def _mass(high, low):

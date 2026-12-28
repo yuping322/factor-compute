@@ -497,15 +497,23 @@ def _m_score(
     market_cap: pd.DataFrame,
     pb_ratio: pd.DataFrame,
 ) -> pd.DataFrame:
-    return (
+    dsri = _dsri(accounts_receivable, revenue)
+    gmi = _gmi(revenue, operating_cost)
+    sgi = _sgi(revenue)
+    sgai = _sgai(revenue, operating_cost, operating_profit)
+    lvgi = _lvgi(total_assets, market_cap, pb_ratio)
+    tata = _tata(net_profit, operating_cash_flow, total_assets)
+    any_valid = dsri.notna() | gmi.notna() | sgi.notna() | sgai.notna() | lvgi.notna() | tata.notna()
+    score = (
         -4.84
-        + 0.92 * _dsri(accounts_receivable, revenue).fillna(1.0)
-        + 0.528 * _gmi(revenue, operating_cost).fillna(1.0)
-        + 0.892 * _sgi(revenue).fillna(1.0)
-        - 0.172 * _sgai(revenue, operating_cost, operating_profit).fillna(1.0)
-        - 0.327 * _lvgi(total_assets, market_cap, pb_ratio).fillna(1.0)
-        + 4.679 * _tata(net_profit, operating_cash_flow, total_assets).fillna(0.0)
+        + 0.92 * dsri.fillna(1.0)
+        + 0.528 * gmi.fillna(1.0)
+        + 0.892 * sgi.fillna(1.0)
+        - 0.172 * sgai.fillna(1.0)
+        - 0.327 * lvgi.fillna(1.0)
+        + 4.679 * tata.fillna(0.0)
     )
+    return score.where(any_valid)
 
 
 def _rfscore7(

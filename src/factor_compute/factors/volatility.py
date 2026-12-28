@@ -35,7 +35,7 @@ def _jump_risk_overnight(open_, close, *, window: int = 20):
     daily_return = (close - previous_close) / previous_close.mask(previous_close == 0)
     rolling_std = qi.ts_std(daily_return, window=window)
     jumps = (gap.abs() > 3.0 * rolling_std).astype(float)
-    return qi.ts_sum(jumps, window=window) / window
+    return (qi.ts_sum(jumps, window=window) / window).where(open_.notna() & close.notna())
 
 
 def _var_95(close, *, window: int = 20):

@@ -62,7 +62,9 @@ def _chip_inst_breadth_concentration_60d(
     top3_hold_ratio: pd.DataFrame,
 ) -> pd.DataFrame:
     """Broad institutional adoption (log1p inst_count growth) minus top-3 concentration rise."""
-    ic = np.where(np.isfinite(_arr(inst_count)) & (_arr(inst_count) >= 0.0), np.log1p(_arr(inst_count)), np.nan)
+    ic_raw = _arr(inst_count)
+    ic_ok = np.isfinite(ic_raw) & (ic_raw >= 0.0)
+    ic = np.where(ic_ok, np.log1p(np.where(ic_ok, ic_raw, 0.0)), np.nan)
     t3 = _arr(top3_hold_ratio)
     d_ic = ic - _shift_2d(ic, 60)
     d_t3 = t3 - _shift_2d(t3, 60)

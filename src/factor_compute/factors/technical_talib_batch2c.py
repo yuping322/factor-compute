@@ -325,7 +325,7 @@ def _aroon_osc_14(high: Panel, low: Panel) -> Panel:
     down = 100.0 * qi.ts_argmin(low, window=window + 1) / float(window)
     out = up - down
     out.iloc[:window] = np.nan
-    return out
+    return out.where(high.notna() & low.notna())
 
 
 def _bbands_20_pctb(close: Panel) -> Panel:

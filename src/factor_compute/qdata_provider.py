@@ -2203,8 +2203,8 @@ def _as_of_panel(
                         p_arr = p_ns[s0:s1]
                         win_eff: list[int] = []
                         win_val: list[float] = []
-                        best_d = -1
-                        best_p = -1
+                        best_d = -(1 << 62)
+                        best_p = -(1 << 62)
                         for k in range(len(eff)):
                             d_i = int(d_arr[k])
                             p_i = int(p_arr[k])

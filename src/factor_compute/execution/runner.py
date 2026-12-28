@@ -43,16 +43,34 @@ class FactorRunner:
                 for p in panels_list[1:]
             ):
                 common_index = first.index
-                common_columns = first.columns
                 for panel in panels_list[1:]:
                     common_index = common_index.intersection(panel.index)
-                    common_columns = common_columns.union(panel.columns)
                 common_index = common_index.sort_values()
-                common_columns = common_columns.sort_values()
-                result = {
-                    arg: panel.reindex(index=common_index, columns=common_columns)
-                    for arg, panel in result.items()
-                }
+                multi_panels = [p for p in panels_list if p.shape[1] > 1]
+                if multi_panels:
+                    stock_columns = multi_panels[0].columns
+                    for panel in multi_panels[1:]:
+                        stock_columns = stock_columns.union(panel.columns)
+                    for panel in panels_list:
+                        if panel.shape[1] == 1 and panel.columns[0] in stock_columns:
+                            stock_columns = stock_columns.union(panel.columns)
+                    stock_columns = stock_columns.sort_values()
+
+                    def _align_panel(panel: pd.DataFrame) -> pd.DataFrame:
+                        if panel.shape[1] == 1 and panel.columns[0] not in stock_columns:
+                            return panel.reindex(index=common_index)
+                        return panel.reindex(index=common_index, columns=stock_columns)
+
+                    result = {arg: _align_panel(panel) for arg, panel in result.items()}
+                else:
+                    common_columns = first.columns
+                    for panel in panels_list[1:]:
+                        common_columns = common_columns.union(panel.columns)
+                    common_columns = common_columns.sort_values()
+                    result = {
+                        arg: panel.reindex(index=common_index, columns=common_columns)
+                        for arg, panel in result.items()
+                    }
         return result
 
     @staticmethod

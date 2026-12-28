@@ -727,7 +727,7 @@ def _talib_linearreg_slope(close, *, window: int):
 def _aroon_down(low, *, window: int = 25):
     result = (1.0 + qi.ts_argmin(low, window=window)) / window * 100.0
     result.iloc[: window - 1] = np.nan
-    return result
+    return result.where(low.notna())
 
 
 def _amount_ratio(amount):

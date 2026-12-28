@@ -85,12 +85,12 @@ def _tr_raw(high, low, close):
 
 def _talib_plus_dm(high, low, *, window: int):
     plus, _ = _dm_raw(high, low)
-    return qi.wilder_sum_smooth(plus, window=window, skip=1)
+    return qi.wilder_sum_smooth(plus, window=window, skip=1).where(high.notna() & low.notna())
 
 
 def _talib_minus_dm(high, low, *, window: int):
     _, minus = _dm_raw(high, low)
-    return qi.wilder_sum_smooth(minus, window=window, skip=1)
+    return qi.wilder_sum_smooth(minus, window=window, skip=1).where(high.notna() & low.notna())
 
 
 def _di_pair(high, low, close, *, window: int):
@@ -160,13 +160,13 @@ def _talib_aroon_up(high, low, *, window: int):
     # masked to match real TA-Lib's strict lookback.
     result = 100 * qi.ts_argmax(high, window=window + 1) / window
     result.iloc[:window] = np.nan
-    return result
+    return result.where(high.notna())
 
 
 def _talib_aroon_down(high, low, *, window: int):
     result = 100 * qi.ts_argmin(low, window=window + 1) / window
     result.iloc[:window] = np.nan
-    return result
+    return result.where(low.notna())
 
 
 def _talib_aroonosc(high, low, *, window: int) -> pd.DataFrame:
