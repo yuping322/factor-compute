@@ -7,8 +7,6 @@ calls, and strict point-in-time (PIT) truncation invariance.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 import numpy as np
 import pandas as pd
 from numpy.lib.stride_tricks import sliding_window_view
@@ -17,6 +15,7 @@ from factor_compute.factors._panel_ops import shift_2d
 
 from ..model import FactorSpec
 from ._panel_ops import _row_chunk_size
+from ._shared import pit_spec as _make_spec
 
 # ---------------------------------------------------------------------------
 # Pure 2D NumPy strictly causal panel primitives
@@ -575,27 +574,6 @@ def _industry_return_rank_panel(
 # ---------------------------------------------------------------------------
 # Spec construction helper
 # ---------------------------------------------------------------------------
-
-
-def _make_spec(
-    name: str,
-    compute: Callable[..., pd.DataFrame],
-    inputs: dict[str, str],
-    lookback: int,
-    category: str,
-    aliases: tuple[str, ...] = (),
-    description: str = "",
-) -> FactorSpec:
-    compute.__name__ = name
-    return FactorSpec(
-        name=name,
-        compute=compute,
-        inputs=inputs,
-        lookback=lookback,
-        category=category,
-        aliases=aliases,
-        description=description or f"Pure PIT {category} factor: {name}",
-    )
 
 
 # ---------------------------------------------------------------------------

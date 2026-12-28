@@ -12,13 +12,13 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from ..model import FactorSpec
 from ._panel_ops import (
     causal_ema_2d,
     rolling_corr_2d,
     rolling_mean_2d,
     rolling_std_2d,
 )
+from ._shared import pit_spec as _spec
 
 
 def safe_div(a, b) -> pd.DataFrame:
@@ -98,27 +98,6 @@ def _qoq_diff(x: pd.DataFrame, lag: int = 63) -> pd.DataFrame:
 
 def _yoy_diff(x: pd.DataFrame, lag: int = 252) -> pd.DataFrame:
     return x - x.shift(lag)
-
-
-def _spec(
-    name: str,
-    compute,
-    inputs: dict[str, str],
-    lookback: int,
-    category: str,
-    description: str = "",
-    aliases: tuple[str, ...] = (),
-) -> FactorSpec:
-    compute.__name__ = name
-    return FactorSpec(
-        name=name,
-        compute=compute,
-        inputs=inputs,
-        lookback=lookback,
-        category=category,
-        aliases=aliases,
-        description=description or f"Pure PIT {category} factor: {name}",
-    )
 
 
 # ---------------------------------------------------------------------------

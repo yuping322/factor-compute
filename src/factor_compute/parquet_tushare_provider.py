@@ -60,6 +60,7 @@ from .qdata_provider import (
     QDataProviderError,
     UnsupportedReferenceError,
     _as_of_panel,
+    _encode_audit_opinion,
     _safe_div,
     compute_derived_financial_panel,
 )
@@ -139,24 +140,6 @@ def _as_of_string_panel(
     aligned.index.name = None
     aligned.columns.name = None
     return aligned
-
-
-def _encode_audit_opinion(series: pd.Series) -> pd.Series:
-    """Map Chinese/English audit opinion strings to numeric quality scores."""
-    def _map(val: Any) -> float:
-        if pd.isna(val):
-            return np.nan
-        s = str(val)
-        if "标准无保留" in s or "unqualified" in s.lower():
-            return 1.0
-        if "带强调" in s or "无保留" in s:
-            return 0.5
-        if "保留" in s:
-            return 0.0
-        if "无法表示" in s or "否定" in s:
-            return -1.0
-        return 0.0
-    return series.map(_map).astype(float)
 
 
 class ParquetStorePanelProvider(PanelProvider):

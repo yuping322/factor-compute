@@ -39,6 +39,12 @@ _OUT = Path(__file__).parents[1] / "tests" / "data" / "factor_values_snapshot.js
 _NON_FINITE_SENTINEL = np.float64(1e18)
 
 
+# Decimal conversion gives one correctly rounded float per exponent. Vector
+# np.power implementations can differ by an ULP (e.g. 10**-5 on AVX-512),
+# which changes the bytes even when the six significant digits are identical.
+_POWERS = np.array([float(f"1e{n}") for n in range(-308, 309)])
+
+
 def _canonicalize_sigfigs(values: np.ndarray, *, sig: int = 6) -> np.ndarray:
     """Canonicalize finite values to ``sig`` significant digits (scale-invariant)."""
     out = np.full(values.shape, _NON_FINITE_SENTINEL, dtype=np.float64)
@@ -51,7 +57,7 @@ def _canonicalize_sigfigs(values: np.ndarray, *, sig: int = 6) -> np.ndarray:
     if np.any(nonzero):
         v_nz = v_fin[nonzero]
         exp = np.floor(np.log10(np.abs(v_nz)))
-        scale = np.power(10.0, (sig - 1) - exp)
+        scale = _POWERS[308 + (sig - 1) - exp.astype(int)]
         rounded = np.round(v_nz * scale) / scale
         canon[nonzero] = np.where(rounded == 0.0, 0.0, rounded)
     out[finite] = np.where(canon == 0.0, 0.0, canon)

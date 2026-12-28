@@ -5,6 +5,8 @@ from __future__ import annotations
 import numpy as np
 import quant_core.indicators as qi
 
+from ..model import FactorSpec, PanelFunction
+
 
 def _identity_panel(value):
     return value
@@ -30,3 +32,24 @@ def _prod_mean(panel, window: int):
     total = qi.ts_sum(panel, window=window, min_periods=1)
     count = qi.ts_count(panel.notna(), window=window, min_periods=1)
     return total.div(count.replace(0, np.nan))
+
+
+def pit_spec(
+    name: str,
+    compute: PanelFunction,
+    inputs: dict[str, str],
+    lookback: int,
+    category: str,
+    aliases: tuple[str, ...] = (),
+    description: str = "",
+) -> FactorSpec:
+    compute.__name__ = name
+    return FactorSpec(
+        name=name,
+        compute=compute,
+        inputs=inputs,
+        lookback=lookback,
+        category=category,
+        aliases=aliases,
+        description=description or f"Pure PIT {category} factor: {name}",
+    )

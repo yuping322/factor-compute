@@ -16,6 +16,7 @@ import pandas as pd
 from factor_compute.factors._panel_ops import rolling_sum_2d as _rolling_sum_2d
 
 from ..model import FactorSpec
+from ._shared import pit_spec as _spec
 
 # ---------------------------------------------------------------------------
 # Pure NumPy 2D (T, N) causal & cross-sectional helpers (no .rolling/.ewm)
@@ -266,27 +267,6 @@ def _causal_beta(close: pd.DataFrame, window: int = 60, min_periods: int = 20) -
             var_m = (dm * dm).sum(axis=0)
             out[t] = np.where((cnt >= min_periods) & (var_m > 1e-12), cov / var_m, np.nan)
     return _wrap(out, close)
-
-
-def _spec(
-    name: str,
-    compute,
-    inputs: dict[str, str],
-    lookback: int,
-    category: str,
-    aliases: tuple[str, ...] = (),
-    description: str = "",
-) -> FactorSpec:
-    compute.__name__ = name
-    return FactorSpec(
-        name=name,
-        compute=compute,
-        inputs=inputs,
-        lookback=lookback,
-        category=category,
-        aliases=aliases,
-        description=description or f"Pure PIT {category} factor: {name}",
-    )
 
 
 # ---------------------------------------------------------------------------

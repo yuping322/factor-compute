@@ -63,7 +63,7 @@ class FactorSpec:
                 if isinstance(panel, pd.DataFrame):
                     dtypes = panel.dtypes
                     if not any(
-                        isinstance(dt, pd.api.extensions.ExtensionDtype) or dt == object
+                        isinstance(dt, pd.api.extensions.ExtensionDtype) or dt == np.dtype("O")
                         for dt in dtypes
                     ):
                         return panel
@@ -76,7 +76,7 @@ class FactorSpec:
                         ):
                             cols_out[col] = s.to_numpy(dtype=np.float64, na_value=np.nan)
                             changed = True
-                        elif dt == object and bool(s.isna().all()):
+                        elif dt == np.dtype("O") and bool(s.isna().all()):
                             cols_out[col] = np.full(len(panel), np.nan, dtype=np.float64)
                             changed = True
                         else:
@@ -94,7 +94,7 @@ class FactorSpec:
                             index=panel.index,
                             name=panel.name,
                         )
-                    if dt == object and bool(panel.isna().all()):
+                    if dt == np.dtype("O") and bool(panel.isna().all()):
                         return pd.Series(
                             np.full(len(panel), np.nan, dtype=np.float64),
                             index=panel.index,
