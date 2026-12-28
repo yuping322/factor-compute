@@ -25,6 +25,7 @@ from ._panel_ops import (
     rolling_mean_2d,
     rolling_std_2d,
     rolling_var_2d,
+    safe_nanmedian_axis1,
 )
 
 # ---------------------------------------------------------------------------
@@ -1034,8 +1035,7 @@ def _compute_etf_limit_up_ratio_5d_ma(
 def _compute_etf_index_pe_percentile(pe_ratio: pd.DataFrame) -> pd.DataFrame:
     pe = _as_arr(pe_ratio)
     pos = np.where(np.isfinite(pe) & (pe > 0.0), pe, np.nan)
-    with np.errstate(all="ignore"):
-        med = np.nanmedian(pos, axis=1)
+    med = safe_nanmedian_axis1(pos)
     med_2d = np.broadcast_to(med[:, None], pe.shape).copy()
     pct = _rolling_pct_rank_2d(med_2d, window=756, min_periods=226)
     return _wrap(np.where(np.isfinite(pct), pct, 0.5), pe_ratio)
@@ -1046,8 +1046,7 @@ def _compute_etf_eyby(
 ) -> pd.DataFrame:
     pe = _as_arr(pe_ratio)
     pos = np.where(np.isfinite(pe) & (pe > 0.0), pe, np.nan)
-    with np.errstate(all="ignore"):
-        med = np.nanmedian(pos, axis=1)
+    med = safe_nanmedian_axis1(pos)
     med_2d = np.broadcast_to(med[:, None], pe.shape).copy()
     ey = _safe_div_arr(np.ones_like(med_2d), med_2d)
     by = _as_arr(yield_10y) / 100.0

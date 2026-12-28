@@ -20,6 +20,8 @@ from ._panel_ops import (
     rolling_mean_2d,
     rolling_skew_2d,
     rolling_std_2d,
+    safe_nanmax,
+    safe_nanmin,
 )
 from ._shared import _simple_returns
 
@@ -192,8 +194,7 @@ def _drawdown_panel(close: pd.DataFrame, *, window: int = 252) -> np.ndarray:
         for s0 in range(0, n_win, step):
             s1 = min(s0 + step, n_win)
             win = sliding_window_view(c[s0 : s1 + window - 1], window, axis=0)
-            with np.errstate(invalid="ignore"):
-                rmax = np.nanmax(win, axis=2)
+            rmax = safe_nanmax(win, axis=2)
             with np.errstate(invalid="ignore", divide="ignore"):
                 dd[window - 1 + s0 : window - 1 + s1] = np.where(
                     rmax > 0, c[window - 1 + s0 : window - 1 + s1] / rmax - 1.0, np.nan
@@ -220,7 +221,7 @@ def _gs_max_drawdown(close: pd.DataFrame, *, window: int = 60) -> pd.DataFrame:
         for s0 in range(0, n_win, step):
             s1 = min(s0 + step, n_win)
             win = sliding_window_view(dd[s0 : s1 + window - 1], window, axis=0)
-            out[window - 1 + s0 : window - 1 + s1] = np.nanmin(win, axis=2)
+            out[window - 1 + s0 : window - 1 + s1] = safe_nanmin(win, axis=2)
     return _wrap(out, close)
 
 

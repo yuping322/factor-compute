@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import tempfile
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -211,13 +212,27 @@ def _select_names(names, catalog, supported: set[str], *, all_supported: bool):
 
 
 def _write_result(frame: pd.DataFrame, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if path.suffix.lower() == ".csv":
-        frame.to_csv(path)
-    elif path.suffix.lower() in {".parquet", ".pq"}:
-        frame.to_parquet(path)
-    else:
+    suffix = path.suffix.lower()
+    if suffix not in {".csv", ".parquet", ".pq"}:
         raise ValueError("--save must end in .parquet, .pq, or .csv")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        dir=path.parent, prefix=f".{path.name}.", suffix=f"{suffix}.tmp"
+    )
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        if suffix == ".csv":
+            frame.to_csv(tmp_path)
+        else:
+            frame.to_parquet(tmp_path)
+        os.replace(tmp_path, path)
+    except BaseException:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
 
 
 def _build_provider(args: argparse.Namespace, symbols: tuple[str, ...]):
@@ -325,11 +340,12 @@ def run(args: argparse.Namespace) -> int:
         if len(selected) >= 20 and position % 20 == 0:
             print(f"progress: {position}/{len(selected)} factors")
 
+    should_fail = bool((failures or (skipped and args.all)) and not args.allow_partial)
     if frames:
         result = pd.concat(frames, axis=1, join="outer")
         if args.output == "long":
             result = result.loc[:, ~result.columns.duplicated()]
-        if args.save:
+        if args.save and not should_fail:
             _write_result(result, args.save)
             print(f"saved: {args.save}")
         print(result.tail())
@@ -347,7 +363,7 @@ def run(args: argparse.Namespace) -> int:
             print(f"  {name}: {error}")
         if len(failures) > 20:
             print(f"  ... and {len(failures) - 20} more")
-    if (failures or (skipped and args.all)) and not args.allow_partial:
+    if should_fail:
         return 1
     return 0
 

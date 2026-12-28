@@ -731,17 +731,36 @@ class ParquetStorePanelProvider(PanelProvider):
             return _broadcast_series(idx_lvl, dates, syms)
 
         if reference in ("cross_asset.industry_close", "cross_asset.industry_change_pct", "cross_asset.industry_amount"):
-            ind = self._load_full_panel("industry.sw_l1")
-            ind_row = ind.iloc[0]
-            if reference == "cross_asset.industry_amount":
-                amt = self._load_full_panel("daily.amount")
-                grp = amt.T.groupby(ind_row).transform("sum").T
-                return grp.reindex(index=dates, columns=syms)
-            ret = self._load_full_panel("daily.returns")
-            ind_ret = ret.T.groupby(ind_row).transform("mean").T
+            ind = self._load_full_panel("industry.sw_l1").reindex(index=dates, columns=syms)
+            ind_arr = ind.to_numpy(copy=False)
+            src = self._load_full_panel(
+                "daily.amount" if reference == "cross_asset.industry_amount" else "daily.returns"
+            ).reindex(index=dates, columns=syms)
+            src_arr = src.to_numpy(dtype=np.float64, copy=False)
+            out_arr = np.full(src_arr.shape, np.nan, dtype=np.float64)
+            is_sum = reference == "cross_asset.industry_amount"
+            for t in range(src_arr.shape[0]):
+                row_ind = ind_arr[t]
+                row_val = src_arr[t]
+                groups: dict[object, list[int]] = {}
+                for j in range(src_arr.shape[1]):
+                    g = row_ind[j]
+                    if pd.isna(g):
+                        continue
+                    groups.setdefault(g, []).append(j)
+                for idxs in groups.values():
+                    sub = row_val[idxs]
+                    fin = sub[np.isfinite(sub)]
+                    if fin.size > 0:
+                        agg_val = float(fin.sum()) if is_sum else float(fin.mean())
+                        for j in idxs:
+                            out_arr[t, j] = agg_val
+            grp_df = pd.DataFrame(out_arr, index=dates, columns=syms, dtype=float)
+            if is_sum:
+                return grp_df
             if reference == "cross_asset.industry_change_pct":
-                return (ind_ret * 100.0).reindex(index=dates, columns=syms)
-            return ((1.0 + ind_ret.fillna(0.0)).cumprod() * 100.0).reindex(index=dates, columns=syms)
+                return grp_df * 100.0
+            return (1.0 + grp_df.fillna(0.0)).cumprod() * 100.0
 
         if reference == "cross_asset.super_large_net_inflow":
             sl = self._load_full_panel("money_flow.super_large_net_inflow")
@@ -842,15 +861,25 @@ class ParquetStorePanelProvider(PanelProvider):
         if start is None and end is None:
             return panel
         idx = panel.index
+        idx_tz = getattr(idx, "tz", None)
         if start is not None:
             start_ts = pd.Timestamp(start)
+            if idx_tz is not None:
+                start_ts = start_ts.tz_localize(idx_tz) if start_ts.tzinfo is None else start_ts.tz_convert(idx_tz)
+            elif start_ts.tzinfo is not None:
+                start_ts = start_ts.tz_localize(None)
             if lookback > 0:
                 prior = idx[idx < start_ts]
                 if len(prior) > 0:
                     start_ts = prior[max(0, len(prior) - lookback)]
             panel = panel.loc[panel.index >= start_ts]
         if end is not None:
-            panel = panel.loc[panel.index <= pd.Timestamp(end)]
+            end_ts = pd.Timestamp(end)
+            if idx_tz is not None:
+                end_ts = end_ts.tz_localize(idx_tz) if end_ts.tzinfo is None else end_ts.tz_convert(idx_tz)
+            elif end_ts.tzinfo is not None:
+                end_ts = end_ts.tz_localize(None)
+            panel = panel.loc[panel.index <= end_ts]
         return panel
 
 

@@ -220,6 +220,28 @@ def main() -> int:
                         f"pyproject.toml: quant-core git ref '{ref}' must be a release tag (vX.Y.Z)"
                     )
 
+    # Guard 1: forbid .bfill()/.backfill()/fillna(method='bfill'|'backfill') and unguarded np.nanmax/np.nanmin
+    for path in sorted((Path(__file__).parents[1] / "src" / "factor_compute").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        in_factors = "factors" in path.parts
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                if node.func.attr in {"bfill", "backfill"}:
+                    violations.append(f"{path}:{node.lineno}: lookahead .{node.func.attr}() is forbidden")
+                elif node.func.attr == "fillna":
+                    for kw in node.keywords:
+                        if kw.arg == "method" and isinstance(kw.value, ast.Constant) and kw.value.value in {"bfill", "backfill"}:
+                            violations.append(f"{path}:{node.lineno}: lookahead fillna(method={kw.value.value!r}) is forbidden")
+                elif in_factors and node.func.attr in {"nanmax", "nanmin"}:
+                    violations.append(f"{path}:{node.lineno}: use safe_{node.func.attr}() instead of unguarded np.{node.func.attr}()")
+
+    # Guard 2: run_factors.py persistence must use atomic os.replace
+    rf_path = Path(__file__).parents[1] / "run_factors.py"
+    if rf_path.exists():
+        rf_src = rf_path.read_text(encoding="utf-8")
+        if (".to_parquet(" in rf_src or ".to_csv(" in rf_src) and "os.replace(" not in rf_src:
+            violations.append(f"{rf_path}: persistence writes must be atomic via os.replace()")
+
     if violations:
         print("\n".join(violations), file=sys.stderr)
         return 1

@@ -167,7 +167,7 @@ def _cond_ro_mainline_dominance_20d(
         groups: dict[str, list[int]] = {}
         for j in range(n):
             v = ind_vals[i, j]
-            if v is not None and str(v).strip():
+            if pd.notna(v) and str(v).strip():
                 groups.setdefault(str(v).strip(), []).append(j)
         for members in groups.values():
             idx = np.array(members, dtype=np.int64)

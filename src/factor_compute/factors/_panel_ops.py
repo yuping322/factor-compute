@@ -24,6 +24,39 @@ from quant_core.indicators import (
 )
 
 
+def safe_nanmax(arr: np.ndarray, axis: int | None = None) -> np.ndarray:
+    """All-NaN-safe and zero-size-safe max along ``axis`` without RuntimeWarning."""
+    a = np.asarray(arr, dtype=np.float64)
+    fin = np.isfinite(a)
+    has_fin = np.any(fin, axis=axis)
+    filled = np.where(fin, a, -np.inf)
+    mx = np.max(filled, axis=axis, initial=-np.inf)
+    return np.where(has_fin, mx, np.nan)
+
+
+def safe_nanmin(arr: np.ndarray, axis: int | None = None) -> np.ndarray:
+    """All-NaN-safe and zero-size-safe min along ``axis`` without RuntimeWarning."""
+    a = np.asarray(arr, dtype=np.float64)
+    fin = np.isfinite(a)
+    has_fin = np.any(fin, axis=axis)
+    filled = np.where(fin, a, np.inf)
+    mn = np.min(filled, axis=axis, initial=np.inf)
+    return np.where(has_fin, mn, np.nan)
+
+
+def safe_nanmedian_axis1(arr: np.ndarray) -> np.ndarray:
+    """Row-wise (cross-sectional) median ignoring non-finite values without RuntimeWarning."""
+    a = np.asarray(arr, dtype=np.float64)
+    n_rows = a.shape[0]
+    out = np.full(n_rows, np.nan, dtype=np.float64)
+    for t in range(n_rows):
+        row = a[t]
+        vals = row[np.isfinite(row)]
+        if vals.size > 0:
+            out[t] = float(np.median(vals))
+    return out
+
+
 def causal_ema_2d(values: np.ndarray, span: int) -> np.ndarray:
     """Strictly causal exponential moving average along axis 0 (NaN-safe)."""
 
@@ -191,7 +224,7 @@ def rolling_skew_2d(values: np.ndarray, window: int) -> np.ndarray:
     n_win = n_rows - window + 1
     step = _row_chunk_size(n_cols, window)
     min_c = max(3, window // 2)
-    with np.errstate(invalid="ignore", divide="ignore"):
+    with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
         for s0 in range(0, n_win, step):
             s1 = min(s0 + step, n_win)
             win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
@@ -217,7 +250,7 @@ def rolling_kurt_2d(values: np.ndarray, window: int, *, excess: bool = True) -> 
     n_win = n_rows - window + 1
     step = _row_chunk_size(n_cols, window)
     min_c = max(4, window // 2)
-    with np.errstate(invalid="ignore", divide="ignore"):
+    with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
         for s0 in range(0, n_win, step):
             s1 = min(s0 + step, n_win)
             win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)

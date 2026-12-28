@@ -185,10 +185,11 @@ def _ehlers_hilbert_2d(
             i2[t] = 0.2 * i2_raw + 0.8 * i2[t - 1]
             q2[t] = 0.2 * q2_raw + 0.8 * q2[t - 1]
 
-            re_raw = i2[t] * i2[t - 1] + q2[t] * q2[t - 1]
-            im_raw = i2[t] * q2[t - 1] - q2[t] * i2[t - 1]
-            re[t] = 0.2 * re_raw + 0.8 * re[t - 1]
-            im[t] = 0.2 * im_raw + 0.8 * im[t - 1]
+            with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+                re_raw = i2[t] * i2[t - 1] + q2[t] * q2[t - 1]
+                im_raw = i2[t] * q2[t - 1] - q2[t] * i2[t - 1]
+                re[t] = 0.2 * re_raw + 0.8 * re[t - 1]
+                im[t] = 0.2 * im_raw + 0.8 * im[t - 1]
 
             with np.errstate(divide="ignore", invalid="ignore"):
                 ang = np.arctan2(np.abs(im[t]), np.abs(re[t]))

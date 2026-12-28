@@ -635,10 +635,8 @@ def _compute_pit_period_frame(
                 return None
             found: tuple[pd.Timestamp, float] | None = None
             for e_ts, e_val in entries:
-                if e_ts <= cutoff:
+                if e_ts <= cutoff and (found is None or e_ts >= found[0]):
                     found = (e_ts, e_val)
-                else:
-                    break
             return found
 
         for _, r_date, p_date, raw_val, raw_yr, raw_q, eff_ts in grp.itertuples(

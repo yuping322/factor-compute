@@ -76,12 +76,14 @@ def _rolling_var_2d(
         win = arr[s : t + 1]
         valid = np.isfinite(win)
         cnt = valid.sum(axis=0)
-        with np.errstate(invalid="ignore", divide="ignore"):
+        with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
             mean = np.where(cnt > 0, np.where(valid, win, 0.0).sum(axis=0) / cnt, np.nan)
             diff = np.where(valid, win - mean, 0.0)
             ss = (diff * diff).sum(axis=0)
             denom = cnt - ddof
-            out[t] = np.where((cnt >= mp) & (denom > 0), ss / denom, np.nan)
+            var = np.where((cnt >= mp) & (denom > 0), np.maximum(ss / denom, 0.0), np.nan)
+            tol = 1e-13 * np.abs(mean)
+            out[t] = np.where(var <= tol * tol, 0.0, var)
     return out
 
 

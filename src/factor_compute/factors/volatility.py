@@ -40,7 +40,8 @@ def _jump_risk_overnight(open_, close, *, window: int = 20):
 
 def _var_95(close, *, window: int = 20):
     previous = qi.ref(close, periods=1)
-    returns = np.log(close / previous.mask(previous == 0))
+    ratio = close / previous.mask(previous == 0)
+    returns = np.log(ratio.where(ratio > 0))
     quantile = qf.quantile(returns, q=0.05, window=window)
     # The first return is NaN, so a complete 20-observation return window
     # becomes available on the 21st price row.

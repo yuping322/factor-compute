@@ -17,6 +17,8 @@ from ._panel_ops import (
     rolling_corr_2d,
     rolling_mean_2d,
     rolling_std_2d,
+    safe_nanmax,
+    safe_nanmin,
 )
 from ._shared import pit_spec as _spec
 
@@ -411,8 +413,8 @@ def _gs_close_max_div_min_1m(close: pd.DataFrame) -> pd.DataFrame:
             for s0 in range(0, n_win, step):
                 s1 = min(n_win, s0 + step)
                 win = np.lib.stride_tricks.sliding_window_view(arr[s0 : s1 + w - 1], w, axis=0)
-                mx = np.nanmax(win, axis=2)
-                mn = np.nanmin(win, axis=2)
+                mx = safe_nanmax(win, axis=2)
+                mn = safe_nanmin(win, axis=2)
                 out[w - 1 + s0 : w - 1 + s1] = np.where(mn > 0, mx / mn, np.nan)
     return pd.DataFrame(out, index=close.index, columns=close.columns)
 

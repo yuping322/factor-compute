@@ -184,11 +184,16 @@ def _clean_corr(x, y, *, window: int):
         valid = np.isfinite(wx).all(axis=-1) & np.isfinite(wy).all(axis=-1)
         wx_safe = np.where(valid[..., None], wx, 0.0)
         wy_safe = np.where(valid[..., None], wy, 0.0)
-        dx = wx_safe - wx_safe.mean(axis=-1, keepdims=True)
-        dy = wy_safe - wy_safe.mean(axis=-1, keepdims=True)
-        num = (dx * dy).sum(axis=-1)
-        den = np.sqrt((dx * dx).sum(axis=-1) * (dy * dy).sum(axis=-1))
-        corr = np.where(den > 1e-12, np.clip(num / np.where(den > 1e-12, den, 1.0), -1.0, 1.0), 0.0)
+        with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+            dx = wx_safe - wx_safe.mean(axis=-1, keepdims=True)
+            dy = wy_safe - wy_safe.mean(axis=-1, keepdims=True)
+            num = (dx * dy).sum(axis=-1)
+            den = np.sqrt((dx * dx).sum(axis=-1) * (dy * dy).sum(axis=-1))
+            corr = np.where(
+                np.isfinite(den) & (den > 1e-12),
+                np.clip(num / np.where(den > 1e-12, den, 1.0), -1.0, 1.0),
+                0.0,
+            )
         out[window - 1 :] = np.where(valid, corr, np.nan)
     if is_series:
         return pd.Series(out[:, 0], index=x.index, name=x.name)

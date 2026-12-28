@@ -131,7 +131,10 @@ def _rolling_std_2d(arr: np.ndarray, window: int, ddof: int = 0) -> np.ndarray:
     for s0 in range(0, n_win, step):
         s1 = min(n_win, s0 + step)
         sw = np.lib.stride_tricks.sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
-        out[window - 1 + s0 : window - 1 + s1] = np.std(sw, axis=-1, ddof=ddof)
+        with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
+            sd = np.std(sw, axis=-1, ddof=ddof)
+            mu = np.mean(sw, axis=-1)
+            out[window - 1 + s0 : window - 1 + s1] = np.where(sd <= 1e-13 * np.abs(mu), 0.0, sd)
     return out
 
 

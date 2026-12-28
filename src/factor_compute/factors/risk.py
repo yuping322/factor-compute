@@ -26,6 +26,9 @@ def _strict_single_series_transform(panel, transform, *, window: int):
     """
 
     def apply_one(series):
+        arr = series.to_numpy(dtype=float, copy=False)
+        if len(arr) <= window or int(np.isfinite(arr).sum()) < 3:
+            return pd.Series(np.nan, index=series.index, dtype=float)
         result = transform(series, window=window).copy()
         # Returns start with one NaN, so a complete ``window`` of returns is
         # available only at row ``window`` (not row ``window - 1``).

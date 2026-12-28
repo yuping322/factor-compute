@@ -83,15 +83,16 @@ def _rolling_std_2d(arr: np.ndarray, window: int, min_periods: int = 2) -> np.nd
         valid = np.isfinite(seg)
         cnt = valid.sum(axis=0)
         s = np.where(valid, seg, 0.0).sum(axis=0)
-        with np.errstate(divide="ignore", invalid="ignore"):
+        with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
             mean = np.where(cnt > 0, s / cnt, np.nan)
             diff = np.where(valid, seg - mean[None, :], 0.0)
             var = np.where(cnt >= min_p, (diff * diff).sum(axis=0) / (cnt - 1.0), np.nan)
-            out[t] = np.sqrt(np.maximum(var, 0.0))
+            sd = np.sqrt(np.maximum(var, 0.0))
+            out[t] = np.where(sd <= 1e-13 * np.abs(mean), 0.0, sd)
     if n_rows >= window:
         n_win = n_rows - window + 1
         step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
-        with np.errstate(divide="ignore", invalid="ignore"):
+        with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
             for s0 in range(0, n_win, step):
                 s1 = min(n_win, s0 + step)
                 win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
@@ -101,7 +102,8 @@ def _rolling_std_2d(arr: np.ndarray, window: int, min_periods: int = 2) -> np.nd
                 mean = np.where(cnt > 0, s / cnt, np.nan)
                 diff = np.where(valid, win - mean[:, :, None], 0.0)
                 var = np.where(cnt >= min_p, (diff * diff).sum(axis=2) / (cnt - 1.0), np.nan)
-                out[window - 1 + s0 : window - 1 + s1] = np.sqrt(np.maximum(var, 0.0))
+                sd = np.sqrt(np.maximum(var, 0.0))
+                out[window - 1 + s0 : window - 1 + s1] = np.where(sd <= 1e-13 * np.abs(mean), 0.0, sd)
     return out
 
 
