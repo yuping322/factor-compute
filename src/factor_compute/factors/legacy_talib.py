@@ -62,8 +62,9 @@ def _dm_raw(high: pd.Series, low: pd.Series) -> tuple[pd.Series, pd.Series]:
     down = -low.diff()
     plus = up.where((up > down) & (up > 0), 0.0)
     minus = down.where((down > up) & (down > 0), 0.0)
-    plus.iloc[0] = np.nan
-    minus.iloc[0] = np.nan
+    if len(plus) > 0:
+        plus.iloc[0] = np.nan
+        minus.iloc[0] = np.nan
     return plus, minus
 
 
@@ -77,7 +78,8 @@ def _tr_raw(high, low, close):
     # Wilder recursion here; qi.atr's own seeding is a different, already
     # frozen convention and is not reused for this internal DI/DX TR).
     tr = qi.true_range(high, low, close).copy()
-    tr.iloc[0] = np.nan
+    if len(tr) > 0:
+        tr.iloc[0] = np.nan
     return tr
 
 
@@ -211,7 +213,8 @@ def _talib_beta(high, low, *, window: int):
 
 
 def _talib_correl(high, low, *, window: int) -> pd.DataFrame:
-    return qi.ts_corr(high, low, window=window)
+    result = qi.ts_corr(high, low, window=window)
+    return result.where(np.isfinite(result) & (result.abs() <= 1.0 + 1e-6), np.nan)
 
 
 # ---------------------------------------------------------------------------

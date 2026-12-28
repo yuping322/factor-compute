@@ -222,15 +222,18 @@ def _defense_turnover_ma(turnover, *, window: int, min_periods: int):
 
 
 def _defense_turnover_price_corr(close, turnover):
-    ret = close / qi.ref(close, periods=5) - 1.0
+    prev = qi.ref(close, periods=5)
+    ret = close / prev.mask(prev == 0) - 1.0
     lagged = qi.ref(turnover, periods=5)
     result = qi.ts_corr(ret, lagged, window=20)
+    result = result.where(np.isfinite(result) & (result.abs() <= 1.0 + 1e-6), np.nan)
     result.iloc[:12] = 0.0
     return result.fillna(0.0)
 
 
 def _defense_amihud(close, amount):
-    returns = (close / qi.ref(close, periods=1) - 1.0).abs()
+    prev = qi.ref(close, periods=1)
+    returns = (close / prev.mask(prev == 0) - 1.0).abs()
     return returns / amount.mask(amount == 0)
 
 

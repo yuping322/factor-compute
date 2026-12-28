@@ -178,8 +178,11 @@ def _barra_cumulative_range(close: pd.DataFrame) -> pd.DataFrame:
     # Approximate 12-month monthly cumulative range via 12 trailing 21d blocks
     blocks = [cum.shift(21 * k) for k in range(12)]
     stacked = np.stack([b.to_numpy(dtype=float, copy=False) for b in blocks], axis=0)
-    with np.errstate(all="ignore"):
-        rng = np.nanmax(stacked, axis=0) - np.nanmin(stacked, axis=0)
+    valid = np.isfinite(stacked)
+    has_valid = np.any(valid, axis=0)
+    mx = np.max(np.where(valid, stacked, -np.inf), axis=0)
+    mn = np.min(np.where(valid, stacked, np.inf), axis=0)
+    rng = np.where(has_valid, mx - mn, np.nan)
     return pd.DataFrame(rng, index=close.index, columns=close.columns)
 
 

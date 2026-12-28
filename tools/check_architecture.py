@@ -16,7 +16,9 @@ package's dependency direction (see README.md's module map):
 from __future__ import annotations
 
 import ast
+import re
 import sys
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1] / "src" / "factor_compute"
@@ -200,6 +202,26 @@ def main() -> int:
         violations.append(
             f"SLIDING_WINDOW_VIEW_ALLOWLIST: remove stale entry '{rel_path}'"
         )
+
+    pyproject_path = Path(__file__).parents[1] / "pyproject.toml"
+    if pyproject_path.exists():
+        pyproject = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
+        deps = pyproject.get("project", {}).get("dependencies", [])
+        qc_deps = [d for d in deps if re.match(r"^quant-core\b", str(d).strip())]
+        if not qc_deps:
+            violations.append("pyproject.toml: missing quant-core dependency pin")
+        for dep in qc_deps:
+            dep_str = str(dep).strip()
+            if "@" in dep_str:
+                ref = dep_str.rsplit("@", 1)[-1].strip()
+                if re.fullmatch(r"[0-9a-fA-F]{7,40}", ref):
+                    violations.append(
+                        f"pyproject.toml: quant-core must not be pinned to bare commit SHA '{ref}'"
+                    )
+                elif not re.fullmatch(r"v\d+\.\d+\.\d+(?:[.-][0-9A-Za-z.]+)?", ref):
+                    violations.append(
+                        f"pyproject.toml: quant-core git ref '{ref}' must be a release tag (vX.Y.Z)"
+                    )
 
     if violations:
         print("\n".join(violations), file=sys.stderr)

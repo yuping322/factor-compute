@@ -41,13 +41,18 @@ def _prod_ret_amt_std(close, amount):
     )
 
 
+def _safe_ts_corr(x, y, *, window: int):
+    result = qi.ts_corr(x, y, window=window)
+    return result.where(np.isfinite(result) & (result.abs() <= 1.0 + 1e-6), np.nan)
+
+
 def _prod_pv_neg_corr(close, volume):
-    return _prod_rank(-qi.ts_corr(close, volume, window=10))
+    return _prod_rank(-_safe_ts_corr(close, volume, window=10))
 
 
 def _prod_delta_pv_neg_corr(close, volume):
     return _prod_rank(
-        -qi.ts_corr(
+        -_safe_ts_corr(
             qi.ts_diff(close, periods=5), qi.ts_diff(volume, periods=5), window=15
         )
     )
@@ -140,7 +145,7 @@ def _prod_vol_exchange_ratio(amount, volume):
 
 
 def _prod_fund_flow_corr(close, amount, *, positive: bool = False):
-    corr = qi.ts_corr(close, amount, window=60)
+    corr = _safe_ts_corr(close, amount, window=60)
     return _prod_rank(corr if positive else -corr)
 
 

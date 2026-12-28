@@ -125,7 +125,8 @@ def _ts_rank(x: pd.DataFrame, d: int) -> pd.DataFrame:
 
 def _ts_corr(x: pd.DataFrame, y: pd.DataFrame, d: int) -> pd.DataFrame:
     w = max(3, int(d))
-    return qi.ts_corr(x, y, window=w)
+    result = qi.ts_corr(x, y, window=w)
+    return result.where(np.isfinite(result) & (result.abs() <= 1.0 + 1e-6), np.nan)
 
 
 def _expr_chunk_size(n_cols: int, window: int, bytes_budget: int = 32 * 1024 * 1024) -> int:

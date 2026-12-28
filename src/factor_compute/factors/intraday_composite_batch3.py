@@ -1000,6 +1000,8 @@ def _compute_liquidity_amt_per_share_ma20(
 
 def _liq_beta_arr(volume: pd.DataFrame, turnover_rate: pd.DataFrame, window: int) -> np.ndarray:
     v = _to_f64(volume)
+    if v.shape[0] == 0:
+        return np.full(v.shape, np.nan, dtype=np.float64)
     tr = _to_f64_like(turnover_rate, volume)
     mkt_v = np.nansum(v, axis=1)
     mkt_v = np.where(np.any(np.isfinite(v), axis=1), mkt_v, np.nan)

@@ -283,6 +283,8 @@ def cci_14(high, low, close):
     category="volume",
 )
 def obv(close, volume):
+    if len(close) == 0:
+        return close.astype(float).copy()
     return qi.obv(close, volume)
 
 
@@ -657,6 +659,8 @@ def _talib_atr(high, low, close, *, window: int):
 
 
 def _talib_obv(close, volume):
+    if len(close) == 0:
+        return close.astype(float).copy()
     result = qi.obv(close, volume)
     if isinstance(result, pd.DataFrame):
         return result.add(volume.iloc[0], axis="columns")
@@ -673,7 +677,8 @@ def _talib_var(series, *, window: int):
 
 def _talib_trange(high, low, close):
     result = qi.true_range(high, low, close).copy()
-    result.iloc[0] = np.nan
+    if len(result) > 0:
+        result.iloc[0] = np.nan
     return result
 
 

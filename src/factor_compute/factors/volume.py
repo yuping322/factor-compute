@@ -131,6 +131,8 @@ def _price_vwma_ratio(close, volume):
 
 
 def _obv_slope(close, volume):
+    if len(close) == 0:
+        return close.astype(float).copy()
     return qi.obv(close, volume) - qi.ref(qi.obv(close, volume), periods=5)
 
 
