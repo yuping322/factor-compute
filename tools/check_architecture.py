@@ -29,13 +29,10 @@ SLIDING_WINDOW_VIEW_ALLOWLIST: frozenset[str] = frozenset(
     {
         "authoring/expressions.py",
         "factors/_panel_ops.py",
-        "factors/admitted_v10.py",
-        "factors/ag_candidate_migrated.py",
         "factors/ag_legacy_sf_migrated.py",
         "factors/alpha.py",
         "factors/behavioral.py",
         "factors/conditional_regime_v11.py",
-        "factors/dynamic_cluster.py",
         "factors/gs_quant.py",
         "factors/high_attack_right_tail.py",
         "factors/higher_moment.py",

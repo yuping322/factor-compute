@@ -153,7 +153,7 @@ def test_wave1_factor_computes_and_strictly_causal(spec):
     perturbed = {}
     for arg, ref in spec.inputs.items():
         df = panels[ref].copy()
-        if df.dtypes.iloc[0] != object:
+        if not pd.api.types.is_object_dtype(df.dtypes.iloc[0]):
             df.iloc[-5:] = df.iloc[-5:] * 3.0 + 1.0
         perturbed[arg] = df
     out_p = spec.compute(**perturbed)

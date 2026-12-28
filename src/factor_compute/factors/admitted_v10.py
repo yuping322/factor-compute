@@ -26,7 +26,8 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from numpy.lib.stride_tricks import sliding_window_view
+
+from factor_compute.factors._panel_ops import rolling_sum_2d as _rolling_sum_2d
 
 from ..model import FactorSpec
 from ._panel_ops import (
@@ -40,33 +41,6 @@ from ._panel_ops import (
 def _as_df(arr: np.ndarray, ref: pd.DataFrame) -> pd.DataFrame:
     clean = np.where(np.isfinite(arr), arr, np.nan)
     return pd.DataFrame(clean, index=ref.index, columns=ref.columns)
-
-
-def _rolling_sum_2d(values: np.ndarray, window: int, min_periods: int) -> np.ndarray:
-    """Strictly causal 2D rolling sum via NumPy sliding_window_view."""
-    arr = np.asarray(values, dtype=np.float64)
-    n_rows, n_cols = arr.shape
-    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    if n_rows == 0 or window <= 0:
-        return out
-    if n_rows >= window:
-        n_win = n_rows - window + 1
-        step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
-        for s0 in range(0, n_win, step):
-            s1 = min(n_win, s0 + step)
-            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
-            fin = np.isfinite(win)
-            cnt = np.sum(fin, axis=2)
-            s = np.sum(np.where(fin, win, 0.0), axis=2)
-            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_periods, s, np.nan)
-    if min_periods < window:
-        for t in range(min(window - 1, n_rows)):
-            sub = arr[: t + 1]
-            fin = np.isfinite(sub)
-            cnt = np.sum(fin, axis=0)
-            s = np.sum(np.where(fin, sub, 0.0), axis=0)
-            out[t] = np.where(cnt >= min_periods, s, np.nan)
-    return out
 
 
 def _cross_sectional_zscore(values: np.ndarray) -> np.ndarray:
@@ -197,18 +171,18 @@ def _shadow_balance_20d(
     """20d mean candlestick lower-minus-upper shadow balance normalized by high-low range."""
     o = np.asarray(open_.to_numpy(dtype=np.float64), dtype=np.float64)
     h = np.asarray(high.to_numpy(dtype=np.float64), dtype=np.float64)
-    l = np.asarray(low.to_numpy(dtype=np.float64), dtype=np.float64)
+    low_value = np.asarray(low.to_numpy(dtype=np.float64), dtype=np.float64)
     c = np.asarray(close.to_numpy(dtype=np.float64), dtype=np.float64)
 
     valid = (
         np.isfinite(o)
         & np.isfinite(h)
-        & np.isfinite(l)
+        & np.isfinite(low_value)
         & np.isfinite(c)
-        & (h > l + 1e-12)
+        & (h > low_value + 1e-12)
     )
-    span = np.where(valid, h - l, np.nan)
-    lower_shadow = np.minimum(o, c) - l
+    span = np.where(valid, h - low_value, np.nan)
+    lower_shadow = np.minimum(o, c) - low_value
     upper_shadow = h - np.maximum(o, c)
     daily_bal = np.full_like(c, np.nan)
     np.divide(lower_shadow - upper_shadow, span, out=daily_bal, where=valid)
@@ -276,7 +250,6 @@ def _ind_neutral_ov_minus_id_20d(
     return _as_df(neutral, close)
 
 
-
 def _ind_neutral_gross_margin_chg_60d(
     operating_revenue: pd.DataFrame,
     operating_cost: pd.DataFrame,
@@ -318,8 +291,6 @@ def _ind_neutral_div_yield_ttm(
     arr = np.where(np.isfinite(arr) & (arr >= 0.0), arr, np.nan)
     ranked = cross_sectional_rank_pct(_as_df(arr, dv_ttm)).to_numpy(dtype=np.float64)
     return _as_df(_ind_demean(ranked, sw_l1), dv_ttm)
-
-
 
 
 def _ind_neutral_ocf_to_ni(
@@ -404,8 +375,6 @@ def _ind_neutral_ocf_minus_capex_yield(
     np.divide(ocf - np.abs(cx), denom, out=yld, where=valid)
     ranked = cross_sectional_rank_pct(_as_df(yld, operating_cash_flow)).to_numpy(dtype=np.float64)
     return _as_df(_ind_demean(ranked, sw_l1), operating_cash_flow)
-
-
 
 
 def _small_repurchase_val_rev_120d(

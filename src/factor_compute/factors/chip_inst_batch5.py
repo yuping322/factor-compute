@@ -12,6 +12,8 @@ from factor_compute.factors._panel_ops import (
     cross_sectional_rank_pct,
     rolling_mean_2d,
 )
+from factor_compute.factors._panel_ops import rolling_sum_partial_2d as _rolling_sum_2d
+from factor_compute.factors._panel_ops import shift_2d as _shift_2d
 from factor_compute.model import FactorSpec
 
 
@@ -21,34 +23,6 @@ def _arr(df: pd.DataFrame) -> np.ndarray:
 
 def _wrap(arr: np.ndarray, ref: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(arr, index=ref.index, columns=ref.columns)
-
-
-def _shift_2d(a: np.ndarray, n: int) -> np.ndarray:
-    out = np.full_like(a, np.nan, dtype=np.float64)
-    if n <= 0:
-        return a.copy()
-    if n < a.shape[0]:
-        out[n:] = a[:-n]
-    return out
-
-
-def _rolling_sum_2d(a: np.ndarray, window: int, min_periods: int = 1) -> np.ndarray:
-    t, n = a.shape
-    out = np.full((t, n), np.nan, dtype=np.float64)
-    if t == 0 or window <= 0:
-        return out
-    finite = np.isfinite(a)
-    clean = np.where(finite, a, 0.0)
-    cs = np.cumsum(clean, axis=0)
-    cnt = np.cumsum(finite.astype(np.int64), axis=0)
-    s = cs.copy()
-    c = cnt.copy()
-    if t > window:
-        s[window:] = cs[window:] - cs[:-window]
-        c[window:] = cnt[window:] - cnt[:-window]
-    valid = c >= min_periods
-    out[valid] = s[valid]
-    return out
 
 
 def _chip_lhb_inst_vs_retail_20d(

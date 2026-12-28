@@ -23,6 +23,9 @@ import numpy as np
 import pandas as pd
 from numpy.lib.stride_tricks import sliding_window_view
 
+from factor_compute.factors._panel_ops import rolling_sum_partial_2d as _rolling_sum_2d
+from factor_compute.factors._panel_ops import shift_2d as _shift_2d
+
 from ..model import FactorSpec, Panel
 
 # ---------------------------------------------------------------------------
@@ -38,42 +41,6 @@ def _wrap(arr: np.ndarray, ref: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(
         np.asarray(arr, dtype=np.float64), index=ref.index, columns=ref.columns
     )
-
-
-def _shift_2d(arr: np.ndarray, periods: int) -> np.ndarray:
-    n_rows, n_cols = arr.shape
-    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    if periods <= 0:
-        return arr.copy()
-    if periods < n_rows:
-        out[periods:] = arr[:-periods]
-    return out
-
-
-def _rolling_sum_2d(arr: np.ndarray, window: int, min_periods: int = 1) -> np.ndarray:
-    n_rows, n_cols = arr.shape
-    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    if n_rows == 0 or window <= 0:
-        return out
-    min_p = max(1, min_periods)
-    prefix_end = min(n_rows, window - 1)
-    for t in range(prefix_end):
-        seg = arr[: t + 1]
-        valid = np.isfinite(seg)
-        cnt = valid.sum(axis=0)
-        s = np.where(valid, seg, 0.0).sum(axis=0)
-        out[t] = np.where(cnt >= min_p, s, np.nan)
-    if n_rows >= window:
-        n_win = n_rows - window + 1
-        step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
-        for s0 in range(0, n_win, step):
-            s1 = min(n_win, s0 + step)
-            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
-            valid = np.isfinite(win)
-            cnt = valid.sum(axis=2)
-            s = np.where(valid, win, 0.0).sum(axis=2)
-            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_p, s, np.nan)
-    return out
 
 
 def _rolling_mean_2d(arr: np.ndarray, window: int, min_periods: int = 1) -> np.ndarray:

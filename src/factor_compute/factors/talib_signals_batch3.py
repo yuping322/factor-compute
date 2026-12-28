@@ -19,6 +19,9 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 
+from factor_compute.factors._panel_ops import rolling_sum_2d as _rolling_sum_2d
+from factor_compute.factors._panel_ops import shift_2d as _shift_2d
+
 from ..model import FactorSpec, Panel
 
 # ---------------------------------------------------------------------------
@@ -71,17 +74,6 @@ def _wrap_like(arr: np.ndarray, ref: Panel, was_series: bool) -> Panel:
     return pd.DataFrame(arr, index=ref.index, columns=ref.columns)
 
 
-def _shift_2d(arr: np.ndarray, periods: int = 1) -> np.ndarray:
-    """Strictly causal downward shift along axis 0 (pads top with NaN)."""
-    n_rows, n_cols = arr.shape
-    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    if periods <= 0:
-        return arr.copy()
-    if periods < n_rows:
-        out[periods:] = arr[:-periods]
-    return out
-
-
 def _diff_2d(arr: np.ndarray, periods: int = 1) -> np.ndarray:
     """Strictly causal first difference ``arr[t] - arr[t - periods]``."""
     return arr - _shift_2d(arr, periods)
@@ -99,20 +91,6 @@ def _sliding_view(arr: np.ndarray, window: int) -> np.ndarray | None:
     if window <= 0 or arr.shape[0] < window:
         return None
     return np.lib.stride_tricks.sliding_window_view(arr, window, axis=0)
-
-
-def _rolling_sum_2d(arr: np.ndarray, window: int) -> np.ndarray:
-    n_rows, n_cols = arr.shape
-    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    if window <= 0 or n_rows < window:
-        return out
-    n_win = n_rows - window + 1
-    step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
-    for s0 in range(0, n_win, step):
-        s1 = min(n_win, s0 + step)
-        sw = np.lib.stride_tricks.sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
-        out[window - 1 + s0 : window - 1 + s1] = np.sum(sw, axis=-1)
-    return out
 
 
 def _rolling_mean_2d(arr: np.ndarray, window: int) -> np.ndarray:

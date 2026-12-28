@@ -14,6 +14,9 @@ import numpy as np
 import pandas as pd
 from numpy.lib.stride_tricks import sliding_window_view
 
+from factor_compute.factors._panel_ops import rolling_sum_2d as _rolling_sum_2d
+from factor_compute.factors._panel_ops import shift_2d as _shift_2d
+
 from ..model import FactorSpec
 from ._panel_ops import (
     rolling_corr_2d,
@@ -21,7 +24,6 @@ from ._panel_ops import (
     rolling_max_2d,
     rolling_mean_2d,
     rolling_std_2d,
-    rolling_sum_2d,
     rolling_var_2d,
 )
 
@@ -46,16 +48,6 @@ def _broadcast_1d(vec: np.ndarray, template: pd.DataFrame) -> pd.DataFrame:
 def _safe_div_arr(num: np.ndarray, denom: np.ndarray, eps: float = 1e-12) -> np.ndarray:
     with np.errstate(invalid="ignore", divide="ignore"):
         out = np.where(np.isfinite(denom) & (np.abs(denom) > eps), num / denom, np.nan)
-    return out
-
-
-def _shift_2d(arr: np.ndarray, periods: int = 1) -> np.ndarray:
-    n_rows, n_cols = arr.shape
-    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    if periods <= 0:
-        return arr.copy()
-    if periods < n_rows:
-        out[periods:] = arr[:-periods]
     return out
 
 
@@ -85,12 +77,6 @@ def _rolling_mean_2d(
     arr: np.ndarray, window: int, min_periods: int | None = None
 ) -> np.ndarray:
     return rolling_mean_2d(arr, window=window, min_periods=min_periods)
-
-
-def _rolling_sum_2d(
-    arr: np.ndarray, window: int, min_periods: int | None = None
-) -> np.ndarray:
-    return rolling_sum_2d(arr, window=window, min_periods=min_periods)
 
 
 def _rolling_var_2d(

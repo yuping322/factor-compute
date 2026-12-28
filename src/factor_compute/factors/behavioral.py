@@ -104,10 +104,10 @@ def _chip_turnover_z(turnover: pd.DataFrame) -> pd.DataFrame:
 
 def _chip_cost_depth(close: pd.DataFrame, high: pd.DataFrame, low: pd.DataFrame) -> pd.DataFrame:
     h = high.reindex_like(close).to_numpy(dtype=np.float64)
-    l = low.reindex_like(close).to_numpy(dtype=np.float64)
+    low_value = low.reindex_like(close).to_numpy(dtype=np.float64)
     c = close.to_numpy(dtype=np.float64)
     with np.errstate(invalid="ignore", divide="ignore"):
-        hl = np.where(c > 0, (h - l) / c, np.nan)
+        hl = np.where(c > 0, (h - low_value) / c, np.nan)
     val = rolling_mean_2d(hl, 20, min_periods=10)
     return pd.DataFrame(val, index=close.index, columns=close.columns)
 

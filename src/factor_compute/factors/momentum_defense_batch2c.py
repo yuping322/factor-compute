@@ -1246,11 +1246,11 @@ def _capital_gain_overhang(
 def _corwin_schultz_spread(high: pd.DataFrame, low: pd.DataFrame) -> pd.DataFrame:
     """Corwin & Schultz (2012) high-low bid-ask spread estimator (20-day mean)."""
     h = high.where(high > 0)
-    l = low.where(low > 0)
-    hl_ratio = np.log(safe_div(h, l))
+    low_value = low.where(low > 0)
+    hl_ratio = np.log(safe_div(h, low_value))
     beta = hl_ratio**2 + hl_ratio.shift(1) ** 2
     h2 = np.maximum(h, h.shift(1))
-    l2 = np.minimum(l, l.shift(1))
+    l2 = np.minimum(low_value, low_value.shift(1))
     gamma = np.log(safe_div(h2, l2)) ** 2
     denom = 3.0 - 2.0 * np.sqrt(2.0)
     alpha = (np.sqrt(2.0 * beta) - np.sqrt(beta)) / denom - np.sqrt(gamma / denom)

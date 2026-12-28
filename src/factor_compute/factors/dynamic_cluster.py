@@ -10,38 +10,12 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from numpy.lib.stride_tricks import sliding_window_view
+
+from factor_compute.factors._panel_ops import rolling_sum_2d as _rolling_sum_2d
 
 from ..model import FactorSpec
 from ._panel_ops import rolling_mean_2d, rolling_std_2d
 from ._shared import _simple_returns
-
-
-def _rolling_sum_2d(values: np.ndarray, window: int, min_periods: int) -> np.ndarray:
-    """Strictly causal 2D rolling sum via NumPy sliding_window_view."""
-    arr = np.asarray(values, dtype=np.float64)
-    n_rows, n_cols = arr.shape
-    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    if n_rows == 0 or window <= 0:
-        return out
-    if n_rows >= window:
-        n_win = n_rows - window + 1
-        step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
-        for s0 in range(0, n_win, step):
-            s1 = min(n_win, s0 + step)
-            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
-            fin = np.isfinite(win)
-            cnt = np.sum(fin, axis=2)
-            s = np.sum(np.where(fin, win, 0.0), axis=2)
-            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_periods, s, np.nan)
-    if min_periods < window:
-        for t in range(min(window - 1, n_rows)):
-            sub = arr[: t + 1]
-            fin = np.isfinite(sub)
-            cnt = np.sum(fin, axis=0)
-            s = np.sum(np.where(fin, sub, 0.0), axis=0)
-            out[t] = np.where(cnt >= min_periods, s, np.nan)
-    return out
 
 
 def _as_df(arr: np.ndarray, ref: pd.DataFrame) -> pd.DataFrame:

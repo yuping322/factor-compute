@@ -7,8 +7,6 @@ factor runtime remains usable with in-memory panels and other providers.
 
 from __future__ import annotations
 
-import json
-import os
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Literal
@@ -936,17 +934,15 @@ class QDataPanelProvider(PanelProvider):
         root = Path(root).expanduser()
         if root.name in {"snapshots", "market_data"}:
             root = root.parent
-        if snapshot == "latest":
-            snapshot = os.environ.get("QDATA_SNAPSHOT_ID", "").strip() or "latest"
-        if snapshot == "latest":
-            snapshot = (root / "snapshots" / "CURRENT").read_text(encoding="utf-8").strip()
-        if not snapshot or snapshot == "latest" or Path(snapshot).name != snapshot:
-            raise RuntimeError(f"Invalid qdata snapshot id: {snapshot!r}")
-        manifest = root / "snapshots" / f"{snapshot}.json"
-        state = json.loads(manifest.read_text(encoding="utf-8"))
-        if (state.get("snapshot_id") != snapshot or state.get("status") != "COMMITTED"
-                or not state.get("partitions")):
-            raise RuntimeError(f"Invalid qdata publication: {manifest}")
+        from qdata.api.publication import publication
+
+        try:
+            manifest = publication(root, snapshot)
+        except ValueError as exc:
+            raise RuntimeError(str(exc)) from exc
+        if manifest is None:
+            raise FileNotFoundError(root / "snapshots" / "CURRENT")
+        snapshot = manifest.stem
 
         return cls(
             open_client(root, snapshot=snapshot),

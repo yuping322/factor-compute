@@ -540,11 +540,11 @@ def _compute_intraday_high_low_ratio(high: pd.DataFrame, low: pd.DataFrame) -> p
 def _compute_open_to_high_low(
     open_: pd.DataFrame, high: pd.DataFrame, low: pd.DataFrame
 ) -> pd.DataFrame:
-    o, h, l = _to_f64(open_), _to_f64_like(high, open_), _to_f64_like(low, open_)
-    rng = h - l
-    finite = np.isfinite(o) & np.isfinite(h) & np.isfinite(l)
+    o, h, low_value = _to_f64(open_), _to_f64_like(high, open_), _to_f64_like(low, open_)
+    rng = h - low_value
+    finite = np.isfinite(o) & np.isfinite(h) & np.isfinite(low_value)
     with np.errstate(divide="ignore", invalid="ignore"):
-        pos = np.where(finite, np.where(np.abs(rng) > 1e-12, (o - l) / rng, 0.5), np.nan)
+        pos = np.where(finite, np.where(np.abs(rng) > 1e-12, (o - low_value) / rng, 0.5), np.nan)
     return _wrap(pos, open_)
 
 
@@ -720,8 +720,8 @@ def _compute_intraday_reversal(close: pd.DataFrame) -> pd.DataFrame:
 def _compute_midday_return(
     close: pd.DataFrame, high: pd.DataFrame, low: pd.DataFrame
 ) -> pd.DataFrame:
-    c, h, l = _to_f64(close), _to_f64_like(high, close), _to_f64_like(low, close)
-    mid = 0.5 * (h + l)
+    c, h, low_value = _to_f64(close), _to_f64_like(high, close), _to_f64_like(low, close)
+    mid = 0.5 * (h + low_value)
     return _wrap(_safe_div_arr(c - mid, mid), close)
 
 
@@ -904,7 +904,7 @@ def _compute_theme_temp_composite(
     close: pd.DataFrame,
     volume: pd.DataFrame,
 ) -> pd.DataFrame:
-    o, h, l, c, v = (
+    o, h, low_value, c, v = (
         _to_f64_like(open_, close),
         _to_f64_like(high, close),
         _to_f64_like(low, close),
@@ -923,18 +923,18 @@ def _compute_theme_temp_composite(
     )
     ar = _safe_div_arr(
         _rolling_sum_arr(h - o, 26, min_periods=10),
-        _rolling_sum_arr(o - l, 26, min_periods=10),
+        _rolling_sum_arr(o - low_value, 26, min_periods=10),
     )
     br = _safe_div_arr(
         _rolling_sum_arr(np.maximum(0.0, h - prev_c), 26, min_periods=10),
-        _rolling_sum_arr(np.maximum(0.0, prev_c - l), 26, min_periods=10),
+        _rolling_sum_arr(np.maximum(0.0, prev_c - low_value), 26, min_periods=10),
     )
-    clv = _safe_div_arr((c - l) - (h - c), h - l)
+    clv = _safe_div_arr((c - low_value) - (h - c), h - low_value)
     cmf_20 = _safe_div_arr(
         _rolling_sum_arr(clv * v, 20, min_periods=10),
         _rolling_sum_arr(v, 20, min_periods=10),
     )
-    body_ratio = _safe_div_arr(c - o, h - l)
+    body_ratio = _safe_div_arr(c - o, h - low_value)
     out = _portfolio_composite_rank(
         [
             (psy, False),
@@ -1366,7 +1366,7 @@ def _compute_v34a_simple(
     turnover_rate: pd.DataFrame,
     large_net_inflow: pd.DataFrame,
 ) -> pd.DataFrame:
-    c, h, l, v = (
+    c, h, low_value, v = (
         _to_f64(close),
         _to_f64_like(high, close),
         _to_f64_like(low, close),
@@ -1378,7 +1378,7 @@ def _compute_v34a_simple(
         _to_f64_like(large_net_inflow, close),
     )
     ts_corr = _rolling_corr_arr(c, v, window=10, min_periods=5)
-    narrow = _rolling_mean_arr(_safe_div_arr(h - l, c), window=20, min_periods=10)
+    narrow = _rolling_mean_arr(_safe_div_arr(h - low_value, c), window=20, min_periods=10)
     ts_mean = _rolling_mean_arr(c, window=60, min_periods=20)
     ts_std = _rolling_std_arr(c, window=60, ddof=0, min_periods=20)
     llr = _safe_div_arr(c - ts_mean, ts_std)
@@ -1614,8 +1614,8 @@ def _compute_alpha191_120(
     low: pd.DataFrame,
     volume: pd.DataFrame,
 ) -> pd.DataFrame:
-    o, h, l, v = _to_f64(open_), _to_f64_like(high, open_), _to_f64_like(low, open_), _to_f64_like(volume, open_)
-    typical = 0.5 * (h + l)
+    o, h, low_value, v = _to_f64(open_), _to_f64_like(high, open_), _to_f64_like(low, open_), _to_f64_like(volume, open_)
+    typical = 0.5 * (h + low_value)
     sum_typ = _rolling_sum_arr(typical, window=20, min_periods=20)
     mean_v60 = _rolling_mean_arr(v, window=60, min_periods=60)
     sum_mv = _rolling_sum_arr(mean_v60, window=20, min_periods=20)

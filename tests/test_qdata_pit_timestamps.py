@@ -315,7 +315,9 @@ def test_derived_balance_sheet_preserves_nan_and_growth_uses_abs_prev() -> None:
         "fundamental.operating_cash_flow": loss_to_smaller_loss,
         "pit.financing_cf": loss_to_smaller_loss,
     }
-    loader = lambda ref: store[ref]
+
+    def loader(ref):
+        return store[ref]
 
     for ref in (
         "fundamental.net_debt",

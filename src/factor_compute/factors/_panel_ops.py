@@ -330,21 +330,21 @@ def _chip_single_stock(
     for t in range(n):
         c = close[t]
         h = high[t]
-        l = low[t]
+        low_value = low[t]
         tr = turnover[t]
         if not (np.isfinite(c) and c > 0):
             continue
         if not np.isfinite(h) or h < c:
             h = c
-        if not np.isfinite(l) or l <= 0 or l > c:
-            l = c
+        if not np.isfinite(low_value) or low_value <= 0 or low_value > c:
+            low_value = c
         if not np.isfinite(tr) or tr <= 0:
             tr = 0.01
         tr = min(max(tr, 0.0005), 0.95)
 
-        if h > l + 1e-8:
-            mid = 0.5 * (h + l)
-            left = np.where((grid >= l) & (grid <= mid), (grid - l) / max(mid - l, 1e-8), 0.0)
+        if h > low_value + 1e-8:
+            mid = 0.5 * (h + low_value)
+            left = np.where((grid >= low_value) & (grid <= mid), (grid - low_value) / max(mid - low_value, 1e-8), 0.0)
             right = np.where((grid > mid) & (grid <= h), (h - grid) / max(h - mid, 1e-8), 0.0)
             pdf = left + right
         else:
@@ -451,15 +451,15 @@ def compute_chip_panels(
                     if not np.any(ok):
                         continue
                     h = np.where(np.isfinite(hh[t]) & (hh[t] >= c), hh[t], c)
-                    l = np.where(np.isfinite(ll[t]) & (ll[t] > 0) & (ll[t] <= c), ll[t], c)
+                    low_value = np.where(np.isfinite(ll[t]) & (ll[t] > 0) & (ll[t] <= c), ll[t], c)
                     tr = np.where(np.isfinite(tt[t]) & (tt[t] > 0), tt[t], 0.01)
                     tr = np.clip(tr, 0.0005, 0.95)
 
                     c_col = c[:, None]
                     h_col = h[:, None]
-                    l_col = l[:, None]
+                    l_col = low_value[:, None]
                     mid_col = 0.5 * (h_col + l_col)
-                    spread_ok = (h > l + 1e-8)
+                    spread_ok = (h > low_value + 1e-8)
 
                     d_left = np.maximum(mid_col - l_col, 1e-8)
                     d_right = np.maximum(h_col - mid_col, 1e-8)
@@ -530,3 +530,18 @@ def compute_chip_panels(
     while len(_CHIP_PANEL_CACHE) > _CHIP_CACHE_MAX:
         _CHIP_PANEL_CACHE.popitem(last=False)
     return result
+
+
+def shift_2d(values: np.ndarray, periods: int = 1) -> np.ndarray:
+    """Lag rows without wrapping. Nonpositive legacy lags preserve the input."""
+    if periods <= 0:
+        return values.copy()
+    out = np.full_like(values, np.nan, dtype=np.float64)
+    if periods < values.shape[0]:
+        out[periods:] = values[:-periods]
+    return out
+
+
+def rolling_sum_partial_2d(values: np.ndarray, window: int, min_periods: int = 1) -> np.ndarray:
+    """Compatibility for panels whose warm-up starts with the first finite value."""
+    return rolling_sum_2d(values, window, min_periods)

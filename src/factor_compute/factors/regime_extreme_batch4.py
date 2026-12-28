@@ -15,6 +15,7 @@ from factor_compute.factors._panel_ops import (
     rolling_min_2d,
     rolling_std_2d,
 )
+from factor_compute.factors._panel_ops import shift_2d as _shift_2d
 from factor_compute.model import FactorSpec
 
 
@@ -24,15 +25,6 @@ def _arr(df: pd.DataFrame) -> np.ndarray:
 
 def _wrap(arr: np.ndarray, ref: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(arr, index=ref.index, columns=ref.columns)
-
-
-def _shift_2d(a: np.ndarray, n: int) -> np.ndarray:
-    out = np.full_like(a, np.nan, dtype=np.float64)
-    if n <= 0:
-        return a.copy()
-    if n < a.shape[0]:
-        out[n:] = a[:-n]
-    return out
 
 
 def _daily_returns(c: np.ndarray) -> np.ndarray:

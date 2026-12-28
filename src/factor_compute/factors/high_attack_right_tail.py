@@ -19,6 +19,9 @@ import numpy as np
 import pandas as pd
 from numpy.lib.stride_tricks import sliding_window_view
 
+from factor_compute.factors._panel_ops import rolling_sum_2d as _rolling_sum_2d
+from factor_compute.factors._panel_ops import shift_2d as _shift_2d
+
 from ..model import FactorSpec
 from ._panel_ops import rolling_mean_2d
 
@@ -73,14 +76,6 @@ def _to_np(df: pd.DataFrame) -> np.ndarray:
     return np.where(np.isfinite(arr), arr, np.nan)
 
 
-def _shift_2d(arr: np.ndarray, periods: int) -> np.ndarray:
-    out = np.full_like(arr, np.nan, dtype=np.float64)
-    if periods <= 0 or periods >= arr.shape[0]:
-        return out if periods > 0 else arr.copy()
-    out[periods:] = arr[:-periods]
-    return out
-
-
 def _ffill_2d(arr: np.ndarray, limit: int | None = None) -> np.ndarray:
     """Strictly causal forward fill along axis=0 with optional max step limit."""
     n_rows, n_cols = arr.shape
@@ -101,32 +96,6 @@ def _ffill_2d(arr: np.ndarray, limit: int | None = None) -> np.ndarray:
         else:
             fill_mask = (~fin) & has_val & (age <= limit)
         out[t] = np.where(fill_mask, last, cur)
-    return out
-
-
-def _rolling_sum_2d(values: np.ndarray, window: int, min_periods: int) -> np.ndarray:
-    arr = np.asarray(values, dtype=np.float64)
-    n_rows, n_cols = arr.shape
-    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    if n_rows == 0 or window <= 0:
-        return out
-    if n_rows >= window:
-        n_win = n_rows - window + 1
-        step = max(1, int(32_000_000 // max(1, n_cols * window * 8)))
-        for s0 in range(0, n_win, step):
-            s1 = min(n_win, s0 + step)
-            win = sliding_window_view(arr[s0 : s1 + window - 1], window, axis=0)
-            fin = np.isfinite(win)
-            cnt = np.sum(fin, axis=2)
-            s = np.sum(np.where(fin, win, 0.0), axis=2)
-            out[window - 1 + s0 : window - 1 + s1] = np.where(cnt >= min_periods, s, np.nan)
-    if min_periods < window:
-        for t in range(min(window - 1, n_rows)):
-            sub = arr[: t + 1]
-            fin = np.isfinite(sub)
-            cnt = np.sum(fin, axis=0)
-            s = np.sum(np.where(fin, sub, 0.0), axis=0)
-            out[t] = np.where(cnt >= min_periods, s, np.nan)
     return out
 
 
@@ -248,7 +217,7 @@ def _ha_unclosed_gap_solidbar(
 ) -> pd.DataFrame:
     o = _to_np(open_)
     h = _to_np(high)
-    l = _to_np(low)
+    low_value = _to_np(low)
     c = _to_np(close)
 
     prev_c = _shift_2d(c, 1)
@@ -259,10 +228,10 @@ def _ha_unclosed_gap_solidbar(
 
     is_big_gap = (gap_up >= 0.02) & (c > o)
     gap_lvl = _ffill_2d(np.where(is_big_gap, o, np.nan), limit=20)
-    min_low_10 = rolling_min_2d(l, 10, min_periods=3)
+    min_low_10 = rolling_min_2d(low_value, 10, min_periods=3)
     unclosed = np.isfinite(gap_lvl) & np.isfinite(min_low_10) & (min_low_10 >= gap_lvl * 0.97)
 
-    span = h - l
+    span = h - low_value
     v_bar = np.isfinite(c) & np.isfinite(o) & np.isfinite(span) & (span > 1e-12)
     bar_solid = np.full_like(c, np.nan)
     np.divide(c - o, span, out=bar_solid, where=v_bar)
@@ -460,7 +429,6 @@ def _ha_margin_clean_accel(
     )
     gate = crowd_ok & (bal_chg > 0.0) & (nb_20 > 0.0)
     return _as_df(_rank_2d(np.where(gate, raw, np.nan)), close)
-
 
 
 def _ha_mainline_follower_revgrowth(

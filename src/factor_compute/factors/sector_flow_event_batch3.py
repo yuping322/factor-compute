@@ -13,6 +13,8 @@ import numpy as np
 import pandas as pd
 from numpy.lib.stride_tricks import sliding_window_view
 
+from factor_compute.factors._panel_ops import shift_2d
+
 from ..model import FactorSpec
 from ._panel_ops import _row_chunk_size
 
@@ -38,13 +40,9 @@ def _safe_div_arr(a: np.ndarray, b: np.ndarray, eps: float = 1e-12) -> np.ndarra
 
 
 def _shift_2d(arr: np.ndarray, periods: int) -> np.ndarray:
-    n_rows, n_cols = arr.shape
-    out = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
-    if periods == 0:
-        out[:] = arr
-    elif 0 < periods < n_rows:
-        out[periods:] = arr[:-periods]
-    return out
+    if periods <= 0:
+        return arr.copy() if periods == 0 else np.full_like(arr, np.nan, dtype=np.float64)
+    return shift_2d(arr, periods)
 
 
 def _pct_change_2d(arr: np.ndarray, periods: int) -> np.ndarray:

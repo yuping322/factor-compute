@@ -13,6 +13,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from factor_compute.factors._panel_ops import rolling_sum_2d as _rolling_sum_2d
+
 from ..model import FactorSpec
 
 # ---------------------------------------------------------------------------
@@ -57,22 +59,6 @@ def _rolling_mean_2d(arr: np.ndarray, window: int, min_periods: int | None = Non
         with np.errstate(invalid="ignore", divide="ignore"):
             total = np.where(valid, win, 0.0).sum(axis=0)
             out[t] = np.where(cnt >= mp, total / cnt, np.nan)
-    return out
-
-
-def _rolling_sum_2d(arr: np.ndarray, window: int, min_periods: int | None = None) -> np.ndarray:
-    t_len, n_cols = arr.shape
-    mp = window if min_periods is None else min_periods
-    out = np.full((t_len, n_cols), np.nan, dtype=float)
-    if t_len == 0 or window <= 0:
-        return out
-    for t in range(t_len):
-        s = max(0, t - window + 1)
-        win = arr[s : t + 1]
-        valid = np.isfinite(win)
-        cnt = valid.sum(axis=0)
-        total = np.where(valid, win, 0.0).sum(axis=0)
-        out[t] = np.where(cnt >= mp, total, np.nan)
     return out
 
 

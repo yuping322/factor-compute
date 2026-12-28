@@ -90,9 +90,9 @@ def _amount_rank_std_20d(amount: pd.DataFrame) -> pd.DataFrame:
 
 def _price_structure_5d(high: pd.DataFrame, low: pd.DataFrame, close: pd.DataFrame) -> pd.DataFrame:
     h = np.asarray(high.to_numpy(dtype=np.float64), dtype=np.float64)
-    l = np.asarray(low.to_numpy(dtype=np.float64), dtype=np.float64)
+    low_value = np.asarray(low.to_numpy(dtype=np.float64), dtype=np.float64)
     c = np.asarray(close.to_numpy(dtype=np.float64), dtype=np.float64)
-    rel_range = (h - l) / (c + 0.01)
+    rel_range = (h - low_value) / (c + 0.01)
     return _as_df(-rolling_mean_2d(rel_range, 5, min_periods=5), close)
 
 
