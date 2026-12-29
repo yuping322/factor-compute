@@ -225,7 +225,7 @@ def test_independent_numerical_reference_core_families() -> None:
     c = pd.DataFrame(50.0 * np.exp(np.cumsum(rng.normal(0.0, 0.02, (60, 4)), axis=0)), index=dates, columns=cols)
     o = c.shift(1).bfill() * (1.0 + rng.normal(0.0, 0.005, (60, 4)))
     h = np.maximum(o, c) * (1.0 + rng.uniform(0.005, 0.02, (60, 4)))
-    l = np.minimum(o, c) * (1.0 - rng.uniform(0.005, 0.02, (60, 4)))
+    low_panel = np.minimum(o, c) * (1.0 - rng.uniform(0.005, 0.02, (60, 4)))
     v = pd.DataFrame(rng.lognormal(12.0, 0.3, (60, 4)), index=dates, columns=cols)
 
     # Momentum 20
@@ -239,13 +239,13 @@ def test_independent_numerical_reference_core_families() -> None:
     np.testing.assert_allclose(got_vol20.iloc[21:].to_numpy(), ref_vol20.iloc[21:].to_numpy(), rtol=1e-8)
 
     # Parkinson volatility 20
-    got_pk20 = CATALOG.get("parkinson_vol_20").compute(high=h, low=l)
-    ref_pk20 = np.sqrt((np.log(h / l) ** 2).rolling(20).mean() / (4.0 * np.log(2.0)) * 252.0)
+    got_pk20 = CATALOG.get("parkinson_vol_20").compute(high=h, low=low_panel)
+    ref_pk20 = np.sqrt((np.log(h / low_panel) ** 2).rolling(20).mean() / (4.0 * np.log(2.0)) * 252.0)
     np.testing.assert_allclose(got_pk20.iloc[20:].to_numpy(), ref_pk20.iloc[20:].to_numpy(), rtol=1e-8)
 
     # Garman-Klass volatility 20
-    got_gk20 = CATALOG.get("garman_klass_vol_20").compute(open_=o, high=h, low=l, close=c)
-    gk_bar = 0.5 * (np.log(h / l) ** 2) - (2.0 * np.log(2.0) - 1.0) * (np.log(c / o) ** 2)
+    got_gk20 = CATALOG.get("garman_klass_vol_20").compute(open_=o, high=h, low=low_panel, close=c)
+    gk_bar = 0.5 * (np.log(h / low_panel) ** 2) - (2.0 * np.log(2.0) - 1.0) * (np.log(c / o) ** 2)
     ref_gk20 = np.sqrt(gk_bar.rolling(20).mean().clip(lower=0.0) * 252.0)
     np.testing.assert_allclose(got_gk20.iloc[20:].to_numpy(), ref_gk20.iloc[20:].to_numpy(), rtol=1e-8)
 
@@ -258,3 +258,10 @@ def test_independent_numerical_reference_core_families() -> None:
     got_a006 = CATALOG.get("alpha101_006").compute(open_=o, volume=v)
     ref_a006 = -1.0 * o.rolling(10).corr(v)
     np.testing.assert_allclose(got_a006.iloc[10:].to_numpy(), ref_a006.iloc[10:].to_numpy(), rtol=1e-7)
+
+
+def test_chip_cache_uses_callers_timezone():
+    close = pd.DataFrame({"A": np.arange(1., 31.)}, index=pd.date_range("2026-01-01 21:00", periods=30, tz="UTC"))
+    for panel in (close, close.tz_convert("Asia/Shanghai")):
+        result = compute_chip_panels(panel, panel * 1.05, panel * .95, panel * 0 + .01)
+        assert result["chip_asr"].index.equals(panel.index)

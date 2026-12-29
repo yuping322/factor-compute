@@ -428,3 +428,61 @@ def test_qdata_non_stock_tables_omit_instruments_and_broadcast_universe(monkeypa
         prov.load("event.announcement_count", "2024-01-02", "2024-01-03", 0)
     with pytest.raises(QDataProviderError, match="allow_static_industry"):
         prov.load("industry.sw_l1", "2024-01-02", "2024-01-03", 0)
+
+
+def test_integer_publication_is_not_epoch_time():
+    frame = pd.DataFrame({"symbol": ["A"], "report_date": [20241231], "pub_date": [20250110], "value": [42]})
+    panel = _as_of_panel(frame, value_field="value", date_field="report_date",
+                         evaluation_dates=pd.date_range("2025-01-09", periods=2),
+                         instruments=["A"], require_published=True)
+    assert panel["A"].isna().tolist() == [True, False]
+
+
+@pytest.mark.parametrize("cutoff", ["NaT", "", pd.NaT])
+def test_explicit_invalid_cutoff_is_rejected(cutoff):
+    from factor_compute.execution.validation import validate_point_in_time
+
+    with pytest.raises(ValueError, match="as_of"):
+        validate_point_in_time(pd.DataFrame(index=pd.date_range("2026-01-01", periods=1)), as_of=cutoff)
+
+
+def test_compact_integer_dates_across_disclosure_paths(tmp_path):
+    from factor_compute.parquet_tushare_provider import ParquetStorePanelProvider
+
+    symbol = "000001.SZ"
+    dates = [20250417, 20250418, 20250421]
+    report = {"symbol": [symbol], "report_date": [20250331]}
+    tables = {
+        "stock_daily": pd.DataFrame({"date": dates, "symbol": symbol, "close": 10.0}),
+        "financial_income": pd.DataFrame(
+            {**report, "pub_date": [20250418], "net_profit": [42.0], "report_type": ["1"]}
+        ),
+        "audit_opinion": pd.DataFrame(
+            {**report, "announce_date": [20250418], "opinion_type": ["标准无保留意见"]}
+        ),
+        "repurchase": pd.DataFrame(
+            {"symbol": [symbol], "announce_date": [20250419], "repurchase_amount": [12.0]}
+        ),
+        "industry": pd.DataFrame({
+            "symbol": [symbol], "industry_l1": ["X"], "in_date": [20250417],
+            "pub_date": [20250418], "out_date": [20250421],
+        }),
+    }
+    for name, table in tables.items():
+        table.to_parquet(tmp_path / f"{name}.parquet")
+    tables["trading_calendar"] = pd.DataFrame(
+        {"date": dates, "is_trading_day": True, "fetch_date": 20250421}
+    )
+    qdata, _ = _make_stub_provider(tables)
+    parquet = ParquetStorePanelProvider(tmp_path, instruments=(symbol,))
+    for provider in (qdata, parquet):
+        for ref, expected in {
+            "daily.close": [10.0, 10.0, 10.0],
+            "fundamental.net_profit_quarterly": [np.nan, 42.0, 42.0],
+            "event.audit_opinion": [np.nan, 1.0, 1.0],
+            "event.repurchase_flow": [0.0, 0.0, 12.0],
+        }.items():
+            values = provider.load(ref, "2025-04-17", "2025-04-21", 0)[symbol]
+            np.testing.assert_allclose(values, expected, equal_nan=True)
+        industry = provider.load("industry.sw_l1", "2025-04-17", "2025-04-21", 0)[symbol]
+        assert industry.fillna("-").tolist() == ["-", "X", "-"]

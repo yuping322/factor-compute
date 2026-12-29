@@ -68,6 +68,7 @@ from .qdata_provider import (
     _limit_flags,
     _market_total,
     _PeriodMode,
+    _provider_dates,
     _safe_div,
     compute_derived_financial_panel,
 )
@@ -99,10 +100,10 @@ def _resolve_pub_date(df: pd.DataFrame, table: str) -> pd.DataFrame:
 
     Never falls back to ``report_date`` / ``end_date`` to prevent lookahead leaks.
     """
-    if "pub_date" in df.columns and pd.to_datetime(df["pub_date"], errors="coerce").notna().any():
+    if "pub_date" in df.columns and _provider_dates(df["pub_date"]).notna().any():
         return df
     for col in ("ann_date", "announce_date"):
-        if col in df.columns and pd.to_datetime(df[col], errors="coerce").notna().any():
+        if col in df.columns and _provider_dates(df[col]).notna().any():
             out = df.copy()
             out["pub_date"] = df[col]
             return out
@@ -223,7 +224,7 @@ class ParquetStorePanelProvider(PanelProvider):
         if self._base_dates is not None and self._base_symbols is not None:
             return self._base_dates, self._base_symbols
         daily = self._read_table("stock_daily")
-        dates = pd.DatetimeIndex(sorted(pd.to_datetime(daily["date"]).dropna().unique()))
+        dates = pd.DatetimeIndex(sorted(_provider_dates(daily["date"]).dropna().unique()))
         if self.instruments:
             syms = list(dict.fromkeys(self.instruments))
         else:
@@ -251,7 +252,7 @@ class ParquetStorePanelProvider(PanelProvider):
         sub = df.loc[:, ["symbol", date_field, value_field]].copy()
         sub["symbol"] = sub["symbol"].astype(str)
         sub = sub.loc[sub["symbol"].isin(set(syms))]
-        sub[date_field] = pd.to_datetime(sub[date_field], errors="coerce")
+        sub[date_field] = _provider_dates(sub[date_field])
         sub = sub.dropna(subset=[date_field])
         if agg == "sum":
             sub = sub.groupby([date_field, "symbol"], as_index=False)[value_field].sum()
@@ -320,7 +321,7 @@ class ParquetStorePanelProvider(PanelProvider):
                     raw_none = raw_all.loc[raw_all["adjust"] == "none"]
                     if not raw_none.empty:
                         raw_sub = raw_none.loc[:, ["date", "symbol", "close"]].copy()
-                        raw_sub["date"] = pd.to_datetime(raw_sub["date"], errors="coerce")
+                        raw_sub["date"] = _provider_dates(raw_sub["date"])
                         raw_sub["symbol"] = raw_sub["symbol"].astype(str)
                         raw_sub["close"] = pd.to_numeric(raw_sub["close"], errors="coerce")
                         raw_sub = raw_sub.dropna(subset=["date"]).drop_duplicates(
@@ -558,7 +559,7 @@ class ParquetStorePanelProvider(PanelProvider):
             df = self._read_table("restricted_release").copy()
             col = _EVENT_FIELDS[reference]
             df = _resolve_pub_date(df, "restricted_release")
-            df["pub_date"] = pd.to_datetime(df["pub_date"], errors="coerce")
+            df["pub_date"] = _provider_dates(df["pub_date"])
             df["_eff_date"] = df["pub_date"]
             return _as_of_panel(
                 df,

@@ -582,13 +582,15 @@ def _as_of_string_panel(
     syms = list(dict.fromkeys(str(s) for s in instruments))
     data = frame.copy()
     data["symbol"] = data["symbol"].astype(str)
+    if syms:
+        data = data.loc[data["symbol"].isin(syms)]
     # Both effective membership and disclosure must have arrived.
     keys = [key for key in ("pub_date", "in_date", "entry_date", "effective_date") if key in data]
     if "date" in data and not (set(keys) - {"pub_date"}):
         keys.append("date")
     if not keys:
         keys = [date_field]
-    timestamps = data[keys].apply(pd.to_datetime, errors="coerce")
+    timestamps = data[keys].apply(_provider_dates)
     data["_start"] = timestamps.max(axis=1, skipna=False)
     effective = [key for key in keys if key != "pub_date"]
     data["_effective"] = timestamps[effective].max(axis=1) if effective else data["_start"]
@@ -605,7 +607,7 @@ def _as_of_string_panel(
         visible = group.set_index("_start").reindex(evaluation_dates, method="ffill")
         values = visible[value_field]
         if "out_date" in visible:
-            until = pd.to_datetime(visible["out_date"], errors="coerce")
+            until = _provider_dates(visible["out_date"])
             values = values.mask(until <= evaluation_dates)
         result[symbol] = values
     return result
@@ -678,7 +680,7 @@ def _announcement_panel(
     if not required.issubset(frame.columns) or calendar.empty:
         raise QDataProviderError(f"Missing event fields or trading calendar for {field}")
     data = frame.loc[frame["symbol"].isin(instruments)].copy() if instruments else frame.copy()
-    data["announce_date"] = pd.to_datetime(data["announce_date"], errors="coerce")
+    data["announce_date"] = _provider_dates(data["announce_date"])
     if data["announce_date"].isna().any():
         raise QDataProviderError(f"Missing announcement timestamp for {field}")
     data = data.loc[data["announce_date"] <= calendar[-1]].copy()
@@ -763,8 +765,10 @@ def _compute_pit_period_frame(
     if missing:
         raise QDataProviderError(f"qdata PIT panel is missing columns: {sorted(missing)}")
     work = frame.loc[:, cols].copy()
+    if work.empty:
+        return work
     for key in ("report_date", "pub_date"):
-        work[key] = pd.to_datetime(work[key], errors="coerce")
+        work[key] = _provider_dates(work[key])
     work = work.dropna(subset=cols[:3])
     work["symbol"] = work["symbol"].astype(str)
     work[value_field] = pd.to_numeric(work[value_field], errors="coerce").astype(float)
@@ -1318,7 +1322,7 @@ class QDataPanelProvider(PanelProvider):
                 raise QDataProviderError(f"qdata has no evaluation dates in range=({start!r}, {end!r})")
             date_field = "date" if "date" in frame.columns else "report_date"
             dates = pd.DatetimeIndex(
-                sorted(pd.to_datetime(frame[date_field], errors="coerce").dropna().unique())
+                sorted(_provider_dates(frame[date_field]).dropna().unique())
             )
         if query_start is not None:
             dates = dates[dates >= pd.Timestamp(query_start)]
@@ -1364,7 +1368,7 @@ class QDataPanelProvider(PanelProvider):
         fill_value: float | None = None,
     ) -> pd.DataFrame:
         data = frame.copy()
-        data[date_field] = pd.to_datetime(data[date_field], errors="coerce")
+        data[date_field] = _provider_dates(data[date_field])
         data["symbol"] = data["symbol"].astype(str)
         data = data.dropna(subset=[date_field, "symbol"])
         if syms:
@@ -1447,7 +1451,7 @@ class QDataPanelProvider(PanelProvider):
             sub = frame.loc[frame["indicator"] == col, ["date", "value"]].copy()
             if sub.empty:
                 raise QDataProviderError(f"macro_series has no indicator {col!r}")
-            sub["date"] = pd.to_datetime(sub["date"], errors="coerce")
+            sub["date"] = _provider_dates(sub["date"])
             series = sub.dropna(subset=["date"]).set_index("date")["value"]
         else:
             frame = self._query_frame(
@@ -1461,7 +1465,7 @@ class QDataPanelProvider(PanelProvider):
             if col not in frame.columns:
                 raise QDataProviderError(f"qdata dataset {dataset!r} missing column {col!r}")
             sub = frame.loc[:, ["date", col]].copy()
-            sub["date"] = pd.to_datetime(sub["date"], errors="coerce")
+            sub["date"] = _provider_dates(sub["date"])
             series = sub.dropna(subset=["date"]).set_index("date")[col]
         eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame, broadcast_universe=True)
         return self._broadcast_series(series, eval_dates, syms)
@@ -1505,7 +1509,7 @@ class QDataPanelProvider(PanelProvider):
         )
         eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame)
         data = frame.copy()
-        data["date"] = pd.to_datetime(data["date"], errors="coerce")
+        data["date"] = _provider_dates(data["date"])
         data["symbol"] = data["symbol"].astype(str)
         data[val_col] = pd.to_numeric(data[val_col], errors="coerce")
         data = data.dropna(subset=["date", "symbol"])
@@ -1546,7 +1550,7 @@ class QDataPanelProvider(PanelProvider):
             )
             eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame, broadcast_universe=True)
             sub = frame.copy()
-            sub["date"] = pd.to_datetime(sub["date"], errors="coerce")
+            sub["date"] = _provider_dates(sub["date"])
             series = sub.dropna(subset=["date"]).set_index("date")["north_money"]
             return self._broadcast_series(series, eval_dates, syms)
         return self._load_dated_panel("north_holdings", _NORTHBOUND_FIELDS[reference], start, end, lookback)
@@ -1686,7 +1690,7 @@ class QDataPanelProvider(PanelProvider):
                 require_complete=False,
             )
             data = frame.copy()
-            data["pub_date"] = data["announce_date"]
+            data["pub_date"] = _provider_dates(data["announce_date"])
             data["score"] = _encode_audit_opinion(data["opinion_type"])
             eval_dates = self._evaluation_dates(query_start, end, data)
             return _as_of_panel(
@@ -1741,8 +1745,8 @@ class QDataPanelProvider(PanelProvider):
                 require_complete=False,
             )
             data = frame.copy()
-            ann_dt = pd.to_datetime(data["announce_date"], errors="coerce") if "announce_date" in data.columns else pd.Series(pd.NaT, index=data.index)
-            rel_dt = pd.to_datetime(data["release_date"], errors="coerce")
+            ann_dt = _provider_dates(data["announce_date"]) if "announce_date" in data.columns else pd.Series(pd.NaT, index=data.index)
+            rel_dt = _provider_dates(data["release_date"])
             data["pub_date"] = ann_dt.where(ann_dt.notna(), rel_dt)
             data["_eff_date"] = data["pub_date"]
             eval_dates = self._evaluation_dates(query_start, end, data)
@@ -1861,7 +1865,7 @@ class QDataPanelProvider(PanelProvider):
                 use_instruments=False,
             )
             data = frame.copy()
-            data["date"] = pd.to_datetime(data["date"], errors="coerce")
+            data["date"] = _provider_dates(data["date"])
             pat = "AU|GOLD" if "gold" in reference else "SC|OIL|CL"
             sub = data.loc[data["symbol"].astype(str).str.upper().str.contains(pat, regex=True, na=False)]
             if sub.empty:
@@ -1881,7 +1885,7 @@ class QDataPanelProvider(PanelProvider):
                 use_instruments=False,
             )
             sub = frame.loc[frame["index_code"].astype(str).str.contains("000300", na=False)].copy()
-            sub["date"] = pd.to_datetime(sub["date"], errors="coerce")
+            sub["date"] = _provider_dates(sub["date"])
             s = sub.dropna(subset=["date"]).set_index("date")["pe"]
             eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame, broadcast_universe=True)
             return self._broadcast_series(s, eval_dates, syms)
@@ -1896,7 +1900,7 @@ class QDataPanelProvider(PanelProvider):
             )
             code = "000300" if "hs300" in reference else "000852"
             sub = frame.loc[frame["symbol"].astype(str).str.contains(code, na=False)].copy()
-            sub["date"] = pd.to_datetime(sub["date"], errors="coerce")
+            sub["date"] = _provider_dates(sub["date"])
             s = sub.dropna(subset=["date"]).set_index("date")["close"]
             eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame, broadcast_universe=True)
             return self._broadcast_series(s, eval_dates, syms)
@@ -1913,7 +1917,7 @@ class QDataPanelProvider(PanelProvider):
                 use_instruments=False,
             )
             sub = frame.copy()
-            sub["date"] = pd.to_datetime(sub["date"], errors="coerce")
+            sub["date"] = _provider_dates(sub["date"])
             s = sub.dropna(subset=["date"]).set_index("date")["ah_premium"]
             eval_dates, syms = self._resolve_eval_window(start, end, lookback, frame, broadcast_universe=True)
             return self._broadcast_series(s, eval_dates, syms)
@@ -1986,7 +1990,7 @@ class QDataPanelProvider(PanelProvider):
             use_instruments=False,
         )
         data = frame.copy()
-        data["date"] = pd.to_datetime(data["date"], errors="coerce")
+        data["date"] = _provider_dates(data["date"])
         data[col] = pd.to_numeric(data[col], errors="coerce")
         data = data.dropna(subset=["date", col]).sort_values("date")
         if "symbol" in data.columns and col in ("open", "high", "low", "close", "settle"):
@@ -2193,18 +2197,16 @@ class QDataPanelProvider(PanelProvider):
             if self.strict:
                 raise QDataProviderError("qdata snapshot has no trading calendar")
             return pd.DatetimeIndex([])
+        frame["date"] = _provider_dates(frame["date"])
         if "fetch_date" in frame.columns:
-            frame["fetch_date"] = pd.to_datetime(frame["fetch_date"], errors="coerce")
+            frame["fetch_date"] = _provider_dates(frame["fetch_date"])
             frame = (
                 frame.sort_values(["date", "fetch_date"], kind="mergesort")
                 .drop_duplicates("date", keep="last")
             )
         else:
             frame = frame.drop_duplicates("date", keep="last")
-        dates = pd.to_datetime(
-            frame.loc[frame["is_trading_day"].astype("boolean").fillna(False), "date"],
-            errors="coerce",
-        ).dropna()
+        dates = frame.loc[frame["is_trading_day"].astype("boolean").fillna(False), "date"].dropna()
         return pd.DatetimeIndex(sorted(dates.unique()))
 
     def _evaluation_dates(
@@ -2216,7 +2218,7 @@ class QDataPanelProvider(PanelProvider):
         dates = self._calendar_dates()
         if len(dates) == 0:
             date_field = "date" if "date" in frame.columns else "report_date"
-            dates = pd.DatetimeIndex(pd.to_datetime(frame[date_field], errors="coerce").dropna().unique())
+            dates = pd.DatetimeIndex(_provider_dates(frame[date_field]).dropna().unique())
         if start is not None:
             dates = dates[dates >= pd.Timestamp(start)]
         if end is not None:
@@ -2251,7 +2253,7 @@ def _pivot(
     if missing:
         raise QDataProviderError(f"qdata panel is missing columns: {sorted(missing)}")
     data = frame.copy()
-    data[date_field] = pd.to_datetime(data[date_field], errors="coerce")
+    data[date_field] = _provider_dates(data[date_field])
     data = data.dropna(subset=["symbol", date_field])
     data["symbol"] = data["symbol"].astype(str)
     if instruments:
@@ -2264,6 +2266,21 @@ def _pivot(
     panel.index.name = None
     panel.columns.name = None
     return panel.sort_index().sort_index(axis=1)
+
+
+def _provider_dates(values: pd.Series) -> pd.Series:
+    """Treat YYYYMMDD provider fields as calendar dates, never epoch nanoseconds."""
+    if pd.api.types.is_datetime64_any_dtype(values.dtype):
+        return values
+    text = values.astype("string").str.strip().str.replace(r"^([0-9]{8})\.0+$", r"\1", regex=True)
+    compact = text.str.fullmatch(r"[0-9]{8}", na=False)
+    malformed = text.str.fullmatch(r"[+-]?[0-9]+(?:\.[0-9]+)?", na=False) & ~compact
+    if malformed.any():
+        raise QDataProviderError("Expected eight digits for numeric provider dates")
+    result = pd.to_datetime(text, format="mixed", errors="coerce")
+    if (compact & result.isna()).any():
+        raise QDataProviderError("Invalid YYYYMMDD provider date")
+    return result
 
 
 def _to_ns_int64(values: pd.Index | pd.Series) -> np.ndarray:
@@ -2293,8 +2310,8 @@ def _as_of_panel(
     if missing:
         raise QDataProviderError(f"qdata PIT panel is missing columns: {sorted(missing)}")
     data = frame.loc[:, ["symbol", date_field, "pub_date", value_field]].copy()
-    data[date_field] = pd.to_datetime(data[date_field], errors="coerce")
-    data["pub_date"] = pd.to_datetime(data["pub_date"], errors="coerce")
+    data[date_field] = _provider_dates(data[date_field])
+    data["pub_date"] = _provider_dates(data["pub_date"])
     data["symbol"] = data["symbol"].astype(str)
     if instruments:
         data = data.loc[data["symbol"].isin({str(value) for value in instruments})]
