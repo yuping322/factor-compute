@@ -8,7 +8,7 @@
 - `factor-compute`：因子清单、输入字段映射、PIT/复权/缓存适配和业务入口。
 - 数据源、Parquet/数据库和策略仍由调用方提供。
 
-[口径变更与验收](docs/factor-contract-review.md) · [逐因子兼容清单](docs/factor-compatibility.csv) · [数据源接口](docs/provider-factor-contract.md)
+[口径变更与验收](docs/factor-contract-review.md) · [逐因子兼容清单](docs/factor-compatibility.csv) · [外部依赖与后续计划](docs/external-dependencies-plan.md) · [数据源接口](docs/provider-factor-contract.md)
 
 ## 模块地图
 
