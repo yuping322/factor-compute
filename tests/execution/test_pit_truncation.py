@@ -213,6 +213,36 @@ def _assert_pit_invariant(
         assert corr >= 0.999, f"{name}: PIT correlation drop corr={corr:.6f} < 0.999"
 
 
+def test_extended_pit_windows_have_observable_outputs() -> None:
+    """Require real comparisons even for slow, sparse and cluster signals."""
+    panels = _build_full_synthetic_panels(n_days=1200, n_stocks=24)
+    cut = 1130
+    # The short generic fixture represents many fields as quarterly CNY
+    # amounts. These event/ratio inputs instead use percentage points.
+    panels["macro.bond_yield_10y"] = 2.0 + panels["daily.turnover_rate"] * 10
+    panels["cross_asset.hs300_pe"] = panels["valuation.pe_ttm"]
+    panels["pit.ebit_margin_pct"] = panels["pit.ebit_margin"] / 1e8
+    panels["pit.operating_revenue_yoy"] = panels["pit.operating_revenue_yoy"] / 4e8
+    panels["pit.operating_profit_yoy_pct"] = panels["pit.operating_profit_yoy"] / 3e7
+    forecast = panels["event.performance_forecast_change_ratio_lower"] * 40
+    releases = forecast.where(
+        np.broadcast_to((np.arange(len(forecast)) % 63 == 0)[:, None], forecast.shape)
+    )
+    panels["event.performance_forecast_change_ratio_lower"] = releases
+    # Providers expose the release day and the following 45 trading days.
+    panels["event.forecast_lower_45d"] = releases.ffill(limit=45)
+    for spec in CATALOG.values():
+        if spec.name not in KNOWN_ALL_NAN_ON_PIT_FIXTURE and spec.lookback < 280:
+            continue
+        if spec.category == "provider":
+            continue
+        inputs = {param: panels[ref] for param, ref in spec.inputs.items()}
+        full = spec.compute(**inputs)
+        truncated = spec.compute(**{k: v.iloc[:cut] for k, v in inputs.items()})
+        assert np.isfinite(truncated.to_numpy(dtype=float)).any(), spec.name
+        _assert_pit_invariant(full, truncated, cut=cut, name=spec.name, lookback=spec.lookback)
+
+
 def test_all_pure_specs_pit_truncation_invariance() -> None:
     """Every single pure FactorSpec in CATALOG must be strictly PIT truncation-invariant."""
     panels_full = _build_full_synthetic_panels(n_days=320, n_stocks=12)
