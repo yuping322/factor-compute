@@ -62,6 +62,8 @@ def validate_point_in_time(
     """Validate a provider result does not contain observations after ``as_of``."""
 
     cutoff = pd.Timestamp(as_of)
+    if pd.isna(cutoff):
+        raise ValueError("as_of must be a valid timestamp")
     if not isinstance(panel.index, pd.DatetimeIndex):
         raise TypeError("PIT panels must use a DatetimeIndex")
     if panel.index.tz is not None:

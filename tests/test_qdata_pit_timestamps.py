@@ -428,3 +428,19 @@ def test_qdata_non_stock_tables_omit_instruments_and_broadcast_universe(monkeypa
         prov.load("event.announcement_count", "2024-01-02", "2024-01-03", 0)
     with pytest.raises(QDataProviderError, match="allow_static_industry"):
         prov.load("industry.sw_l1", "2024-01-02", "2024-01-03", 0)
+
+
+def test_integer_publication_is_not_epoch_time():
+    frame = pd.DataFrame(dict(symbol=["A"], report_date=[20241231], pub_date=[20250110], value=[42]))
+    panel = _as_of_panel(frame, value_field="value", date_field="report_date",
+                         evaluation_dates=pd.date_range("2025-01-09", periods=2),
+                         instruments=["A"], require_published=True)
+    assert panel["A"].isna().tolist() == [True, False]
+
+
+@pytest.mark.parametrize("cutoff", ["NaT", "", pd.NaT])
+def test_explicit_invalid_cutoff_is_rejected(cutoff):
+    from factor_compute.execution.validation import validate_point_in_time
+
+    with pytest.raises(ValueError, match="as_of"):
+        validate_point_in_time(pd.DataFrame(index=pd.date_range("2026-01-01", periods=1)), as_of=cutoff)

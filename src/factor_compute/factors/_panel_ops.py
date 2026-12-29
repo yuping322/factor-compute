@@ -468,7 +468,10 @@ def compute_chip_panels(
     cached_result = _CHIP_PANEL_CACHE.get(key)
     if cached_result is not None:
         _CHIP_PANEL_CACHE.move_to_end(key)
-        return {k: v.copy() for k, v in cached_result.items()}
+        return {
+            k: pd.DataFrame(v.to_numpy(copy=True), index=close.index, columns=close.columns)
+            for k, v in cached_result.items()
+        }
 
     n_rows, n_cols = c_arr.shape
     asr_m = np.full((n_rows, n_cols), np.nan, dtype=np.float64)
