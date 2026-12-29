@@ -1681,16 +1681,42 @@ class QDataPanelProvider(PanelProvider):
             )
             return panel.loc[query_start:]
         if reference in ("event.audit_opinion_type", "event.audit_opinion"):
+            desired_cols = (
+                "symbol",
+                "report_date",
+                "announce_date",
+                "ann_date",
+                "opinion_type",
+            )
+            contracts = getattr(self.client, "contracts", None)
+            contract = (
+                contracts.get_or_none("audit_opinion")
+                if contracts is not None
+                else None
+            )
+            if contract is not None and hasattr(contract, "field_names"):
+                allowed = set(contract.field_names)
+                query_cols = tuple(c for c in desired_cols if c in allowed)
+            else:
+                query_cols = ("symbol", "report_date", "announce_date", "opinion_type")
             frame = self._query_frame(
                 "audit_opinion",
-                columns=("symbol", "report_date", "announce_date", "opinion_type"),
+                columns=query_cols,
                 start=history_start,
                 end=end,
                 all_revisions=True,
                 require_complete=False,
             )
             data = frame.copy()
-            data["pub_date"] = _provider_dates(data["announce_date"])
+            pub_dt = (
+                _provider_dates(data["announce_date"])
+                if "announce_date" in data.columns
+                else pd.Series(pd.NaT, index=data.index, dtype="datetime64[ns]")
+            )
+            if "ann_date" in data.columns:
+                alt_dt = _provider_dates(data["ann_date"])
+                pub_dt = pub_dt.where(pub_dt.notna(), alt_dt)
+            data["pub_date"] = pub_dt
             data["score"] = _encode_audit_opinion(data["opinion_type"])
             eval_dates = self._evaluation_dates(query_start, end, data)
             return _as_of_panel(
@@ -2064,9 +2090,16 @@ class QDataPanelProvider(PanelProvider):
             all_revisions=True,
             require_complete=True,
         )
-        evaluation_dates = self._evaluation_dates(query_start, end, frame)
+        data = frame.copy()
+        date_dt = _provider_dates(data["date"])
+        if "pub_date" in data.columns:
+            pub_dt = _provider_dates(data["pub_date"])
+            data["pub_date"] = pub_dt.where(pub_dt.notna(), date_dt)
+        else:
+            data["pub_date"] = date_dt
+        evaluation_dates = self._evaluation_dates(query_start, end, data)
         return _as_of_panel(
-            frame,
+            data,
             value_field=value_field,
             evaluation_dates=evaluation_dates,
             instruments=self.instruments,
