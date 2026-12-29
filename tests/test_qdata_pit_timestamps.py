@@ -431,7 +431,7 @@ def test_qdata_non_stock_tables_omit_instruments_and_broadcast_universe(monkeypa
 
 
 def test_integer_publication_is_not_epoch_time():
-    frame = pd.DataFrame(dict(symbol=["A"], report_date=[20241231], pub_date=[20250110], value=[42]))
+    frame = pd.DataFrame({"symbol": ["A"], "report_date": [20241231], "pub_date": [20250110], "value": [42]})
     panel = _as_of_panel(frame, value_field="value", date_field="report_date",
                          evaluation_dates=pd.date_range("2025-01-09", periods=2),
                          instruments=["A"], require_published=True)
