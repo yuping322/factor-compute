@@ -1,2 +1,2 @@
 # Pinned snapshot resolver and lazy provider adapters
-quant-data-platform @ git+https://github.com/yuping322/quant-data-platform.git@6796db5548708d3ba62dc0a24d78b2a8dae7c029
+quant-data-platform @ git+https://github.com/yuping322/quant-data-platform.git@a3092402f0b41046c9e2e4a7cdc9f418ab5d6582

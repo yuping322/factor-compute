@@ -377,7 +377,11 @@ def test_missing_event_dataset_and_failed_cli_factor(tmp_path, capsys):
     output = capsys.readouterr().out
     assert status == 1
     assert "1 succeeded, 1 failed" in output
-    assert "announce_date" in output and "missing-contract" in output
+    assert (
+        "DATASET_NOT_PUBLISHED" in output
+        and "audit_opinion" in output
+        and "missing-contract" in output
+    )
 
 
 def test_only_confirmed_empty_window_means_no_events():
