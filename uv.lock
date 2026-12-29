@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -97,6 +97,9 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
+parquet = [
+    { name = "pyarrow" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -104,11 +107,12 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.26,<2.5" },
     { name = "pandas", specifier = ">=2.2,<3" },
     { name = "pyarrow", marker = "extra == 'dev'", specifier = ">=14" },
+    { name = "pyarrow", marker = "extra == 'parquet'", specifier = ">=14" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
-    { name = "quant-core", git = "https://github.com/yuping322/quant-core.git?rev=v1.0.2" },
+    { name = "quant-core", git = "https://github.com/yuping322/quant-core.git?rev=v2.0.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6" },
 ]
-provides-extras = ["dev"]
+provides-extras = ["dev", "parquet"]
 
 [[package]]
 name = "iniconfig"
@@ -569,8 +573,8 @@ wheels = [
 
 [[package]]
 name = "quant-core"
-version = "1.0.2"
-source = { git = "https://github.com/yuping322/quant-core.git?rev=v1.0.2#6dbe3f677045c0a8dec0e05a2ebc2a66fc53ce0f" }
+version = "2.0.0"
+source = { git = "https://github.com/yuping322/quant-core.git?rev=v2.0.0#20244b48b6d54d43bb3f12a463eb6af726a792f8" }
 dependencies = [
     { name = "numpy" },
     { name = "pandas" },

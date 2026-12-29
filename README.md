@@ -105,3 +105,12 @@ wide = get_factors(
 在项目环境执行 `python -m pip install -r requirements-qdata.txt`，安装与 `routine-lake-v2-r1` 一致的固定版本。
 将 `QDATA_ROOT` 指向包含 `snapshots/CURRENT` 和 `canonical/` 的库根目录。可用 `QDATA_SNAPSHOT_ID` 固定具体快照，跨进程复现时请显式指定。发布指针或清单损坏时停止读取。
 默认提供器在创建时固定快照，命令行可用 --snapshot 指定历史版本。允许部分覆盖也会拒绝无法读取的分区和不可用的复权因子。
+
+### quant-core v2.0.0 数值迁移
+
+依赖标签为 `v2.0.0`，锁定提交 `20244b48b6d54d43bb3f12a463eb6af726a792f8`。
+极值位置算子在整个窗口都缺失时返回 NaN。已有的合成样本中，
+`alpha101_001`、`alpha101_096`、`alpha101_098` 的缺失位置和部分日期排序改变。
+升级后须按新的版本重算相关输入，避免混用旧缓存和旧准入证据。
+历史重放请使用原仓库提交及其锁文件。
+`tests/test_numeric_snapshot.py` 用独立的逐窗口计算对照新行为，同时复核旧版整组指纹。

@@ -18,8 +18,10 @@ import json
 import platform
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
+import quant_core.indicators as qi
 
 from tools._synthetic_panels import (
     KNOWN_DEGENERATE,
@@ -46,6 +48,42 @@ def _load_dumper():
 _DUMPER = _load_dumper()
 
 
+# v2.0 returns missing for an all-NaN extrema window. Retain every old
+# platform fingerprint, and independently replay the only semantic change.
+_EXTREMA_MIGRATION = {"alpha101_001", "alpha101_096", "alpha101_098"}
+
+
+def _reference_extrema(panel, *, window, operation, legacy):
+    values = panel.to_numpy(dtype=float)
+    result = np.empty_like(values)
+    for end in range(1, len(values) + 1):
+        block = values[max(0, end - window):end]
+        result[end - 1] = operation(block, axis=0)
+        if not legacy:
+            result[end - 1, np.isnan(block).all(axis=0)] = np.nan
+    return pd.DataFrame(result, index=panel.index, columns=panel.columns)
+
+
+def _reference_result(spec, inputs, *, legacy):
+    from functools import partial
+
+    from factor_compute.authoring.expressions import _FUNCTIONS
+
+    with pytest.MonkeyPatch.context() as patch:
+        for name, operation in (("ts_argmin", np.argmin), ("ts_argmax", np.argmax)):
+            fn = partial(_reference_extrema, operation=operation, legacy=legacy)
+            patch.setattr(qi, name, fn)
+            # Compiled expression specs cache the operator on import.
+            patch.setitem(_FUNCTIONS, name, fn)
+        return spec.compute(**inputs)
+
+
+def _historical_result(spec, inputs):
+    if spec.name in _EXTREMA_MIGRATION:
+        return _reference_result(spec, inputs, legacy=True)
+    return spec.compute(**inputs)
+
+
 @pytest.fixture(scope="module")
 def frozen_snapshot(value_panels) -> dict:
     frozen = json.loads(_SNAPSHOT_PATH.read_text(encoding="utf-8"))
@@ -64,7 +102,7 @@ def frozen_snapshot(value_panels) -> dict:
         for spec in _snapshotted_specs():
             if spec.name in profile:
                 inputs = {arg: value_panels.get(ref) for arg, ref in spec.inputs.items()}
-                observed[spec.name] = _DUMPER._fingerprint(spec.compute(**inputs))["sha256"]
+                observed[spec.name] = _DUMPER._fingerprint(_historical_result(spec, inputs))["sha256"]
         if observed == profile:
             for name, digest in profile.items():
                 frozen[name]["sha256"] = digest
@@ -87,6 +125,11 @@ def test_pure_spec_output_matches_frozen_fingerprint(
 ) -> None:
     inputs = {arg: value_panels.get(ref) for arg, ref in spec.inputs.items()}
     result = spec.compute(**inputs)
+    if spec.name in _EXTREMA_MIGRATION:
+        expected = _reference_result(spec, inputs, legacy=False)
+        pd.testing.assert_frame_equal(result, expected, check_exact=True)
+        result = _historical_result(spec, inputs)
+        assert not result.isna().equals(expected.isna())
     current = _DUMPER._fingerprint(result)
     assert spec.name in frozen_snapshot, (
         f"{spec.name} is missing from the frozen snapshot"
