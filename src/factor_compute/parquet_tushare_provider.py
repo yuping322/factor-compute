@@ -59,8 +59,15 @@ from .qdata_provider import (
     _VALUATION_FIELDS,
     QDataProviderError,
     UnsupportedReferenceError,
+    _announcement_panel,
     _as_of_panel,
+    _as_of_string_panel,
     _encode_audit_opinion,
+    _financial_panel,
+    _industry_aggregate,
+    _limit_flags,
+    _market_total,
+    _PeriodMode,
     _safe_div,
     compute_derived_financial_panel,
 )
@@ -115,31 +122,6 @@ def _consecutive_streak(flag: pd.DataFrame) -> pd.DataFrame:
         else:
             out[t] = np.where(arr[t], out[t - 1] + 1.0, 0.0)
     return pd.DataFrame(out, index=flag.index, columns=flag.columns, dtype=float)
-
-
-def _as_of_string_panel(
-    frame: pd.DataFrame,
-    *,
-    value_field: str,
-    date_field: str,
-    evaluation_dates: pd.DatetimeIndex,
-    instruments: Sequence[str],
-) -> pd.DataFrame:
-    """Strictly causal forward-fill of string/object values (e.g., industry labels)."""
-    syms = list(dict.fromkeys(str(s) for s in instruments))
-    sub = frame.loc[:, ["symbol", date_field, value_field]].copy()
-    sub["symbol"] = sub["symbol"].astype(str)
-    sub = sub.loc[sub["symbol"].isin(set(syms))]
-    sub[date_field] = pd.to_datetime(sub[date_field], errors="coerce")
-    sub = sub.dropna(subset=["symbol", date_field, value_field]).sort_values(date_field)
-    sub = sub.drop_duplicates(subset=[date_field, "symbol"], keep="last")
-    if sub.empty:
-        return pd.DataFrame(np.nan, index=evaluation_dates, columns=syms, dtype=object)
-    piv = sub.pivot(index=date_field, columns="symbol", values=value_field)
-    aligned = piv.reindex(evaluation_dates.union(piv.index)).sort_index().ffill().reindex(index=evaluation_dates, columns=syms)
-    aligned.index.name = None
-    aligned.columns.name = None
-    return aligned
 
 
 class ParquetStorePanelProvider(PanelProvider):
@@ -372,26 +354,23 @@ class ParquetStorePanelProvider(PanelProvider):
             df = self._read_table(dataset)
             if col not in df.columns:
                 raise QDataProviderError(f"Table {dataset!r} missing column {col!r}")
-            df = _resolve_pub_date(df, dataset)
-            panel = _as_of_panel(
-                df,
-                value_field=col,
-                evaluation_dates=dates,
-                instruments=syms,
-                date_field="report_date",
-                require_published=True,
-            )
+            panel = _financial_panel(_resolve_pub_date(df, dataset), col, None, dates, syms)
             if reference == "pit.total_shares":
                 panel = panel.fillna(
                     _safe_div(self._load_full_panel("valuation.market_cap"), self._load_full_panel("daily.close"))
                 )
-            elif reference in ("pit.operating_revenue_yoy", "fundamental.inc_revenue_yoy", "fundamental.inc_total_revenue_yoy"):
-                panel = panel.fillna(self._load_full_panel("pit.operating_revenue").pct_change(252, fill_method=None))
-            elif reference == "pit.net_profit_yoy":
-                panel = panel.fillna(self._load_full_panel("pit.net_profit").pct_change(252, fill_method=None))
+            # A missing disclosed growth rate must not silently become
+            # a 252-session estimate on just one of the two backends.
             return panel
         if reference in _DERIVED_PIT_SPECS:
-            return compute_derived_financial_panel(reference, self._load_full_panel)
+            def load_period(ref: str, mode: _PeriodMode) -> pd.DataFrame:
+                table, field = _FUNDAMENTAL_FIELDS.get(ref) or _PIT_FIELDS[ref]
+                raw = _resolve_pub_date(self._read_table(table), table)
+                return _financial_panel(raw, field, mode, dates, syms)
+
+            return compute_derived_financial_panel(
+                reference, self._load_full_panel, period_loader=load_period
+            )
 
         # T4: Money flow, Industry, Macro, Block trade, Limit, Margin, Northbound
         if reference in _MONEY_FLOW_FIELDS:
@@ -450,21 +429,10 @@ class ParquetStorePanelProvider(PanelProvider):
         if reference in ("limit.up_flag", "limit.down_flag", "limit.up_times", "limit.down_times"):
             close = self._load_full_panel("daily.close")
             pre = self._load_full_panel("daily.pre_close")
-            ret = _safe_div(close - pre, pre)
-            is_star = np.asarray([s.startswith(("688", "689")) for s in syms], dtype=bool)
-            is_chinext = np.asarray([s.startswith(("300", "301")) for s in syms], dtype=bool)
-            is_bse = np.asarray([s.startswith(("4", "8", "92")) for s in syms], dtype=bool)
-            base_row = np.where(is_bse, 0.295, np.where(is_star, 0.195, 0.095))
-            thresh_arr = np.broadcast_to(base_row[None, :], (len(dates), len(syms))).copy()
-            # ChiNext transitioned from 10% to 20% daily limit on 2020-08-24
-            if np.any(is_chinext):
-                post_reform = np.asarray(dates >= pd.Timestamp("2020-08-24"), dtype=bool)
-                thresh_arr[np.ix_(post_reform, is_chinext)] = 0.195
-            thresh = pd.DataFrame(thresh_arr, index=dates, columns=syms)
-            flag = (ret >= thresh) if "up" in reference else (ret <= -thresh)
+            flag = _limit_flags(close, pre, up="up" in reference)
             if reference in ("limit.up_times", "limit.down_times"):
-                return _consecutive_streak(flag)
-            return flag.astype(float)
+                return _consecutive_streak(flag).where(flag.notna())
+            return flag
 
         if reference in _MARGIN_FIELDS:
             return self._pivot_daily_table("margin_trading", _MARGIN_FIELDS[reference])
@@ -559,15 +527,12 @@ class ParquetStorePanelProvider(PanelProvider):
         raise UnsupportedReferenceError(reference)
 
     def _load_event(self, reference: str, dates: pd.DatetimeIndex, syms: list[str]) -> pd.DataFrame:
+        if reference in ("event.repurchase_flow", "event.forecast_lower_45d"):
+            dataset = "repurchase" if reference == "event.repurchase_flow" else "performance_forecast"
+            return _announcement_panel(self._read_table(dataset), _EVENT_FIELDS[reference], dates, syms)
         if reference in ("event.audit_opinion_type", "event.audit_opinion"):
             df = self._read_table("audit_opinion").copy()
-            fallback_pub = pd.to_datetime(df["report_date"], errors="coerce") + pd.Timedelta(days=120)
-            ann_col = "announce_date" if "announce_date" in df.columns else ("ann_date" if "ann_date" in df.columns else None)
-            if ann_col is not None:
-                ann_dt = pd.to_datetime(df[ann_col], errors="coerce")
-                df["pub_date"] = ann_dt.where(ann_dt.notna(), fallback_pub)
-            else:
-                df["pub_date"] = fallback_pub
+            df = _resolve_pub_date(df, "audit_opinion")
             df["score"] = _encode_audit_opinion(df["opinion_type"])
             return _as_of_panel(df, value_field="score", evaluation_dates=dates, instruments=syms, date_field="report_date", require_published=True)
 
@@ -732,51 +697,24 @@ class ParquetStorePanelProvider(PanelProvider):
 
         if reference in ("cross_asset.industry_close", "cross_asset.industry_change_pct", "cross_asset.industry_amount"):
             ind = self._load_full_panel("industry.sw_l1").reindex(index=dates, columns=syms)
-            ind_arr = ind.to_numpy(copy=False)
-            src = self._load_full_panel(
-                "daily.amount" if reference == "cross_asset.industry_amount" else "daily.returns"
-            ).reindex(index=dates, columns=syms)
-            src_arr = src.to_numpy(dtype=np.float64, copy=False)
-            out_arr = np.full(src_arr.shape, np.nan, dtype=np.float64)
-            is_sum = reference == "cross_asset.industry_amount"
-            for t in range(src_arr.shape[0]):
-                row_ind = ind_arr[t]
-                row_val = src_arr[t]
-                groups: dict[object, list[int]] = {}
-                for j in range(src_arr.shape[1]):
-                    g = row_ind[j]
-                    if pd.isna(g):
-                        continue
-                    groups.setdefault(g, []).append(j)
-                for idxs in groups.values():
-                    sub = row_val[idxs]
-                    fin = sub[np.isfinite(sub)]
-                    if fin.size > 0:
-                        agg_val = float(fin.sum()) if is_sum else float(fin.mean())
-                        for j in idxs:
-                            out_arr[t, j] = agg_val
-            grp_df = pd.DataFrame(out_arr, index=dates, columns=syms, dtype=float)
-            if is_sum:
-                return grp_df
-            if reference == "cross_asset.industry_change_pct":
-                return grp_df * 100.0
-            return (1.0 + grp_df.fillna(0.0)).cumprod() * 100.0
+            field = "daily.amount" if reference == "cross_asset.industry_amount" else "daily.returns"
+            return _industry_aggregate(reference, ind, self._load_full_panel(field))
 
         if reference == "cross_asset.super_large_net_inflow":
             sl = self._load_full_panel("money_flow.super_large_net_inflow")
-            return _broadcast_series(sl.sum(axis=1), dates, syms)
+            return _market_total(sl)
         if reference == "cross_asset.margin_balance":
             mb = self._load_full_panel("margin.balance")
-            return _broadcast_series(mb.sum(axis=1), dates, syms)
+            return _market_total(mb)
         if reference == "cross_asset.dragon_tiger_count":
             app = self._load_full_panel("lhb.appearances")
-            return _broadcast_series(app.sum(axis=1), dates, syms)
+            return _market_total(app)
         if reference == "cross_asset.limit_up_count":
             lu = self._load_full_panel("limit.up_flag")
-            return _broadcast_series(lu.sum(axis=1), dates, syms)
+            return _market_total(lu)
         if reference == "cross_asset.limit_down_count":
             ld = self._load_full_panel("limit.down_flag")
-            return _broadcast_series(ld.sum(axis=1), dates, syms)
+            return _market_total(ld)
         if reference == "cross_asset.qvix_300etf":
             for tbl in ("qvix_300etf", "option_qvix"):
                 if self._has_table(tbl):
@@ -857,7 +795,17 @@ class ParquetStorePanelProvider(PanelProvider):
         end: str | None,
         lookback: int,
     ) -> pd.DataFrame:
-        panel = self._load_full_panel(reference)
+        if reference in ("event.forecast_lower_45d", "event.repurchase_flow") and end:
+            # A later ambiguous revision cannot invalidate a historical request.
+            dates, syms = self._universe_index()
+            cutoff = pd.Timestamp(end)
+            if cutoff.tz is not None and dates.tz is None:
+                cutoff = cutoff.tz_localize(None)
+            elif cutoff.tz is None and dates.tz is not None:
+                cutoff = cutoff.tz_localize(dates.tz)
+            panel = self._load_event(reference, dates[dates <= cutoff], syms)
+        else:
+            panel = self._load_full_panel(reference)
         if start is None and end is None:
             return panel
         idx = panel.index

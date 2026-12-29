@@ -66,7 +66,7 @@ def _make_inputs(n_days: int = 100, n_stocks: int = 16, seed: int = 123) -> dict
         "pit.capex": pd.DataFrame(rng.uniform(1e7, 5e8, size=(n_days, n_stocks)), index=dates, columns=cols),
         "valuation.market_cap": pd.DataFrame(rng.uniform(2e9, 1e11, size=(n_days, n_stocks)), index=dates, columns=cols),
         "shareholder.num_shareholders_change_pct": pd.DataFrame(rng.normal(0.0, 12.0, size=(n_days, n_stocks)), index=dates, columns=cols),
-        "event.repurchase_amount": pd.DataFrame(rng.uniform(1e6, 5e7, size=(n_days, n_stocks)), index=dates, columns=cols),
+        "event.repurchase_flow": pd.DataFrame(rng.uniform(1e6, 5e7, size=(n_days, n_stocks)), index=dates, columns=cols),
         "valuation.ps_ratio": pd.DataFrame(rng.uniform(0.5, 12.0, size=(n_days, n_stocks)), index=dates, columns=cols),
         "valuation.pe_ttm": pd.DataFrame(rng.uniform(8.0, 120.0, size=(n_days, n_stocks)), index=dates, columns=cols),
     }
@@ -121,7 +121,7 @@ def test_hardening_against_zero_negative_and_inf(name: str) -> None:
     inputs["pit.capex"].iloc[18, 4] = -5e7
     inputs["valuation.market_cap"].iloc[20, 5] = 0.0
     inputs["shareholder.num_shareholders_change_pct"].iloc[22, 6] = np.inf
-    inputs["event.repurchase_amount"].iloc[10, 0] = -1e6
+    inputs["event.repurchase_flow"].iloc[10, 0] = -1e6
     inputs["valuation.ps_ratio"].iloc[12, 1] = 0.0
     inputs["valuation.pe_ttm"].iloc[14, 2] = -5.0
 

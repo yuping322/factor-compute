@@ -86,7 +86,7 @@ def _build_fixture_store(root):
         {"symbol": "000001.SZ", "announce_date": "2026-01-06", "repurchase_amount": 5e7, "_source": "tushare"},
     ]).to_parquet(root / "repurchase.parquet")
     pd.DataFrame([
-        {"symbol": "000001.SZ", "report_date": "2025-04-30", "opinion_type": "标准无保留意见", "_source": "tushare"},
+        {"symbol": "000001.SZ", "report_date": "2025-04-30", "announce_date": "2025-05-02", "opinion_type": "标准无保留意见", "_source": "tushare"},
     ]).to_parquet(root / "audit_opinion.parquet")
     pd.DataFrame([
         {"date": "2026-01-05", "symbol": "000001.SZ", "broker": "机构专用", "buy_amount": 1e7, "sell_amount": 2e6, "net_amount": 8e6, "type": "buy", "_source": "tushare"},

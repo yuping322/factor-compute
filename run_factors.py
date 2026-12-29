@@ -17,7 +17,7 @@ import os
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 
 import pandas as pd
@@ -85,6 +85,9 @@ def _build_parser() -> argparse.ArgumentParser:
         "--symbols",
         help="comma-separated instrument ids; omit to query all instruments",
     )
+    parser.add_argument(
+        "--universe", help="calculation pool (CSV or all), defaults to --symbols",
+    )
     group = parser.add_mutually_exclusive_group()
     group.add_argument(
         "--factors",
@@ -137,6 +140,17 @@ class _PanelCache:
         self.end = end
         self._panels: dict[str, pd.DataFrame] = {}
         self._loaded_meta: dict[str, tuple[pd.Timestamp, pd.Timestamp, int]] = {}
+
+    def short_history(self, reference: str, lookback: int) -> bool:
+        panel = self._panels.get(reference)
+        if panel is None or lookback <= 0:
+            return False
+        start = pd.Timestamp(self.start)
+        if panel.index.tz is not None and start.tz is None:
+            start = start.tz_localize(panel.index.tz)
+        elif panel.index.tz is None and start.tz is not None:
+            start = start.tz_localize(None)
+        return int((panel.index < start).sum()) < lookback
 
     def __call__(
         self,
@@ -298,7 +312,20 @@ def run(args: argparse.Namespace) -> int:
     from factor_compute import CATALOG, get_factors
 
     symbols = _csv_values(args.symbols)
-    provider = _build_provider(args, symbols)
+    pool = getattr(args, "universe", None)
+    universe = symbols if pool is None else (() if pool == "all" else _csv_values(pool))
+    provider = _build_provider(args, universe)
+    # QData raises its own checked query exceptions for unknown fields etc.
+    # Keep non-QData providers usable without the optional dependency.
+    query_errors: tuple[type[Exception], ...] = ()
+    if getattr(args, "provider", "qdata") == "qdata":
+        try:
+            from qdata.api.models import QDataError
+        except ImportError:
+            pass
+        else:
+            query_errors = (QDataError,)
+    print(f"calculation universe: {','.join(universe) or 'all'}")
     names = _factor_names(args, CATALOG)
     selected, skipped = _select_names(
         names,
@@ -314,7 +341,7 @@ def run(args: argparse.Namespace) -> int:
         spec = CATALOG.get(name)
         for reference in spec.inputs.values():
             lookbacks[reference] = max(lookbacks.get(reference, 0), spec.lookback)
-    loader: Callable[[str, str | None, str | None, int], pd.DataFrame] = _PanelCache(
+    loader = _PanelCache(
         provider, lookbacks, args.start, args.end
     )
 
@@ -338,6 +365,12 @@ def run(args: argparse.Namespace) -> int:
                 symbols=symbols or None,
                 output=args.output,
             )
+            valid = int(frame.count().sum())
+            state = "ok" if valid else ("empty-window" if frame.empty else "all-null")
+            spec = CATALOG.get(name)
+            short = sorted({ref for ref in spec.inputs.values() if loader.short_history(ref, spec.lookback)})
+            detail = f", short-history={','.join(short)}" if short else ""
+            print(f"coverage {name}: {state}, {valid}/{frame.size} non-null{detail}")
             successes.append(name)
             frames.append(frame)
         except (
@@ -348,8 +381,21 @@ def run(args: argparse.Namespace) -> int:
             LookupError,
             ArithmeticError,
             OSError,
+            *query_errors,
         ) as exc:  # report one bad factor without hiding the rest
-            failures.append((name, f"{type(exc).__name__}: {exc}"))
+            reason = str(exc).lower()
+            if "allow_proxies" in reason:
+                kind = "disabled"
+            elif type(exc).__name__ in {"UnknownDatasetError", "UnknownFieldError"} or any(
+                term in reason for term in (
+                    "column", "date", "timestamp", "plan_id", "publication",
+                    "dataset_not_published", "no_snapshot",
+                )
+            ):
+                kind = "missing-contract"
+            else:
+                kind = "error"
+            failures.append((name, f"{type(exc).__name__}: {exc} [{kind}]"))
         if len(selected) >= 20 and position % 20 == 0:
             print(f"progress: {position}/{len(selected)} factors")
 

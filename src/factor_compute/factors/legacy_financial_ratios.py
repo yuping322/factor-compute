@@ -9,34 +9,13 @@ financial-statement fields, matching this repository's existing
 FACTORS`` in ``definitions.py`` for the established ``ebit``/
 ``gross_income_ratio``-style precedent this batch follows).
 
-Two cadences of ``fundamental.*`` panel coexist in this project (see
-``_FINANCIAL_FACTORS`` in ``definitions.py``: ``fundamental.earnings`` vs.
-``fundamental.earnings_quarterly``): a same-day PIT-filled panel for
-elementwise ratio combination, and a genuine one-row-per-quarter panel for
-``quant_core.factors.year_over_year``'s 4-row lag to actually mean "four
-quarters ago" rather than "four calendar rows ago". This batch's YoY growth
-factors (``operating_profit_growth_rate``/``sales_growth``/
-``total_asset_growth_rate``/``inc_net_profit_yoy``/``inc_op_profit_yoy``)
-use the ``_quarterly`` suffix accordingly.
-
-This batch deliberately excludes the ROE/ROA family that averages
-period-start and period-end balance-sheet fields
-(``roa``/``roe``/``roic``/``rnoa`` and their ``_ttm``/``_q``/``_pct``
-variants), the multi-year rolling variants (``DEGM_8y``/``roa_ttm_8y``/
-``roe_ttm_8y``/``margin_stability``), and the multi-term academic distress
-models (``o_score``, ``eva``, ``kz_index``, ``wacc_estimate``) -- these
-need either a "balance at the start of this reporting period" input this
-project has no established panel convention for yet, or published-model
-coefficients verified against more than a single source read. Shipping an
-approximately-transcribed multi-term formula under a frozen contract name
-is worse than leaving it as a provider stub; they remain unresolved
-migration items rather than computable ones.
+Provider growth inputs are daily as-of panels computed on report periods.
+The input resolver adapts legacy one-row-per-quarter hand panels.
 """
 
 from __future__ import annotations
 
 import numpy as np
-import quant_core.factors as qf
 import quant_core.indicators as qi
 
 from ..authoring.families import parameterized_spec
@@ -58,8 +37,8 @@ def _average_share_turnover_quarterly(series):
     return qi.ma(series, window=60)
 
 
-def _yoy_pct(values, *, periods_per_year: int = 4):
-    return qf.year_over_year(values, periods_per_year=periods_per_year) * 100.0
+def _yoy_pct(value):
+    return value * 100.0
 
 
 def _working_capital_ratio(long_term_debt, current_assets, current_liabilities):
@@ -156,45 +135,29 @@ FINANCIAL_RATIO_FACTORS: tuple[FactorSpec, ...] = (
         category="technical",
     ),
     parameterized_spec(
-        name="operating_profit_growth_rate", function=qf.year_over_year,
-        inputs={"values": f"{_FR}operating_profit_quarterly"},
-        params={"periods_per_year": 4, "zero_denominator": "nan"},
-        lookback=4,
+        name="operating_profit_growth_rate", function=_identity,
+        inputs={"value": f"{_FR}operating_profit_quarter_yoy"},
         category="financial",
     ),
     parameterized_spec(
-        # Registered as "sales_growth" in financial_ratios.py, but a *different*
-        # source file (style_growth.py) also registers this exact concept
-        # (identical alias set: 营收增长率/sales_growth/operating_revenue_growth_rate)
-        # under the canonical name "revenue_growth", and the legacy runtime's
-        # own alias table resolves "sales_growth" to that name, not this one.
-        # Using "sales_growth" as the canonical name here would make this spec
-        # unreachable under its own name (shadowed by the alias override in
-        # catalog.py) -- confirmed by the audit in tests/test_contract.py.
-        name="revenue_growth", function=qf.year_over_year,
-        inputs={"values": f"{_FR}revenue_quarterly"},
-        params={"periods_per_year": 4, "zero_denominator": "nan"},
-        lookback=4,
+        name="revenue_growth", function=_identity,
+        inputs={"value": f"{_FR}revenue_quarter_yoy"},
         category="financial",
         aliases=("sales_growth",),
     ),
     parameterized_spec(
-        name="total_asset_growth_rate", function=qf.year_over_year,
-        inputs={"values": f"{_FR}total_assets_quarterly"},
-        params={"periods_per_year": 4, "zero_denominator": "nan"},
-        lookback=4,
+        name="total_asset_growth_rate", function=_identity,
+        inputs={"value": f"{_FR}total_assets_report_yoy"},
         category="financial",
     ),
     parameterized_spec(
         name="inc_net_profit_yoy", function=_yoy_pct,
-        inputs={"values": f"{_FR}net_profit_quarterly"},
-        lookback=4,
+        inputs={"value": f"{_FR}net_profit_quarter_yoy"},
         category="financial",
     ),
     parameterized_spec(
         name="inc_op_profit_yoy", function=_yoy_pct,
-        inputs={"values": f"{_FR}operating_profit_quarterly"},
-        lookback=4,
+        inputs={"value": f"{_FR}operating_profit_quarter_yoy"},
         category="financial",
     ),
     parameterized_spec(

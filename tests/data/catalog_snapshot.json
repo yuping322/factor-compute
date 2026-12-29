@@ -7039,7 +7039,7 @@
         "operating_cost": "fundamental.operating_cost",
         "revenue": "fundamental.revenue"
       },
-      "lookback": 252,
+      "lookback": 693,
       "status": "active"
     },
     "DELTA_CATURN": {
@@ -15228,7 +15228,7 @@
         "operating_cost": "fundamental.operating_cost",
         "revenue": "fundamental.revenue"
       },
-      "lookback": 252,
+      "lookback": 693,
       "status": "active"
     },
     "development_expenditure": {
@@ -15640,9 +15640,9 @@
       ],
       "category": "financial",
       "inputs": {
-        "quarterly": "fundamental.earnings_quarterly"
+        "value": "fundamental.earnings_ttm_strict"
       },
-      "lookback": 4,
+      "lookback": 0,
       "status": "active"
     },
     "earnings_yield": {
@@ -15664,9 +15664,9 @@
       ],
       "category": "financial",
       "inputs": {
-        "values": "fundamental.earnings"
+        "value": "fundamental.net_profit_quarter_yoy"
       },
-      "lookback": 4,
+      "lookback": 0,
       "status": "active"
     },
     "ebit": {
@@ -17060,7 +17060,7 @@
         "st_loan": "pit.short_term_loan",
         "total_assets": "pit.total_assets"
       },
-      "lookback": 0,
+      "lookback": 504,
       "status": "active"
     },
     "gate_goodwill_to_equity": {
@@ -17093,7 +17093,7 @@
         "net_profit": "pit.net_profit",
         "operating_cf": "pit.operating_cf"
       },
-      "lookback": 63,
+      "lookback": 504,
       "status": "active"
     },
     "gate_pledge_margin_call_risk": {
@@ -17649,7 +17649,7 @@
       "category": "high_attack",
       "inputs": {
         "close": "daily.close",
-        "forecast_lower": "event.performance_forecast_change_ratio_lower",
+        "forecast_lower": "event.forecast_lower_45d",
         "high": "daily.high"
       },
       "lookback": 250,
@@ -17714,7 +17714,7 @@
         "close": "daily.close",
         "gross_margin": "pit.gross_profit_margin",
         "high": "daily.high",
-        "roe": "pit.roe"
+        "roe": "pit.roe_pct"
       },
       "lookback": 120,
       "status": "active"
@@ -17726,7 +17726,7 @@
       "category": "high_attack",
       "inputs": {
         "close": "daily.close",
-        "np_cut_yoy": "pit.net_profit_cut_yoy",
+        "np_cut_yoy": "pit.net_profit_cut_yoy_pct",
         "rev_yoy": "pit.operating_revenue_yoy",
         "turnover_rate": "daily.turnover_rate"
       },
@@ -17758,7 +17758,7 @@
         "circ_mv": "valuation.circulating_market_cap",
         "close": "daily.close",
         "high": "daily.high",
-        "repurchase_amount": "event.repurchase_amount",
+        "repurchase_amount": "event.repurchase_flow",
         "rev_yoy": "pit.operating_revenue_yoy",
         "turnover_rate": "daily.turnover_rate"
       },
@@ -17773,8 +17773,8 @@
       "inputs": {
         "circ_mv": "valuation.circulating_market_cap",
         "close": "daily.close",
-        "ebit_margin": "pit.ebit_margin",
-        "op_yoy": "pit.operating_profit_yoy",
+        "ebit_margin": "pit.ebit_margin_pct",
+        "op_yoy": "pit.operating_profit_yoy_pct",
         "rev_yoy": "pit.operating_revenue_yoy",
         "turnover_rate": "daily.turnover_rate"
       },
@@ -17789,7 +17789,7 @@
       "inputs": {
         "circ_mv": "valuation.circulating_market_cap",
         "rev_yoy": "pit.operating_revenue_yoy",
-        "roe": "pit.roe",
+        "roe": "pit.roe_pct",
         "turnover_rate": "daily.turnover_rate"
       },
       "lookback": 60,
@@ -17931,9 +17931,9 @@
       ],
       "category": "financial",
       "inputs": {
-        "values": "fundamental.net_profit_quarterly"
+        "value": "fundamental.net_profit_quarter_yoy"
       },
-      "lookback": 4,
+      "lookback": 0,
       "status": "active"
     },
     "inc_op_profit_yoy": {
@@ -17944,9 +17944,9 @@
       ],
       "category": "financial",
       "inputs": {
-        "values": "fundamental.operating_profit_quarterly"
+        "value": "fundamental.operating_profit_quarter_yoy"
       },
-      "lookback": 4,
+      "lookback": 0,
       "status": "active"
     },
     "inc_return": {
@@ -20089,7 +20089,7 @@
         "operating_cost": "fundamental.operating_cost",
         "revenue": "fundamental.revenue"
       },
-      "lookback": 252,
+      "lookback": 441,
       "status": "active"
     },
     "market_cap": {
@@ -20838,8 +20838,8 @@
       ],
       "category": "financial",
       "inputs": {
-        "net_profit": "fundamental.net_profit",
-        "revenue": "fundamental.revenue"
+        "net_profit": "fundamental.net_profit_quarterly",
+        "revenue": "fundamental.revenue_quarterly"
       },
       "lookback": 0,
       "status": "active"
@@ -21980,9 +21980,9 @@
       ],
       "category": "financial",
       "inputs": {
-        "values": "fundamental.operating_profit_quarterly"
+        "value": "fundamental.operating_profit_quarter_yoy"
       },
-      "lookback": 4,
+      "lookback": 0,
       "status": "active"
     },
     "operating_profit_per_share": {
@@ -22982,8 +22982,8 @@
       ],
       "category": "quality",
       "inputs": {
-        "net_profit": "fundamental.net_profit",
-        "revenue": "fundamental.revenue"
+        "net_profit": "fundamental.net_profit_ttm",
+        "revenue": "fundamental.operating_revenue_ttm"
       },
       "lookback": 1,
       "status": "active"
@@ -33788,9 +33788,9 @@
       ],
       "category": "financial",
       "inputs": {
-        "values": "fundamental.revenue_quarterly"
+        "value": "fundamental.revenue_quarter_yoy"
       },
-      "lookback": 4,
+      "lookback": 0,
       "status": "active"
     },
     "reversal_10": {
@@ -34005,7 +34005,7 @@
         "net_profit": "fundamental.net_profit",
         "total_assets": "fundamental.total_assets"
       },
-      "lookback": 252,
+      "lookback": 441,
       "status": "active"
     },
     "roa_ttm_eop": {
@@ -34165,7 +34165,7 @@
         "net_profit": "fundamental.net_profit",
         "total_equity": "fundamental.total_equity"
       },
-      "lookback": 252,
+      "lookback": 441,
       "status": "active"
     },
     "roe_ttm_ni": {
@@ -35129,7 +35129,7 @@
         "close": "daily.close",
         "market_cap": "valuation.market_cap",
         "ps_ratio": "valuation.ps_ratio",
-        "repurchase_amount": "event.repurchase_amount"
+        "repurchase_amount": "event.repurchase_flow"
       },
       "lookback": 120,
       "status": "active"
@@ -37432,9 +37432,9 @@
       ],
       "category": "financial",
       "inputs": {
-        "values": "fundamental.total_assets_quarterly"
+        "value": "fundamental.total_assets_report_yoy"
       },
-      "lookback": 4,
+      "lookback": 0,
       "status": "active"
     },
     "total_asset_turnover": {

@@ -52,13 +52,18 @@ def get_factors_from_qdata(
     start: str | None = None,
     end: str | None = None,
     symbols: Sequence[str] | None = None,
+    universe: Sequence[str] | None = None,
     strict: bool = True,
     price_adjustment: Literal["hfq", "qfq", "none"] = "hfq",
     catalog: FactorCatalog | None = None,
     output: str = "long",
     as_of: str | None = None,
 ) -> pd.DataFrame:
-    """Compute factors from one committed quant-data-platform snapshot."""
+    """Compute factors from one committed quant-data-platform snapshot.
+
+    Set universe to the full calculation pool (empty sequence for all).
+    With universe omitted, symbols retains its historical input pushdown.
+    """
 
     from .qdata_provider import QDataPanelProvider
 
@@ -68,7 +73,7 @@ def get_factors_from_qdata(
     provider = QDataPanelProvider.from_root(
         resolved_root,
         snapshot=snapshot,
-        instruments=symbols or (),
+        instruments=(symbols or ()) if universe is None else universe,
         strict=strict,
         price_adjustment=price_adjustment,
     )

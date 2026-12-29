@@ -600,7 +600,7 @@ _QUALITY_BATCH2 = (
     _spec("gross_profitability", lambda revenue, operating_cost, total_assets: safe_div(revenue - operating_cost, total_assets), {"revenue": "fundamental.revenue", "operating_cost": "fundamental.operating_cost", "total_assets": "fundamental.total_assets"}, 1, "quality"),
     _spec("gross_income_ratio_ttm", lambda revenue, operating_cost: safe_div(revenue - operating_cost, revenue), {"revenue": "fundamental.revenue", "operating_cost": "fundamental.operating_cost"}, 1, "quality"),
     _spec("net_profit_ratio", lambda net_profit, revenue: safe_div(net_profit, revenue), {"net_profit": "fundamental.net_profit", "revenue": "fundamental.revenue"}, 1, "quality"),
-    _spec("profit_margin_ttm", lambda net_profit, revenue: safe_div(net_profit, revenue), {"net_profit": "fundamental.net_profit", "revenue": "fundamental.revenue"}, 1, "quality"),
+    _spec("profit_margin_ttm", lambda net_profit, revenue: safe_div(net_profit, revenue), {"net_profit": "fundamental.net_profit_ttm", "revenue": "fundamental.operating_revenue_ttm"}, 1, "quality"),
     _spec("operating_profit_ratio", lambda operating_profit, revenue: safe_div(operating_profit, revenue), {"operating_profit": "fundamental.operating_profit", "revenue": "fundamental.revenue"}, 1, "quality"),
     _spec("adjusted_profit_to_total_profit", lambda adjusted_net_profit, net_profit: safe_div(adjusted_net_profit, net_profit), {"adjusted_net_profit": "fundamental.adjusted_net_profit", "net_profit": "fundamental.net_profit"}, 1, "quality"),
     _spec("net_operate_cash_flow_to_asset", lambda operating_cash_flow, total_assets: safe_div(operating_cash_flow, total_assets), {"operating_cash_flow": "fundamental.operating_cash_flow", "total_assets": "fundamental.total_assets"}, 1, "quality"),

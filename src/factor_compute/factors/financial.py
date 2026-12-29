@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import numpy as np
-import quant_core.factors as qf
 import quant_core.indicators as qi
 
 from ..authoring.families import parameterized_spec
@@ -180,18 +179,15 @@ _FINANCIAL_LIQUIDITY_COMPAT_FACTORS = (
 _FINANCIAL_FACTORS = (
     parameterized_spec(
         name="earnings_yoy",
-        function=qf.year_over_year,
-        inputs={"values": "fundamental.earnings"},
-        params={"periods_per_year": 4, "zero_denominator": "nan"},
-        lookback=4,
+        function=_identity_panel,
+        inputs={"value": "fundamental.net_profit_quarter_yoy"},
         category="financial",
         aliases=("EARNINGS_YOY",),
     ),
     parameterized_spec(
         name="earnings_ttm",
-        function=qf.trailing_twelve_months,
-        inputs={"quarterly": "fundamental.earnings_quarterly"},
-        lookback=4,
+        function=_identity_panel,
+        inputs={"value": "fundamental.earnings_ttm_strict"},
         category="financial",
         aliases=("EARNINGS_TTM",),
     ),
@@ -365,8 +361,8 @@ _FINANCIAL_PROFITABILITY_COMPAT_FACTORS = (
         name="net_profit_margin_q",
         function=_net_profit_margin,
         inputs={
-            "net_profit": "fundamental.net_profit",
-            "revenue": "fundamental.revenue",
+            "net_profit": "fundamental.net_profit_quarterly",
+            "revenue": "fundamental.revenue_quarterly",
         },
         category="financial",
         aliases=("净利率(单季)",),

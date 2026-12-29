@@ -317,3 +317,92 @@ def test_v2_pin_portable_and_missing_partition(tmp_path, monkeypatch):
     path.rename(tmp_path / "unreadable")
     with pytest.raises(QDataProviderError, match="PARTITION_UNREADABLE"):
         provider._calendar_dates()
+
+
+def test_report_periods_through_committed_snapshot(tmp_path):
+    """A five-session flat disclosure state must not accumulate daily earnings."""
+    from factor_compute import get_factors_from_qdata
+
+    days = pd.bdate_range("2024-04-15", periods=5).strftime("%Y-%m-%d").tolist()
+    calendar = pd.DataFrame(
+        {"date": days, "is_trading_day": True, "fetch_date": days[-1]}
+    )
+    periods = pd.date_range("2023-03-31", periods=5, freq="QE").strftime("%Y-%m-%d")
+    income = {
+        day: pd.DataFrame(
+            {
+                "symbol": ["000001.SZ"],
+                "report_type": ["1"],
+                "report_date": [day],
+                "pub_date": [day if i < 3 else days[0]],
+                "net_profit": [profit],
+                "operating_revenue": [10 * profit],
+            }
+        )
+        for i, (day, profit) in enumerate(zip(periods, [10, 30, 60, 100, 50], strict=True))
+    }
+    service = _service(
+        tmp_path,
+        [
+            ("trading_calendar", "fixture.calendar", {days[-1]: calendar}),
+            ("financial_income", "fixture.income", income),
+        ],
+    )
+    for table, partitions in [("trading_calendar", [days[-1]]), ("financial_income", periods)]:
+        for day in partitions:
+            service.run(service.plan([table], start=day, end=day, mode="full"))
+    result = get_factors_from_qdata(
+        ["earnings_ttm", "revenue_growth", "inc_net_profit_yoy"],
+        str(tmp_path), start=days[0], end=days[-1], symbols=["000001.SZ"],
+    )
+    assert result.earnings_ttm.tolist() == [140.] * 5
+    assert result.revenue_growth.tolist() == [4.] * 5
+    assert result.inc_net_profit_yoy.tolist() == [400.] * 5
+
+
+def test_missing_event_dataset_and_failed_cli_factor(tmp_path, capsys):
+    import run_factors
+    from factor_compute.qdata_provider import QDataPanelProvider, QDataProviderError
+
+    _publish_fixture(tmp_path)
+    provider = QDataPanelProvider.from_root(tmp_path, instruments=["000001.SZ"])
+    for ref in ("event.forecast_lower_45d", "event.repurchase_flow"):
+        with pytest.raises(QDataProviderError, match="DATASET_NOT_PUBLISHED"):
+            provider.load(ref, "2025-01-08", "2025-01-10", 0)
+    status = run_factors.main([
+        "--provider", "qdata", "--qdata-root", str(tmp_path), "--start", "2025-01-08",
+        "--end", "2025-01-10", "--symbols", "000001.SZ",
+        "--factors", "gate_audit_opinion_nonstandard,PE",
+    ])
+    output = capsys.readouterr().out
+    assert status == 1
+    assert "1 succeeded, 1 failed" in output
+    assert "announce_date" in output and "missing-contract" in output
+
+
+def test_only_confirmed_empty_window_means_no_events():
+    from types import SimpleNamespace
+
+    from qdata.api.models import Coverage, DataResult, ProvenanceRef, ResultStatus
+
+    from factor_compute.qdata_provider import QDataPanelProvider, QDataProviderError
+
+    def result(status):
+        return DataResult(
+            data=pd.DataFrame(columns=["symbol", "announce_date", "repurchase_amount"]),
+            status=status,
+            coverage=Coverage(),
+            snapshot_id="test",
+            contract_version="test",
+            provenance=ProvenanceRef(snapshot_id="test", dataset="repurchase"),
+        )
+
+    client = SimpleNamespace(resolved_snapshot_id="test", snapshot=lambda _: client)
+    provider = QDataPanelProvider(client, instruments=["A"])
+    provider._calendar_dates = lambda: pd.bdate_range("2024-01-01", periods=3)
+    client.query = lambda query: result(ResultStatus.EMPTY)
+    assert provider.load("event.repurchase_flow", "2024-01-01", "2024-01-03", 0).A.tolist() == [0, 0, 0]
+    for status in (ResultStatus.MISSING, ResultStatus.PARTIAL):
+        client.query = lambda query, status=status: result(status)
+        with pytest.raises(QDataProviderError, match="repurchase"):
+            provider.load("event.repurchase_flow", "2024-01-01", "2024-01-03", 0)

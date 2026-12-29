@@ -385,7 +385,7 @@ def _small_repurchase_val_rev_120d(
 ) -> pd.DataFrame:
     """5Y True-PIT Full-A Spear v0300 Pillar 1: 120d repurchase intensity + small-cap + low PS + 20d reversal."""
     rep_arr = np.asarray(repurchase_amount.to_numpy(dtype=np.float64), dtype=np.float64)
-    rep_clean = np.where(np.isfinite(rep_arr) & (rep_arr > 0.0), rep_arr, 0.0)
+    rep_clean = np.where(np.isfinite(rep_arr), rep_arr, 0.0)
     rep_sum120 = _rolling_sum_2d(rep_clean, window=120, min_periods=1)
 
     mv = np.asarray(market_cap.to_numpy(dtype=np.float64), dtype=np.float64)
@@ -627,7 +627,7 @@ _ADMITTED_V10_FACTORS: tuple[FactorSpec, ...] = (
         name="small_repurchase_val_rev_120d",
         compute=_small_repurchase_val_rev_120d,
         inputs={
-            "repurchase_amount": "event.repurchase_amount",
+            "repurchase_amount": "event.repurchase_flow",
             "market_cap": "valuation.market_cap",
             "ps_ratio": "valuation.ps_ratio",
             "close": "daily.close",

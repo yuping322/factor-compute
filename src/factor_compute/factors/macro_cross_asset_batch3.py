@@ -1026,10 +1026,11 @@ def _compute_etf_limit_up_ratio_5d_ma(
     limit_up_count: pd.DataFrame, limit_down_count: pd.DataFrame
 ) -> pd.DataFrame:
     up = _as_arr(limit_up_count)
-    dn = np.where(np.isfinite(_as_arr(limit_down_count)), _as_arr(limit_down_count), 0.0)
+    dn = _as_arr(limit_down_count)
     ratio = _safe_div_arr(up, up + dn)
     ma = _rolling_mean_2d(ratio, window=5, min_periods=1)
-    return _wrap(np.where(np.isfinite(ma), ma, 0.5), limit_up_count)
+    known = np.isfinite(up) & np.isfinite(dn)
+    return _wrap(np.where(known, np.where(np.isfinite(ma), ma, 0.5), np.nan), limit_up_count)
 
 
 def _compute_etf_index_pe_percentile(pe_ratio: pd.DataFrame) -> pd.DataFrame:

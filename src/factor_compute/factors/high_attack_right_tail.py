@@ -353,7 +353,7 @@ def _ha_repurchase_intensity_mom(
     h = _to_np(high)
     mv = _ffill_2d(_to_np(circ_mv))
     tr = _to_np(turnover_rate)
-    rep = np.where(np.isfinite(_to_np(repurchase_amount)), np.maximum(_to_np(repurchase_amount), 0.0), 0.0)
+    rep = np.where(np.isfinite(_to_np(repurchase_amount)), _to_np(repurchase_amount), 0.0)
     ry = _ffill_2d(_to_np(rev_yoy))
 
     rep_60 = _rolling_sum_2d(rep, 60, min_periods=1)
@@ -383,7 +383,7 @@ def _ha_forecast_high_surprise(
 ) -> pd.DataFrame:
     c = _to_np(close)
     h = _to_np(high)
-    fl = _ffill_2d(_to_np(forecast_lower), limit=45)
+    fl = _to_np(forecast_lower)
     prox_250 = _prox_high(c, h, 250)
 
     raw = 0.50 * _rank_2d(np.clip(fl, -100.0, 500.0)) + 0.50 * _rank_2d(prox_250)
@@ -614,7 +614,7 @@ _HIGH_ATTACK_RIGHT_TAIL_FACTORS: tuple[FactorSpec, ...] = (
             "close": "daily.close",
             "turnover_rate": "daily.turnover_rate",
             "rev_yoy": "pit.operating_revenue_yoy",
-            "np_cut_yoy": "pit.net_profit_cut_yoy",
+            "np_cut_yoy": "pit.net_profit_cut_yoy_pct",
         },
         lookback=130,
         category="high_attack",
@@ -641,7 +641,7 @@ _HIGH_ATTACK_RIGHT_TAIL_FACTORS: tuple[FactorSpec, ...] = (
         inputs={
             "circ_mv": "valuation.circulating_market_cap",
             "turnover_rate": "daily.turnover_rate",
-            "roe": "pit.roe",
+            "roe": "pit.roe_pct",
             "rev_yoy": "pit.operating_revenue_yoy",
         },
         lookback=60,
@@ -656,8 +656,8 @@ _HIGH_ATTACK_RIGHT_TAIL_FACTORS: tuple[FactorSpec, ...] = (
             "close": "daily.close",
             "circ_mv": "valuation.circulating_market_cap",
             "turnover_rate": "daily.turnover_rate",
-            "ebit_margin": "pit.ebit_margin",
-            "op_yoy": "pit.operating_profit_yoy",
+            "ebit_margin": "pit.ebit_margin_pct",
+            "op_yoy": "pit.operating_profit_yoy_pct",
             "rev_yoy": "pit.operating_revenue_yoy",
         },
         lookback=120,
@@ -672,7 +672,7 @@ _HIGH_ATTACK_RIGHT_TAIL_FACTORS: tuple[FactorSpec, ...] = (
             "close": "daily.close",
             "high": "daily.high",
             "gross_margin": "pit.gross_profit_margin",
-            "roe": "pit.roe",
+            "roe": "pit.roe_pct",
         },
         lookback=120,
         category="high_attack",
@@ -687,7 +687,7 @@ _HIGH_ATTACK_RIGHT_TAIL_FACTORS: tuple[FactorSpec, ...] = (
             "high": "daily.high",
             "circ_mv": "valuation.circulating_market_cap",
             "turnover_rate": "daily.turnover_rate",
-            "repurchase_amount": "event.repurchase_amount",
+            "repurchase_amount": "event.repurchase_flow",
             "rev_yoy": "pit.operating_revenue_yoy",
         },
         lookback=120,
@@ -701,7 +701,7 @@ _HIGH_ATTACK_RIGHT_TAIL_FACTORS: tuple[FactorSpec, ...] = (
         inputs={
             "close": "daily.close",
             "high": "daily.high",
-            "forecast_lower": "event.performance_forecast_change_ratio_lower",
+            "forecast_lower": "event.forecast_lower_45d",
         },
         lookback=250,
         category="high_attack",

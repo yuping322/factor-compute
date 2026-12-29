@@ -317,6 +317,10 @@ def _gate_double_high_cash_debt(
         )
     out[valid] = np.where(flag[valid], 1.0, 0.0)
     out[fin_mask & np.isfinite(ta)] = 0.0
+    debt_known = np.logical_or.reduce([
+        np.isfinite(_arr(item.reindex_like(cash))) for item in (st_loan, lt_debt, bonds_payable)
+    ])
+    out[(~debt_known & ~fin_mask) | industry.reindex_like(cash).isna().to_numpy()] = np.nan
     return _wrap(out, cash)
 
 
@@ -366,6 +370,7 @@ def _gate_ar_inv_surge_anomaly(
         both_nan = np.isnan(ex_ar) & np.isnan(ex_inv)
         mx = np.fmax(ex_ar, ex_inv)
         out = np.where(both_nan | fin_mask, np.nan, np.clip(mx, -5.0, 5.0))
+    out[industry.reindex_like(operating_revenue).isna().to_numpy()] = np.nan
     return _wrap(out, operating_revenue)
 
 
@@ -379,6 +384,7 @@ def _gate_ocf_ni_divergence_2q(
     ni = _arr(net_profit)
     fin_mask = _is_financial_mask(industry.reindex_like(net_profit))
     out = _detect_ocf_ni_divergence_2q(ocf, ni, fin_mask)
+    out[industry.reindex_like(net_profit).isna().to_numpy()] = np.nan
     return _wrap(out, net_profit)
 
 
@@ -442,7 +448,7 @@ _RISK_GATES_V12_FACTORS: tuple[FactorSpec, ...] = (
             "interest_income": "pit.interest_income",
             "industry": "industry.sw_l1",
         },
-        lookback=0,
+        lookback=504,
         category="risk_gate",
         description="Stage-1 GATE_ONLY: Binary double-high cash & interest-bearing debt anomaly (financials exempt).",
     ),
@@ -475,7 +481,7 @@ _RISK_GATES_V12_FACTORS: tuple[FactorSpec, ...] = (
             "net_profit": "pit.net_profit",
             "industry": "industry.sw_l1",
         },
-        lookback=63,
+        lookback=504,
         category="risk_gate",
         description="Stage-1 GATE_ONLY: Binary 2-quarter consecutive NI > 0 & OCF < 0 divergence (financials exempt).",
     ),

@@ -176,8 +176,30 @@ _PIT_FIELDS: dict[str, tuple[str, str]] = {
     f"pit.{k}": v for k, v in _FINANCIAL_RAW_FIELDS.items()
 }
 
+_PeriodMode = Literal["ttm", "quarterly", "quarter_yoy", "balance_yoy", "strict_ttm"]
+_REPORT_INPUTS: dict[str, tuple[str, _PeriodMode]] = {
+    "fundamental.revenue_quarter_yoy": ("fundamental.revenue", "quarter_yoy"),
+    "fundamental.operating_profit_quarter_yoy": ("fundamental.operating_profit", "quarter_yoy"),
+    "fundamental.net_profit_quarter_yoy": ("fundamental.net_profit", "quarter_yoy"),
+    "fundamental.total_assets_report_yoy": ("fundamental.total_assets", "balance_yoy"),
+    "fundamental.earnings_ttm_strict": ("fundamental.net_profit", "strict_ttm"),
+}
+_GROWTH_252 = frozenset({
+    "pit.eps_yoy", "pit.operating_profit_yoy", "pit.net_profit_cut_yoy",
+    "fundamental.total_profit_growth_rate", "fundamental.net_asset_growth_rate",
+    "fundamental.net_operate_cashflow_growth_rate", "fundamental.financing_cash_growth_rate",
+})
+_PERCENT_INPUTS = {
+    f"{ref}_pct": ref for ref in (
+        "pit.roe", "pit.ebit_margin", "pit.operating_profit_yoy", "pit.net_profit_cut_yoy"
+    )
+}
+
+
 _DERIVED_PIT_SPECS: frozenset[str] = frozenset(
     {
+        *_REPORT_INPUTS,
+        *_PERCENT_INPUTS,
         "pit.roe",
         "pit.roa",
         "pit.bps",
@@ -356,6 +378,8 @@ _ANALYST_FIELDS: dict[str, str] = {
 }
 
 _EVENT_FIELDS: dict[str, str] = {
+    "event.repurchase_flow": "repurchase_amount",
+    "event.forecast_lower_45d": "change_ratio_lower",
     "event.audit_opinion_type": "audit_opinion_type",
     "event.audit_opinion": "audit_opinion",
     "event.performance_forecast_change_ratio_lower": "change_ratio_lower",
@@ -520,14 +544,11 @@ def _safe_growth(panel: pd.DataFrame, periods: int = 252) -> pd.DataFrame:
 
 
 def _filter_consolidated_report_type(frame: pd.DataFrame) -> pd.DataFrame:
-    """Prefer consolidated financial statements when report_type is present."""
+    """A later or unrelated consolidated report must not change earlier eligibility."""
     if "report_type" not in frame.columns or frame.empty:
         return frame
     rt = frame["report_type"].astype(str).str.strip()
-    is_consolidated = rt.isin(_CONSOLIDATED_REPORT_TYPES)
-    if is_consolidated.any():
-        return frame.loc[is_consolidated]
-    return frame
+    return frame.loc[rt.isin(_CONSOLIDATED_REPORT_TYPES)]
 
 
 def _encode_audit_opinion(series: pd.Series) -> pd.Series:
@@ -559,25 +580,35 @@ def _as_of_string_panel(
 ) -> pd.DataFrame:
     """Strictly causal forward-fill of string/object values (e.g., industry labels)."""
     syms = list(dict.fromkeys(str(s) for s in instruments))
-    sub = frame.loc[:, ["symbol", date_field, value_field]].copy()
-    sub["symbol"] = sub["symbol"].astype(str)
-    if syms:
-        sub = sub.loc[sub["symbol"].isin(set(syms))]
-    sub[date_field] = pd.to_datetime(sub[date_field], errors="coerce")
-    sub = sub.dropna(subset=["symbol", date_field, value_field]).sort_values(date_field)
-    sub = sub.drop_duplicates(subset=[date_field, "symbol"], keep="last")
-    if sub.empty:
-        return pd.DataFrame(np.nan, index=evaluation_dates, columns=syms, dtype=object)
-    piv = sub.pivot(index=date_field, columns="symbol", values=value_field)
-    aligned = (
-        piv.reindex(evaluation_dates.union(piv.index))
-        .sort_index()
-        .ffill()
-        .reindex(index=evaluation_dates, columns=syms)
-    )
-    aligned.index.name = None
-    aligned.columns.name = None
-    return aligned
+    data = frame.copy()
+    data["symbol"] = data["symbol"].astype(str)
+    # Both effective membership and disclosure must have arrived.
+    keys = [key for key in ("pub_date", "in_date", "entry_date", "effective_date") if key in data]
+    if "date" in data and not (set(keys) - {"pub_date"}):
+        keys.append("date")
+    if not keys:
+        keys = [date_field]
+    timestamps = data[keys].apply(pd.to_datetime, errors="coerce")
+    data["_start"] = timestamps.max(axis=1, skipna=False)
+    effective = [key for key in keys if key != "pub_date"]
+    data["_effective"] = timestamps[effective].max(axis=1) if effective else data["_start"]
+    if not data.empty and data["_start"].isna().all():
+        raise QDataProviderError("Industry table has no usable effective dates")
+    data = data.dropna(subset=["_start"]).sort_values(["_start", "_effective"], kind="stable")
+    # A late correction can replace the same membership, never a newer one.
+    newest = data.groupby("symbol", sort=False)["_effective"].cummax()
+    data = data.loc[data["_effective"] == newest].drop_duplicates(["symbol", "_start"], keep="last")
+    result = pd.DataFrame(np.nan, index=evaluation_dates, columns=syms, dtype=object)
+    for symbol, group in data.groupby("symbol", sort=False):
+        if symbol not in result:
+            continue
+        visible = group.set_index("_start").reindex(evaluation_dates, method="ffill")
+        values = visible[value_field]
+        if "out_date" in visible:
+            until = pd.to_datetime(visible["out_date"], errors="coerce")
+            values = values.mask(until <= evaluation_dates)
+        result[symbol] = values
+    return result
 
 
 def _window_zscore_panel(panel: pd.DataFrame, window: int = 20) -> pd.DataFrame:
@@ -589,109 +620,218 @@ def _window_zscore_panel(panel: pd.DataFrame, window: int = 20) -> pd.DataFrame:
     return _safe_div(panel - mu, sd)
 
 
-def _compute_pit_period_frame(
-    frame: pd.DataFrame,
-    value_field: str,
-    mode: Literal["ttm", "quarterly"],
+def _industry_aggregate(
+    reference: str, industry: pd.DataFrame, values: pd.DataFrame,
 ) -> pd.DataFrame:
-    """Convert cumulative YTD financial rows into strictly PIT TTM or single-quarter rows.
+    """Rebuild groups for each date. An unknown group or empty group stays missing."""
+    src = values.reindex_like(industry).to_numpy(dtype=float)
+    labels = industry.to_numpy()
+    result = np.full_like(src, np.nan)
+    amount = reference == "cross_asset.industry_amount"
+    for day, row in enumerate(labels):
+        codes, groups = pd.factorize(row)
+        known = codes >= 0
+        valid = known & np.isfinite(src[day])
+        counts = np.bincount(codes[valid], minlength=len(groups))
+        totals = np.bincount(codes[valid], weights=src[day, valid], minlength=len(groups)).astype(float)
+        totals[counts == 0] = np.nan
+        if not amount:
+            totals /= np.maximum(counts, 1)
+        result[day, known] = totals[codes[known]]
+    panel = pd.DataFrame(result, index=industry.index, columns=industry.columns)
+    if amount:
+        return panel
+    if reference == "cross_asset.industry_change_pct":
+        return panel * 100.0
+    return (1.0 + panel).cumprod() * 100.0
 
-    Each derived row inherits an effective date equal to the max of its component rows'
-    ``max(report_date, pub_date)``, guaranteeing zero look-ahead bias.
-    """
-    required = {"symbol", "report_date", "pub_date", value_field}
-    missing = required - set(frame.columns)
+
+def _limit_flags(close: pd.DataFrame, pre: pd.DataFrame, *, up: bool) -> pd.DataFrame:
+    """Board-aware estimate, not exchange price-limit metadata."""
+    pre = pre.reindex_like(close)
+    ret = _safe_div(close - pre, pre)
+    codes = [str(symbol).split(".")[0] for symbol in close.columns]
+    base = [0.295 if c.startswith(("4", "8", "92")) else
+            0.195 if c.startswith(("688", "689")) else 0.095 for c in codes]
+    thresholds = np.broadcast_to(np.asarray(base), close.shape).copy()
+    chinext = np.asarray([c.startswith(("300", "301")) for c in codes], dtype=bool)
+    dates = pd.DatetimeIndex(close.index).tz_localize(None)
+    reform = np.asarray(dates >= pd.Timestamp("2020-08-24"), dtype=bool)
+    thresholds[np.ix_(reform, chinext)] = 0.195
+    flags = (ret >= thresholds) if up else (ret <= -thresholds)
+    return flags.astype(float).where(np.isfinite(ret) & (pre > 0) & (close > 0))
+
+
+def _market_total(panel: pd.DataFrame) -> pd.DataFrame:
+    # Counts are observations for a single session. No cross-day carry.
+    totals = panel.sum(axis=1, min_count=1).to_numpy(dtype=float)
+    return pd.DataFrame(np.broadcast_to(totals[:, None], panel.shape).copy(),
+                        index=panel.index, columns=panel.columns)
+
+
+def _announcement_panel(
+    frame: pd.DataFrame, field: str, calendar: pd.DatetimeIndex,
+    instruments: Sequence[str],
+) -> pd.DataFrame:
+    """Book flows once, or age the latest forecast on the trading calendar."""
+    required = {"symbol", "announce_date", field}
+    if not required.issubset(frame.columns) or calendar.empty:
+        raise QDataProviderError(f"Missing event fields or trading calendar for {field}")
+    data = frame.loc[frame["symbol"].isin(instruments)].copy() if instruments else frame.copy()
+    data["announce_date"] = pd.to_datetime(data["announce_date"], errors="coerce")
+    if data["announce_date"].isna().any():
+        raise QDataProviderError(f"Missing announcement timestamp for {field}")
+    data = data.loc[data["announce_date"] <= calendar[-1]].copy()
+    data[field] = pd.to_numeric(data[field], errors="coerce")
+    data = data.sort_values("announce_date", kind="stable")
+    symbols = list(instruments) or sorted(data["symbol"].unique())
+    flow = field == "repurchase_amount"
+    out = pd.DataFrame(0.0 if flow else np.nan, index=calendar, columns=symbols)
+    if data.empty:
+        return out
+    status_col = "status" if "status" in data else "forecast_type"
+    status = data.get(status_col, pd.Series("", index=data.index)).astype(str).str.strip().str.lower()
+    cancelled = status.isin({"cancelled", "withdrawn", "撤回", "终止", "取消"})
+    if flow:
+        cumulative = status.isin({"progress", "cumulative", "实施中", "进度", "完成", "已完成"})
+        data.loc[cancelled, field] = 0.0
+        if data[field].isna().any():
+            raise QDataProviderError("Missing repurchase amount")
+        if "plan_id" in data and data["plan_id"].isna().any() and data["plan_id"].notna().any():
+            raise QDataProviderError("Partial repurchase plan_id coverage")
+        if "plan_id" in data and data["plan_id"].notna().all():
+            # Plan snapshots are cumulative. Corrections and withdrawals
+            # contribute signed changes only on their own disclosure date.
+            keys = ["symbol", "plan_id"]
+            previous = data.groupby(keys)[field].shift().fillna(0.0)
+            data[field] = data[field] - previous
+        elif (cumulative | cancelled | status.isin({"revision", "更正"})).any():
+            raise QDataProviderError("Repurchase progress/revisions require plan_id")
+        else:
+            data = data.drop_duplicates(["symbol", "announce_date", field])
+    else:
+        data.loc[cancelled, field] = np.nan
+    # Never book pre-coverage events at the first row of a sliced request.
+    data = data.loc[data["announce_date"].between(calendar[0], calendar[-1])].copy()
+    data["_day"] = calendar.searchsorted(data["announce_date"])
+    for symbol, group in data.groupby("symbol", sort=False):
+        if symbol not in out:
+            continue
+        if flow:
+            totals = group.groupby("_day")[field].sum()
+            out.loc[calendar[totals.index], symbol] = totals.to_numpy()
+        else:
+            # Includes announcement day and the next 45 trading sessions.
+            for day, value in group[["_day", field]].itertuples(index=False, name=None):
+                out.loc[calendar[day:day + 46], symbol] = value
+    return out
+
+
+def _report_value(history: dict[int, float], period: int, mode: _PeriodMode) -> float:
+    """Quarter ordinal is zero-based within a calendar fiscal year."""
+    def quarter(i: int) -> float:
+        value = history.get(i, np.nan)
+        return value if i % 4 == 0 else value - history.get(i - 1, np.nan)
+
+    if mode == "quarterly":
+        return quarter(period)
+    if mode == "strict_ttm":
+        return sum(quarter(period - i) for i in range(4))
+    if mode in ("quarter_yoy", "balance_yoy"):
+        if mode == "balance_yoy":
+            now, prior = history[period], history.get(period - 4, np.nan)
+        else:
+            now, prior = quarter(period), quarter(period - 4)
+        return (now - prior) / abs(prior) if prior != 0 else np.nan
+
+    # Legacy TTM estimates annualize incomplete YTD. Strict earnings never does.
+    ytd = history[period]
+    q = period % 4 + 1
+    if q == 4:
+        return ytd
+    if period - q in history and period - 4 in history:
+        return ytd + history[period - q] - history[period - 4]
+    return ytd * (4.0 / q)
+
+
+def _compute_pit_period_frame(
+    frame: pd.DataFrame, value_field: str, mode: _PeriodMode,
+) -> pd.DataFrame:
+    """Replay disclosures, recomputing the latest period even for late corrections."""
+    cols = ["symbol", "report_date", "pub_date", value_field]
+    missing = set(cols) - set(frame.columns)
     if missing:
         raise QDataProviderError(f"qdata PIT panel is missing columns: {sorted(missing)}")
-    if frame.empty:
-        return frame.loc[:, ["symbol", "report_date", "pub_date", value_field]].copy()
-
-    work = frame.loc[:, ["symbol", "report_date", "pub_date", value_field]].copy()
-    work["report_date"] = pd.to_datetime(work["report_date"], errors="coerce")
-    work["pub_date"] = pd.to_datetime(work["pub_date"], errors="coerce")
+    work = frame.loc[:, cols].copy()
+    for key in ("report_date", "pub_date"):
+        work[key] = pd.to_datetime(work[key], errors="coerce")
+    work = work.dropna(subset=cols[:3])
     work["symbol"] = work["symbol"].astype(str)
-    work[value_field] = pd.to_numeric(work[value_field], errors="coerce")
-    work = work.dropna(subset=["symbol", "report_date", "pub_date", value_field])
-    if work.empty:
-        return work
-
-    work["_year"] = work["report_date"].dt.year
-    work["_quarter"] = work["report_date"].dt.quarter
-    work["_eff"] = work[["report_date", "pub_date"]].max(axis=1)
-    work = work.sort_values(["symbol", "report_date", "pub_date", "_eff"], kind="mergesort")
-
-    out_rows: list[tuple[str, pd.Timestamp, pd.Timestamp, float]] = []
+    work[value_field] = pd.to_numeric(work[value_field], errors="coerce").astype(float)
+    # Compare instants in ns as in _as_of_panel, retaining the fiscal quarter
+    # of the original local report date.
+    work["_eff"] = pd.to_datetime(np.maximum(
+        _to_ns_int64(work["report_date"]), _to_ns_int64(work["pub_date"])
+    ))
+    work = work.sort_values(["symbol", "_eff", "report_date", "pub_date"], kind="stable")
+    rows: list[tuple[str, pd.Timestamp, pd.Timestamp, float]] = []
     for sym, grp in work.groupby("symbol", sort=False):
-        # Track all known (year, quarter) -> list of (eff_ts, value) sorted by eff_ts.
-        history: dict[tuple[int, int], list[tuple[pd.Timestamp, float]]] = {}
+        history: dict[int, float] = {}
+        latest = -1
+        for _, report, _, value, effective in grp.itertuples(index=False, name=None):
+            period = report.year * 4 + report.quarter - 1
+            history[period] = value
+            if period >= latest:
+                latest, latest_date = period, report
+            derived = _report_value(history, latest, mode)
+            rows.append((sym, latest_date, effective, derived if np.isfinite(derived) else np.nan))
+    return pd.DataFrame(rows, columns=cols).drop_duplicates(["symbol", "pub_date"], keep="last")
 
-        def _latest_as_of(
-            yq: tuple[int, int],
-            cutoff: pd.Timestamp,
-            _hist: dict[tuple[int, int], list[tuple[pd.Timestamp, float]]] = history,
-        ) -> tuple[pd.Timestamp, float] | None:
-            entries = _hist.get(yq)
-            if not entries:
-                return None
-            found: tuple[pd.Timestamp, float] | None = None
-            for e_ts, e_val in entries:
-                if e_ts <= cutoff and (found is None or e_ts >= found[0]):
-                    found = (e_ts, e_val)
-            return found
 
-        for _, r_date, p_date, raw_val, raw_yr, raw_q, eff_ts in grp.itertuples(
-            index=False, name=None
-        ):
-            val = float(raw_val)
-            yr = int(raw_yr)
-            q = int(raw_q)
-
-            history.setdefault((yr, q), []).append((eff_ts, val))
-
-            derived_val: float | None = None
-            derived_pub = p_date
-            if mode == "quarterly":
-                if q == 1:
-                    derived_val = val
-                else:
-                    prev_q = _latest_as_of((yr, q - 1), eff_ts)
-                    if prev_q is not None:
-                        derived_val = val - prev_q[1]
-                        derived_pub = max(p_date, prev_q[0])
-            else:  # mode == "ttm"
-                if q == 4:
-                    derived_val = val
-                else:
-                    fy_prev = _latest_as_of((yr - 1, 4), eff_ts)
-                    yoy_q = _latest_as_of((yr - 1, q), eff_ts)
-                    if fy_prev is not None and yoy_q is not None:
-                        derived_val = val + fy_prev[1] - yoy_q[1]
-                        derived_pub = max(p_date, fy_prev[0], yoy_q[0])
-                    else:
-                        # Clean fallback when prior-year same-quarter is absent: annualize YTD
-                        derived_val = val * (4.0 / q)
-
-            if derived_val is not None and np.isfinite(derived_val):
-                out_rows.append((sym, r_date, derived_pub, derived_val))
-
-    return pd.DataFrame(
-        out_rows,
-        columns=["symbol", "report_date", "pub_date", value_field],
-    )
+def _financial_panel(
+    frame: pd.DataFrame, field: str, mode: _PeriodMode | None,
+    dates: pd.DatetimeIndex, instruments: Sequence[str],
+) -> pd.DataFrame:
+    """Select the same statement population for raw and period-derived inputs."""
+    selected = _filter_consolidated_report_type(frame)
+    symbols = list(instruments) or sorted(frame["symbol"].dropna().astype(str).unique())
+    if selected.empty and not frame.empty:
+        return pd.DataFrame(np.nan, index=dates, columns=symbols)
+    if mode is None:
+        return _as_of_panel(
+            selected, value_field=field, evaluation_dates=dates, instruments=symbols,
+            date_field="report_date", require_published=True,
+        )
+    rows = _compute_pit_period_frame(selected, field, mode)
+    if rows.empty:
+        raise QDataProviderError(f"No dated financial disclosures for {field!r}")
+    # Reindex by event position. A missing new quarter must retire the previous
+    # value, so neither dropna nor ffill on the values is appropriate here.
+    result = pd.DataFrame(np.nan, index=dates, columns=symbols)
+    instants = pd.to_datetime(_to_ns_int64(dates))
+    for symbol, group in rows.groupby("symbol", sort=False):
+        if symbol in result:
+            series = group.set_index("pub_date")[field].reindex(instants, method="ffill")
+            result[symbol] = series.to_numpy()
+    return result
 
 
 def compute_derived_financial_panel(
     reference: str,
     loader: Callable[[str], pd.DataFrame],
     *,
-    period_loader: Callable[[str, Literal["ttm", "quarterly"]], pd.DataFrame] | None = None,
+    period_loader: Callable[[str, _PeriodMode], pd.DataFrame] | None = None,
 ) -> pd.DataFrame:
     """Compute a derived strict-PIT financial ratio or per-share panel from base panels."""
-    def _load_period(base_ref: str, mode: Literal["ttm", "quarterly"]) -> pd.DataFrame:
+    def _load_period(base_ref: str, mode: _PeriodMode) -> pd.DataFrame:
         if period_loader is not None:
             return period_loader(base_ref, mode)
-        return loader(base_ref)
+        raise QDataProviderError(f"{reference} needs dated statements for {mode}")
 
+    if reference in _REPORT_INPUTS:
+        return _load_period(*_REPORT_INPUTS[reference])
+    if reference in _PERCENT_INPUTS:
+        return loader(_PERCENT_INPUTS[reference]) * 100.0
     if reference == "pit.roe":
         return _safe_div(loader("pit.net_profit"), loader("pit.total_equity"))
     if reference == "pit.roa":
@@ -953,6 +1093,11 @@ class QDataPanelProvider(PanelProvider):
 
     @property
     def supported_references(self) -> tuple[str, ...]:
+        return self.mapped_references()
+
+    @staticmethod
+    def mapped_references() -> tuple[str, ...]:
+        """Recognized input keys only. Snapshot capabilities are checked on load."""
         return tuple(
             dict.fromkeys(
                 (
@@ -1021,13 +1166,18 @@ class QDataPanelProvider(PanelProvider):
                 reference, start, end, lookback=lookback, mapping=_PIT_FIELDS
             )
         if reference in _DERIVED_PIT_SPECS:
-            return compute_derived_financial_panel(
+            extra = 252 if reference in _GROWTH_252 else 0
+            derived = compute_derived_financial_panel(
                 reference,
-                lambda ref: self.load(ref, start, end, lookback),
+                lambda ref: self.load(ref, start, end, lookback + extra),
                 period_loader=lambda ref, mode: self._load_fundamental_period(
                     ref, start, end, lookback=lookback, mode=mode
                 ),
             )
+            if extra and start is not None:
+                first = self._warmup_start(start, self._calendar_dates(), lookback)
+                return derived.loc[first:]
+            return derived
         if reference in _MONEY_FLOW_FIELDS:
             return self._load_dated_panel("money_flow", _MONEY_FLOW_FIELDS[reference], start, end, lookback)
         if reference in _INDUSTRY_FIELDS:
@@ -1509,6 +1659,23 @@ class QDataPanelProvider(PanelProvider):
             if query_start is not None
             else None
         )
+        if reference in ("event.repurchase_flow", "event.forecast_lower_45d"):
+            dataset = "repurchase" if reference == "event.repurchase_flow" else "performance_forecast"
+            # Keep one prior trading day for weekend placement and 45 for
+            # forecast age. QData's pinned schema only supports discrete flows.
+            first = self._warmup_start(query_start, cal_dates, 46)
+            window = cal_dates[cal_dates >= pd.Timestamp(first)] if first else cal_dates
+            if end:
+                window = window[window <= pd.Timestamp(end)]
+            events = self._query_frame(
+                dataset, columns=(), start=first, end=end, all_revisions=True,
+                require_complete=False,
+            )
+            panel = _announcement_panel(
+                events, _EVENT_FIELDS[reference], window,
+                self.instruments or self._resolve_universe_symbols(query_start, end),
+            )
+            return panel.loc[query_start:]
         if reference in ("event.audit_opinion_type", "event.audit_opinion"):
             frame = self._query_frame(
                 "audit_opinion",
@@ -1519,9 +1686,7 @@ class QDataPanelProvider(PanelProvider):
                 require_complete=False,
             )
             data = frame.copy()
-            fallback_pub = pd.to_datetime(data["report_date"], errors="coerce") + pd.Timedelta(days=120)
-            ann_dt = pd.to_datetime(data["announce_date"], errors="coerce") if "announce_date" in data.columns else pd.Series(pd.NaT, index=data.index)
-            data["pub_date"] = ann_dt.where(ann_dt.notna(), fallback_pub)
+            data["pub_date"] = data["announce_date"]
             data["score"] = _encode_audit_opinion(data["opinion_type"])
             eval_dates = self._evaluation_dates(query_start, end, data)
             return _as_of_panel(
@@ -1773,43 +1938,33 @@ class QDataPanelProvider(PanelProvider):
             "cross_asset.industry_change_pct",
             "cross_asset.industry_amount",
         ):
-            ind = self.load("industry.sw_l1", start, end, lookback)
-            ind_row = ind.iloc[0]
-            if reference == "cross_asset.industry_amount":
-                amt = self.load("daily.amount", start, end, lookback)
-                return amt.T.groupby(ind_row).transform("sum").T.reindex_like(ind)
-            ret = self.load("daily.returns", start, end, lookback)
-            ind_ret = ret.T.groupby(ind_row).transform("mean").T
-            if reference == "cross_asset.industry_change_pct":
-                return (ind_ret * 100.0).reindex_like(ind)
-            return ((1.0 + ind_ret.fillna(0.0)).cumprod() * 100.0).reindex_like(ind)
+            # Cumulative levels must share a fixed origin across request windows.
+            origin = start
+            if reference == "cross_asset.industry_close":
+                calendar = self._calendar_dates()
+                if len(calendar):
+                    origin = calendar[0].strftime("%Y-%m-%d")
+            ind = self.load("industry.sw_l1", origin, end, lookback)
+            field = "daily.amount" if reference == "cross_asset.industry_amount" else "daily.returns"
+            panel = _industry_aggregate(reference, ind, self.load(field, origin, end, lookback))
+            if origin != start:
+                return panel.loc[self._warmup_start(start, calendar, lookback):]
+            return panel
         if reference == "cross_asset.super_large_net_inflow":
             sl = self.load("money_flow.super_large_net_inflow", start, end, lookback)
-            return self._broadcast_series(sl.sum(axis=1), sl.index, list(sl.columns))
+            return _market_total(sl)
         if reference == "cross_asset.margin_balance":
             mb = self.load("margin.balance", start, end, lookback)
-            return self._broadcast_series(mb.sum(axis=1), mb.index, list(mb.columns))
+            return _market_total(mb)
         if reference == "cross_asset.dragon_tiger_count":
             app = self.load("lhb.appearances", start, end, lookback)
-            return self._broadcast_series(app.sum(axis=1), app.index, list(app.columns))
+            return _market_total(app)
         if reference in ("cross_asset.limit_up_count", "cross_asset.limit_down_count"):
             close = self.load("daily.close", start, end, lookback)
             pre = self.load("daily.pre_close", start, end, lookback)
-            ret = _safe_div(close - pre, pre)
-            syms = list(close.columns)
-            codes = [str(s).split(".")[0] for s in syms]
-            is_bse = np.asarray([c.startswith(("4", "8", "92")) for c in codes], dtype=bool)
-            is_star = np.asarray([c.startswith(("688", "689")) for c in codes], dtype=bool)
-            is_chinext = np.asarray([c.startswith(("300", "301")) for c in codes], dtype=bool)
-            post_reform = (close.index >= pd.Timestamp("2020-08-24")).to_numpy(dtype=bool)
-            thresh_arr = np.full((len(close.index), len(syms)), 0.095, dtype=np.float64)
-            thresh_arr[:, is_star] = 0.195
-            thresh_arr[:, is_bse] = 0.295
-            if np.any(is_chinext) and np.any(post_reform):
-                thresh_arr[np.ix_(post_reform, is_chinext)] = 0.195
-            thresh = pd.DataFrame(thresh_arr, index=close.index, columns=syms)
-            flags = (ret >= thresh).astype(float) if reference == "cross_asset.limit_up_count" else (ret <= -thresh).astype(float)
-            return self._broadcast_series(flags.sum(axis=1), close.index, syms)
+            calendar, _ = self._resolve_eval_window(start, end, lookback, close)
+            flags = _limit_flags(close, pre, up=reference == "cross_asset.limit_up_count")
+            return _market_total(flags.reindex(calendar))
         raise UnsupportedReferenceError(f"Unsupported cross_asset reference: {reference!r}")
 
     def _load_futures(
@@ -1939,16 +2094,8 @@ class QDataPanelProvider(PanelProvider):
             all_revisions=True,
             require_complete=False,
         )
-        frame = _filter_consolidated_report_type(frame)
-        evaluation_dates = self._evaluation_dates(query_start, end, frame)
-        return _as_of_panel(
-            frame,
-            value_field=value_field,
-            evaluation_dates=evaluation_dates,
-            instruments=self.instruments,
-            date_field="report_date",
-            require_published=True,
-        )
+        dates = self._evaluation_dates(query_start, end, frame)
+        return _financial_panel(frame, value_field, None, dates, self.instruments)
 
     def _load_fundamental_period(
         self,
@@ -1957,11 +2104,11 @@ class QDataPanelProvider(PanelProvider):
         end: str | None,
         *,
         lookback: int = 0,
-        mode: Literal["ttm", "quarterly"],
+        mode: _PeriodMode,
     ) -> pd.DataFrame:
         source_map = _FUNDAMENTAL_FIELDS if reference in _FUNDAMENTAL_FIELDS else _PIT_FIELDS
         if reference not in source_map:
-            return self.load(reference, start, end, lookback)
+            raise UnsupportedReferenceError(f"Unknown financial period input {reference!r}")
         dataset, value_field = source_map[reference]
         if start is None or end is None:
             raise QDataProviderError(
@@ -1977,17 +2124,8 @@ class QDataPanelProvider(PanelProvider):
             all_revisions=True,
             require_complete=False,
         )
-        frame = _filter_consolidated_report_type(frame)
-        period_frame = _compute_pit_period_frame(frame, value_field, mode)
-        evaluation_dates = self._evaluation_dates(query_start, end, frame)
-        return _as_of_panel(
-            period_frame,
-            value_field=value_field,
-            evaluation_dates=evaluation_dates,
-            instruments=self.instruments,
-            date_field="report_date",
-            require_published=True,
-        )
+        dates = self._evaluation_dates(query_start, end, frame)
+        return _financial_panel(frame, value_field, mode, dates, self.instruments)
 
     def _query_frame(
         self,
@@ -2017,12 +2155,20 @@ class QDataPanelProvider(PanelProvider):
         )
         result.raise_for_failure()
         for warning in getattr(result, "warnings", ()):
-            if warning.code in {"PARTITION_UNREADABLE", "ADJ_FACTOR_MISSING", "ADJ_FACTOR_UNUSABLE"}:
+            if warning.code in {
+                "PARTITION_UNREADABLE", "ADJ_FACTOR_MISSING", "ADJ_FACTOR_UNUSABLE",
+                "DATASET_NOT_PUBLISHED", "NO_SNAPSHOT",
+            }:
                 raise QDataProviderError(f"{warning.code}: {warning.message}")
+        status = getattr(result, "status", None)
+        if status == "MISSING":
+            raise QDataProviderError(f"qdata dataset {dataset!r} is missing")
         if require_complete and self.strict:
             result.require_complete()
         frame = result.to_pandas()
-        if frame.empty:
+        # Only a confirmed empty event window can stand for no events.
+        empty_events = dataset in {"performance_forecast", "repurchase"} and status == "EMPTY"
+        if frame.empty and not empty_events:
             raise QDataProviderError(
                 f"qdata returned no rows for dataset={dataset!r}, range=({start!r}, {end!r})"
             )
