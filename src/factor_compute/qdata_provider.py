@@ -14,6 +14,7 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
+from . import _rsi_pit
 from .execution import PanelProvider
 
 
@@ -1050,6 +1051,8 @@ class QDataPanelProvider(PanelProvider):
             raise QDataProviderError("qdata has no committed snapshot")
         self.snapshot_id = snapshot_id
         self.client = client.snapshot(snapshot_id)
+        self._pit_root = None
+        self._pit_cache = {}
         self.instruments = tuple(str(value) for value in instruments)
         self.strict = strict
         self.price_adjustment = price_adjustment
@@ -1086,7 +1089,7 @@ class QDataPanelProvider(PanelProvider):
             raise FileNotFoundError(root / "snapshots" / "CURRENT")
         snapshot = manifest.stem
 
-        return cls(
+        provider = cls(
             open_client(root, snapshot=snapshot),
             instruments=instruments,
             strict=strict,
@@ -1094,6 +1097,9 @@ class QDataPanelProvider(PanelProvider):
             allow_proxies=allow_proxies,
             allow_static_industry=allow_static_industry,
         )
+
+        provider._pit_root = root.resolve()
+        return provider
 
     @property
     def supported_references(self) -> tuple[str, ...]:
@@ -1105,6 +1111,7 @@ class QDataPanelProvider(PanelProvider):
         return tuple(
             dict.fromkeys(
                 (
+                    *_rsi_pit.REFERENCES,
                     *_DAILY_FIELDS,
                     *_DERIVED_DAILY_FIELDS,
                     *_VALUATION_FIELDS,
@@ -1138,6 +1145,19 @@ class QDataPanelProvider(PanelProvider):
         end: str | None,
         lookback: int,
     ) -> pd.DataFrame:
+        if reference in _rsi_pit.REFERENCES:
+            if not self._pit_root or not start or not end or self.price_adjustment != "hfq":
+                raise QDataProviderError(
+                    "CSI800 PIT inputs need from_root, hfq, tape start and cutoff"
+                )
+            # The fixed tape starts at the first warm-up session. Changing its
+            # origin changes eligibility. Never push down an output symbol filter.
+            key = (start, end)
+            if key not in self._pit_cache:
+                self._pit_cache = {key: _rsi_pit.project(
+                    _rsi_pit._tables(self._pit_root, self.snapshot_id), start, end
+                )}
+            return self._pit_cache[key][reference].copy()
         if reference == "daily.returns":
             close = self.load("daily.close", start, end, lookback + 1)
             return close.pct_change(fill_method=None)

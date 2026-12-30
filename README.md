@@ -114,3 +114,7 @@ wide = get_factors(
 升级后须按新的版本重算相关输入，避免混用旧缓存和旧准入证据。
 历史重放请使用原仓库提交及其锁文件。
 `tests/test_numeric_snapshot.py` 用独立的逐窗口计算对照新行为，同时复核旧版整组指纹。
+
+### 固定 CSI800 研究面板
+
+`QDataPanelProvider.from_root` 支持 pit.close、pit.amount、pit.ep、pit.quality、pit.flow、pit.event 与 pit.eligible。使用明确的已提交快照、hfq、包含预热期的固定 start 和截止交易日 end。start 是整份研究面板的起点，改变起点会改变预热与可选池。输出标的筛选不改变截面。要求规范分区有显式带时区 known_at、每日停复牌状态和完整的 300/500 成分。缺少这些输入时停止计算，禁止按分区日期推断已知时间。
