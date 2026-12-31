@@ -43,6 +43,7 @@ from .qdata_provider import (
     _DERIVED_PIT_SPECS,
     _ESG_FIELDS,
     _EVENT_FIELDS,
+    _FINA_INDICATOR_YOY_FALLBACK,
     _FUNDAMENTAL_FIELDS,
     _FUNDAMENTAL_VALUATION_FIELDS,
     _FUTURES_FIELDS,
@@ -62,6 +63,7 @@ from .qdata_provider import (
     _announcement_panel,
     _as_of_panel,
     _as_of_string_panel,
+    _cross_sectional_zscore,
     _encode_audit_opinion,
     _financial_panel,
     _industry_aggregate,
@@ -127,6 +129,8 @@ def _consecutive_streak(flag: pd.DataFrame) -> pd.DataFrame:
 
 class ParquetStorePanelProvider(PanelProvider):
     """Strict-PIT ``PanelProvider`` backed by a coarse-parquet directory store."""
+
+    _SUPPORTS_FALLBACK_MAPPINGS: ClassVar[bool] = True
 
     def __init__(
         self,
@@ -335,14 +339,61 @@ class ParquetStorePanelProvider(PanelProvider):
                         scaled = _safe_div(vol, ratio)
                         return scaled.where(scaled.notna(), vol)
             return vol
+        if reference == "daily.turnover_rate":
+            daily = self._read_table("stock_daily")
+            found_source = False
+            if "turnover_rate" in daily.columns:
+                panel = self._pivot_daily_table("stock_daily", "turnover_rate")
+                found_source = True
+            else:
+                panel = pd.DataFrame(np.nan, index=dates, columns=syms, dtype=float)
+            if panel.isna().any().any() and self._has_table("stock_valuation"):
+                sv = self._read_table("stock_valuation")
+                if "turnover_ratio" in sv.columns:
+                    panel = panel.fillna(self._pivot_daily_table("stock_valuation", "turnover_ratio"))
+                    found_source = True
+            if panel.isna().any().any() and self._has_table("daily_basic"):
+                db = self._read_table("daily_basic")
+                if "turnover_rate" in db.columns:
+                    panel = panel.fillna(self._pivot_daily_table("daily_basic", "turnover_rate"))
+                    found_source = True
+            if not found_source:
+                raise QDataProviderError(
+                    "Table 'stock_daily' missing column 'turnover_rate' and no fallback "
+                    "('stock_valuation.turnover_ratio' or 'daily_basic.turnover_rate') available"
+                )
+            return panel
         if reference in _DAILY_FIELDS:
             return self._pivot_daily_table("stock_daily", _DAILY_FIELDS[reference])
 
         # T2: Valuation
-        if reference in _VALUATION_FIELDS:
-            return self._pivot_daily_table("stock_valuation", _VALUATION_FIELDS[reference])
-        if reference in _FUNDAMENTAL_VALUATION_FIELDS:
-            panel = self._pivot_daily_table("stock_valuation", _FUNDAMENTAL_VALUATION_FIELDS[reference])
+        if reference in _VALUATION_FIELDS or reference in _FUNDAMENTAL_VALUATION_FIELDS:
+            col = _VALUATION_FIELDS.get(reference) or _FUNDAMENTAL_VALUATION_FIELDS[reference]
+            if reference in ("valuation.pcf_ratio", "fundamental.pcf_ratio"):
+                sv = self._read_table("stock_valuation")
+                found_source = False
+                if col in sv.columns:
+                    panel = self._pivot_daily_table("stock_valuation", col)
+                    found_source = True
+                else:
+                    panel = pd.DataFrame(np.nan, index=dates, columns=syms, dtype=float)
+                if panel.isna().any().any() and self._has_table("financial_cashflow"):
+                    try:
+                        fb = _safe_div(
+                            self._load_full_panel("valuation.market_cap"),
+                            self._load_full_panel("pit.operating_cf"),
+                        )
+                        panel = panel.fillna(fb)
+                        found_source = True
+                    except QDataProviderError:
+                        pass
+                if not found_source:
+                    raise QDataProviderError(
+                        f"Table 'stock_valuation' missing column {col!r} and no "
+                        "'financial_cashflow.operating_cf' fallback available"
+                    )
+                return panel
+            panel = self._pivot_daily_table("stock_valuation", col)
             if reference == "fundamental.total_shares":
                 panel = panel.fillna(
                     _safe_div(self._load_full_panel("valuation.market_cap"), self._load_full_panel("daily.close"))
@@ -353,9 +404,22 @@ class ParquetStorePanelProvider(PanelProvider):
         if reference in _FUNDAMENTAL_FIELDS or reference in _PIT_FIELDS:
             dataset, col = _FUNDAMENTAL_FIELDS.get(reference) or _PIT_FIELDS[reference]
             df = self._read_table(dataset)
-            if col not in df.columns:
+            if col in df.columns:
+                panel = _financial_panel(_resolve_pub_date(df, dataset), col, None, dates, syms)
+            elif reference in _FINA_INDICATOR_YOY_FALLBACK and self._has_table("fina_indicator"):
+                panel = pd.DataFrame(np.nan, index=dates, columns=syms, dtype=float)
+            else:
                 raise QDataProviderError(f"Table {dataset!r} missing column {col!r}")
-            panel = _financial_panel(_resolve_pub_date(df, dataset), col, None, dates, syms)
+            if (
+                reference in _FINA_INDICATOR_YOY_FALLBACK
+                and panel.isna().any().any()
+                and self._has_table("fina_indicator")
+            ):
+                fi_col, scale = _FINA_INDICATOR_YOY_FALLBACK[reference]
+                fi = self._read_table("fina_indicator")
+                if fi_col in fi.columns:
+                    fb = _financial_panel(_resolve_pub_date(fi, "fina_indicator"), fi_col, None, dates, syms)
+                    panel = panel.fillna(fb * scale)
             if reference == "pit.total_shares":
                 panel = panel.fillna(
                     _safe_div(self._load_full_panel("valuation.market_cap"), self._load_full_panel("daily.close"))
@@ -369,9 +433,26 @@ class ParquetStorePanelProvider(PanelProvider):
                 raw = _resolve_pub_date(self._read_table(table), table)
                 return _financial_panel(raw, field, mode, dates, syms)
 
-            return compute_derived_financial_panel(
-                reference, self._load_full_panel, period_loader=load_period
-            )
+            try:
+                panel = compute_derived_financial_panel(
+                    reference, self._load_full_panel, period_loader=load_period
+                )
+            except QDataProviderError:
+                if reference != "pit.net_profit_cut_yoy" or not self._has_table("fina_indicator"):
+                    raise
+                panel = pd.DataFrame(np.nan, index=dates, columns=syms, dtype=float)
+            if (
+                reference == "pit.net_profit_cut_yoy"
+                and panel.isna().any().any()
+                and self._has_table("fina_indicator")
+            ):
+                fi = self._read_table("fina_indicator")
+                if "netprofit_cut_yoy" in fi.columns:
+                    fb = _financial_panel(
+                        _resolve_pub_date(fi, "fina_indicator"), "netprofit_cut_yoy", None, dates, syms
+                    )
+                    panel = panel.fillna(fb / 100.0)
+            return panel
 
         # T4: Money flow, Industry, Macro, Block trade, Limit, Margin, Northbound
         if reference in _MONEY_FLOW_FIELDS:
@@ -424,6 +505,22 @@ class ParquetStorePanelProvider(PanelProvider):
 
         if reference in _BLOCK_TRADE_FIELDS:
             col = _BLOCK_TRADE_FIELDS[reference]
+            if reference == "block_trade.count":
+                df = self._read_table("block_trade")
+                if col in df.columns and df[col].notna().any():
+                    return self._pivot_daily_table("block_trade", col, agg="sum").fillna(0.0)
+                sub = df.loc[:, ["symbol", "date"]].copy()
+                sub["symbol"] = sub["symbol"].astype(str)
+                sub = sub.loc[sub["symbol"].isin(set(syms))]
+                sub["date"] = _provider_dates(sub["date"])
+                sub = sub.dropna(subset=["date"])
+                sub["_row_count"] = 1.0
+                grouped = sub.groupby(["date", "symbol"], as_index=False)["_row_count"].sum()
+                panel = grouped.pivot(index="date", columns="symbol", values="_row_count")
+                panel = panel.reindex(index=dates, columns=syms).fillna(0.0)
+                panel.index.name = None
+                panel.columns.name = None
+                return panel.astype(float)
             agg = "mean" if col == "premium_rate" else "sum"
             return self._pivot_daily_table("block_trade", col, agg=agg).fillna(0.0)
 
@@ -477,8 +574,19 @@ class ParquetStorePanelProvider(PanelProvider):
             col = _NEWS_FIELDS[reference]
             df = self._read_table("news_sentiment_daily")
             if col in df.columns:
-                return self._pivot_daily_table("news_sentiment_daily", col)
-            raise QDataProviderError(f"news_sentiment_daily missing column {col!r}")
+                panel = self._pivot_daily_table("news_sentiment_daily", col)
+            elif reference == "news.sentiment_zscore" and "sentiment_mean" in df.columns:
+                panel = pd.DataFrame(np.nan, index=dates, columns=syms, dtype=float)
+            else:
+                raise QDataProviderError(f"news_sentiment_daily missing column {col!r}")
+            if (
+                reference == "news.sentiment_zscore"
+                and panel.isna().any().any()
+                and "sentiment_mean" in df.columns
+            ):
+                mean_panel = self._pivot_daily_table("news_sentiment_daily", "sentiment_mean")
+                panel = panel.fillna(_cross_sectional_zscore(mean_panel))
+            return panel
 
         if self.enable_optional_external_hooks and reference in _ESG_FIELDS:
             col = reference.split(".", 1)[1]

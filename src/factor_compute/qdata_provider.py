@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Literal
+from typing import ClassVar, Literal
 
 import numpy as np
 import pandas as pd
@@ -195,6 +195,26 @@ _PERCENT_INPUTS = {
         "pit.roe", "pit.ebit_margin", "pit.operating_profit_yoy", "pit.net_profit_cut_yoy"
     )
 }
+
+# Fallback mapping from financial_income YoY fields (percentage points) to
+# fina_indicator equivalents (also percentage points).
+_FINA_INDICATOR_YOY_FALLBACK: dict[str, tuple[str, float]] = {
+    "pit.operating_revenue_yoy": ("or_yoy", 1.0),
+    "fundamental.operating_revenue_yoy": ("or_yoy", 1.0),
+    "pit.inc_revenue_yoy": ("or_yoy", 1.0),
+    "fundamental.inc_revenue_yoy": ("or_yoy", 1.0),
+    "pit.inc_total_revenue_yoy": ("or_yoy", 1.0),
+    "fundamental.inc_total_revenue_yoy": ("or_yoy", 1.0),
+    "pit.net_profit_yoy": ("netprofit_yoy", 1.0),
+    "fundamental.net_profit_yoy": ("netprofit_yoy", 1.0),
+}
+
+
+def _cross_sectional_zscore(panel: pd.DataFrame) -> pd.DataFrame:
+    """Compute strictly same-day cross-sectional z-score (zero std -> NaN)."""
+    row_mean = panel.mean(axis=1)
+    row_std = panel.std(axis=1, ddof=1).replace(0.0, np.nan)
+    return panel.sub(row_mean, axis=0).div(row_std, axis=0)
 
 
 _DERIVED_PIT_SPECS: frozenset[str] = frozenset(
@@ -1032,6 +1052,8 @@ def compute_derived_financial_panel(
 class QDataPanelProvider(PanelProvider):
     """Adapt one committed qdata snapshot to factor-compute panels."""
 
+    _SUPPORTS_FALLBACK_MAPPINGS: ClassVar[bool] = True
+
     def __init__(
         self,
         client,
@@ -1191,16 +1213,32 @@ class QDataPanelProvider(PanelProvider):
             )
         if reference in _DERIVED_PIT_SPECS:
             extra = 252 if reference in _GROWTH_252 else 0
-            derived = compute_derived_financial_panel(
-                reference,
-                lambda ref: self.load(ref, start, end, lookback + extra),
-                period_loader=lambda ref, mode: self._load_fundamental_period(
-                    ref, start, end, lookback=lookback, mode=mode
-                ),
-            )
+            try:
+                derived = compute_derived_financial_panel(
+                    reference,
+                    lambda ref: self.load(ref, start, end, lookback + extra),
+                    period_loader=lambda ref, mode: self._load_fundamental_period(
+                        ref, start, end, lookback=lookback, mode=mode
+                    ),
+                )
+            except QDataProviderError:
+                if reference != "pit.net_profit_cut_yoy":
+                    raise
+                fb = self._load_fina_indicator_fallback(
+                    "netprofit_cut_yoy", 0.01, start, end, lookback=lookback
+                )
+                if fb is None:
+                    raise
+                return fb
             if extra and start is not None:
                 first = self._warmup_start(start, self._calendar_dates(), lookback)
-                return derived.loc[first:]
+                derived = derived.loc[first:]
+            if reference == "pit.net_profit_cut_yoy" and derived.isna().any().any():
+                fb = self._load_fina_indicator_fallback(
+                    "netprofit_cut_yoy", 0.01, start, end, lookback=lookback
+                )
+                if fb is not None:
+                    derived = derived.fillna(fb)
             return derived
         if reference in _MONEY_FLOW_FIELDS:
             return self._load_dated_panel("money_flow", _MONEY_FLOW_FIELDS[reference], start, end, lookback)
@@ -1209,7 +1247,7 @@ class QDataPanelProvider(PanelProvider):
         if reference in _MACRO_FIELDS:
             return self._load_macro(reference, start, end, lookback)
         if reference in _BLOCK_TRADE_FIELDS:
-            return self._load_dated_panel("block_trade", _BLOCK_TRADE_FIELDS[reference], start, end, lookback)
+            return self._load_block_trade(reference, start, end, lookback)
         if reference in _LHB_FIELDS:
             return self._load_lhb(reference, start, end, lookback)
         if reference in _MARGIN_FIELDS:
@@ -1231,7 +1269,7 @@ class QDataPanelProvider(PanelProvider):
         if reference in _ATTENTION_FIELDS:
             return self._load_attention(reference, start, end, lookback)
         if reference in _NEWS_FIELDS:
-            return self._load_dated_panel("news_sentiment_daily", _NEWS_FIELDS[reference], start, end, lookback)
+            return self._load_news(reference, start, end, lookback)
         raise UnsupportedReferenceError(
             f"No qdata mapping for factor input {reference!r}; add it to the governed mapping first"
         )
@@ -1265,6 +1303,42 @@ class QDataPanelProvider(PanelProvider):
             adj_ratio = adj_close.div(raw_close.where(raw_close > 0.0))
             adj_ratio = adj_ratio.where(np.isfinite(adj_ratio) & (adj_ratio > 0.0), 1.0)
             return raw_vol.div(adj_ratio)
+        if reference == "daily.turnover_rate":
+            panel: pd.DataFrame | None = None
+            primary_exc: Exception | None = None
+            try:
+                frame = self._query_frame(
+                    "stock_daily",
+                    columns=("symbol", "date", value_field),
+                    start=query_start,
+                    end=end,
+                    adjustment="none",
+                    require_complete=True,
+                )
+                if value_field not in frame.columns:
+                    raise QDataProviderError(f"Table 'stock_daily' missing column {value_field!r}")
+                panel = _pivot(frame, date_field="date", value_field=value_field, instruments=self.instruments)
+            except (QDataProviderError, KeyError) as exc:
+                primary_exc = exc
+            if panel is None or panel.isna().any().any():
+                try:
+                    fb = self._load_valuation(
+                        "valuation.market_cap", start, end, lookback=lookback, value_field="turnover_ratio"
+                    )
+                    panel = fb if panel is None else panel.fillna(fb)
+                except (QDataProviderError, KeyError):
+                    pass
+            if panel is None or panel.isna().any().any():
+                try:
+                    fb = self._load_dated_panel("daily_basic", "turnover_rate", start, end, lookback)
+                    panel = fb if panel is None else panel.fillna(fb)
+                except (QDataProviderError, KeyError):
+                    pass
+            if panel is None:
+                if primary_exc is not None:
+                    raise primary_exc
+                raise QDataProviderError("daily.turnover_rate unavailable from stock_daily or fallbacks")
+            return panel
         frame = self._query_frame(
             "stock_daily",
             columns=("symbol", "date", value_field),
@@ -1278,6 +1352,111 @@ class QDataPanelProvider(PanelProvider):
             require_complete=True,
         )
         return _pivot(frame, date_field="date", value_field=value_field, instruments=self.instruments)
+
+    def _load_block_trade(
+        self,
+        reference: str,
+        start: str | None,
+        end: str | None,
+        lookback: int,
+    ) -> pd.DataFrame:
+        value_field = _BLOCK_TRADE_FIELDS[reference]
+        query_start = self._warmup_start(start, self._calendar_dates(), lookback)
+        if reference == "block_trade.count":
+            try:
+                frame = self._query_frame(
+                    "block_trade",
+                    columns=("symbol", "date", value_field),
+                    start=query_start,
+                    end=end,
+                    adjustment="none",
+                    require_complete=False,
+                )
+                if value_field in frame.columns and pd.to_numeric(
+                    frame[value_field], errors="coerce"
+                ).notna().any():
+                    dates, syms = self._resolve_eval_window(start, end, lookback, frame=frame)
+                    return self._pivot_daily_agg(
+                        frame,
+                        date_field="date",
+                        value_field=value_field,
+                        dates=dates,
+                        syms=syms,
+                        agg="sum",
+                        fill_value=0.0,
+                    )
+            except (QDataProviderError, KeyError):
+                pass
+            frame = self._query_frame(
+                "block_trade",
+                columns=("symbol", "date"),
+                start=query_start,
+                end=end,
+                adjustment="none",
+                require_complete=False,
+            )
+            dates, syms = self._resolve_eval_window(start, end, lookback, frame=frame)
+            data = frame.copy()
+            data["_row_count"] = 1.0
+            return self._pivot_daily_agg(
+                data,
+                date_field="date",
+                value_field="_row_count",
+                dates=dates,
+                syms=syms,
+                agg="sum",
+                fill_value=0.0,
+            )
+        agg: Literal["sum", "mean", "count"] = "mean" if value_field == "premium_rate" else "sum"
+        frame = self._query_frame(
+            "block_trade",
+            columns=("symbol", "date", value_field),
+            start=query_start,
+            end=end,
+            adjustment="none",
+            require_complete=False,
+        )
+        dates, syms = self._resolve_eval_window(start, end, lookback, frame=frame)
+        return self._pivot_daily_agg(
+            frame,
+            date_field="date",
+            value_field=value_field,
+            dates=dates,
+            syms=syms,
+            agg=agg,
+            fill_value=0.0,
+        )
+
+    def _load_news(
+        self,
+        reference: str,
+        start: str | None,
+        end: str | None,
+        lookback: int,
+    ) -> pd.DataFrame:
+        value_field = _NEWS_FIELDS[reference]
+        if reference != "news.sentiment_zscore":
+            return self._load_dated_panel("news_sentiment_daily", value_field, start, end, lookback)
+        panel: pd.DataFrame | None = None
+        primary_exc: Exception | None = None
+        try:
+            panel = self._load_dated_panel("news_sentiment_daily", value_field, start, end, lookback)
+        except (QDataProviderError, KeyError) as exc:
+            primary_exc = exc
+        if panel is None or panel.isna().any().any():
+            try:
+                mean_panel = self._load_dated_panel(
+                    "news_sentiment_daily", "sentiment_mean", start, end, lookback
+                )
+                cs_z = _cross_sectional_zscore(mean_panel)
+                panel = cs_z if panel is None else panel.fillna(cs_z)
+            except (QDataProviderError, KeyError):
+                pass
+        if panel is None:
+            if primary_exc is not None:
+                raise primary_exc
+            raise QDataProviderError("news.sentiment_zscore unavailable from news_sentiment_daily")
+        return panel
 
     def _load_dated_panel(
         self,
@@ -2102,29 +2281,87 @@ class QDataPanelProvider(PanelProvider):
     ):
         value_field = value_field or _VALUATION_FIELDS[reference]
         query_start = self._warmup_start(start, self._calendar_dates(), lookback)
-        frame = self._query_frame(
-            "stock_valuation",
-            columns=("symbol", "date", "pub_date", value_field),
-            start=query_start,
-            end=end,
-            all_revisions=True,
-            require_complete=True,
-        )
-        data = frame.copy()
-        date_dt = _provider_dates(data["date"])
-        if "pub_date" in data.columns:
-            pub_dt = _provider_dates(data["pub_date"])
-            data["pub_date"] = pub_dt.where(pub_dt.notna(), date_dt)
-        else:
-            data["pub_date"] = date_dt
-        evaluation_dates = self._evaluation_dates(query_start, end, data)
-        return _as_of_panel(
-            data,
-            value_field=value_field,
-            evaluation_dates=evaluation_dates,
-            instruments=self.instruments,
-            require_published=True,
-        )
+        panel: pd.DataFrame | None = None
+        primary_exc: Exception | None = None
+        try:
+            frame = self._query_frame(
+                "stock_valuation",
+                columns=("symbol", "date", "pub_date", value_field),
+                start=query_start,
+                end=end,
+                all_revisions=True,
+                require_complete=True,
+            )
+            if value_field not in frame.columns:
+                raise QDataProviderError(f"Table 'stock_valuation' missing column {value_field!r}")
+            data = frame.copy()
+            date_dt = _provider_dates(data["date"])
+            if "pub_date" in data.columns:
+                pub_dt = _provider_dates(data["pub_date"])
+                data["pub_date"] = pub_dt.where(pub_dt.notna(), date_dt)
+            else:
+                data["pub_date"] = date_dt
+            evaluation_dates = self._evaluation_dates(query_start, end, data)
+            panel = _as_of_panel(
+                data,
+                value_field=value_field,
+                evaluation_dates=evaluation_dates,
+                instruments=self.instruments,
+                require_published=True,
+            )
+        except (QDataProviderError, KeyError) as exc:
+            if value_field != "pcf_ratio":
+                raise
+            primary_exc = exc
+        if (
+            value_field == "pcf_ratio"
+            and (panel is None or panel.isna().any().any())
+            and start is not None
+            and end is not None
+        ):
+            try:
+                mcap = self._load_valuation("valuation.market_cap", start, end, lookback=lookback)
+                ocf = self._load_fundamental(
+                    "pit.operating_cf", start, end, lookback=lookback, mapping=_PIT_FIELDS
+                )
+                fb = _safe_div(mcap, ocf)
+                panel = fb if panel is None else panel.fillna(fb)
+            except (QDataProviderError, KeyError):
+                pass
+        if panel is None:
+            if primary_exc is not None:
+                raise primary_exc
+            raise QDataProviderError(f"stock_valuation.{value_field} unavailable")
+        return panel
+
+    def _load_fina_indicator_fallback(
+        self,
+        fi_col: str,
+        scale: float,
+        start: str | None,
+        end: str | None,
+        *,
+        lookback: int = 0,
+    ) -> pd.DataFrame | None:
+        if start is None or end is None:
+            return None
+        query_start = self._warmup_start(start, self._calendar_dates(), lookback)
+        history_start = (pd.Timestamp(query_start) - pd.Timedelta(days=365 * 5)).strftime("%Y-%m-%d")
+        try:
+            frame = self._query_frame(
+                "fina_indicator",
+                columns=("symbol", "report_date", "pub_date", "report_type", fi_col),
+                start=history_start,
+                end=end,
+                all_revisions=True,
+                require_complete=False,
+            )
+            if fi_col not in frame.columns:
+                return None
+            dates = self._evaluation_dates(query_start, end, frame)
+            return _financial_panel(frame, fi_col, None, dates, self.instruments) * scale
+        except (QDataProviderError, KeyError):
+            return None
 
     def _load_fundamental(
         self,
@@ -2143,16 +2380,35 @@ class QDataPanelProvider(PanelProvider):
             )
         query_start = self._warmup_start(start, self._calendar_dates(), lookback)
         history_start = (pd.Timestamp(query_start) - pd.Timedelta(days=365 * 5)).strftime("%Y-%m-%d")
-        frame = self._query_frame(
-            dataset,
-            columns=("symbol", "report_date", "pub_date", "report_type", value_field),
-            start=history_start,
-            end=end,
-            all_revisions=True,
-            require_complete=False,
-        )
-        dates = self._evaluation_dates(query_start, end, frame)
-        return _financial_panel(frame, value_field, None, dates, self.instruments)
+        panel: pd.DataFrame | None = None
+        primary_exc: Exception | None = None
+        try:
+            frame = self._query_frame(
+                dataset,
+                columns=("symbol", "report_date", "pub_date", "report_type", value_field),
+                start=history_start,
+                end=end,
+                all_revisions=True,
+                require_complete=False,
+            )
+            if value_field not in frame.columns:
+                raise QDataProviderError(f"Table {dataset!r} missing column {value_field!r}")
+            dates = self._evaluation_dates(query_start, end, frame)
+            panel = _financial_panel(frame, value_field, None, dates, self.instruments)
+        except (QDataProviderError, KeyError) as exc:
+            if reference not in _FINA_INDICATOR_YOY_FALLBACK:
+                raise
+            primary_exc = exc
+        if reference in _FINA_INDICATOR_YOY_FALLBACK and (panel is None or panel.isna().any().any()):
+            fi_col, scale = _FINA_INDICATOR_YOY_FALLBACK[reference]
+            fb = self._load_fina_indicator_fallback(fi_col, scale, start, end, lookback=lookback)
+            if fb is not None:
+                panel = fb if panel is None else panel.fillna(fb)
+        if panel is None:
+            if primary_exc is not None:
+                raise primary_exc
+            raise QDataProviderError(f"Table {dataset!r} missing column {value_field!r}")
+        return panel
 
     def _load_fundamental_period(
         self,
