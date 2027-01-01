@@ -87,7 +87,7 @@ def project(tables, start, end):
         raise ValueError("invalid PIT calendar")
     tape = None
     for name, fields in (
-        ("stock_daily", ["amount", "volume", "close"]),
+        ("stock_daily", ["amount", "volume", "close", "is_st"]),
         ("daily_basic", ["pb", "pe_ttm"]),
         ("adj_factor", ["adj_factor"]),
         ("stock_suspend", ["suspend_type"]),
@@ -112,6 +112,7 @@ def project(tables, start, end):
     if (
         tape.empty
         or tape.isna().any().any()
+        or not tape.is_st.isin([True, False, 0, 1]).all()
         or not tape.suspend_type.isin(["N", "S", "R"]).all()
         or not np.isfinite(tape.drop(columns="suspend_type")).all().all()
         or (tape[["close", "adj_factor"]] <= 0).any().any()
@@ -158,6 +159,7 @@ def project(tables, start, end):
     adv = rolling_mean_2d(amount.to_numpy(dtype=float), 20)
     eligible = (
         member
+        & ~tape.is_st.astype(bool).unstack()
         & (adv >= 30_000_000)
         & (ep > 0)
         & (close <= close.shift(20) * 1.35)

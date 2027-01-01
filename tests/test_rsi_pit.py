@@ -18,7 +18,7 @@ def sample():
         "index_weight": rows.iloc[:2].assign(
             index_code=["000300.SH", "000905.SH"], weight=100
         ),
-        "stock_daily": rows.assign(close=10.0, amount=40e6, volume=4e6),
+        "stock_daily": rows.assign(is_st=False, close=10.0, amount=40e6, volume=4e6),
         "stock_suspend": rows.assign(suspend_type="N"),
         "daily_basic": rows.assign(pb=2.0, pe_ttm=10.0),
         "adj_factor": rows.assign(adj_factor=1.2),
@@ -52,3 +52,12 @@ def test_late(table):
     tables[table]["known_at"] += pd.Timedelta(hours=4)
     with pytest.raises(ValueError):
         pit.project(tables, "2025-01-01", "2025-02-03")
+
+
+def test_st_and_halt_are_ineligible_on_the_observed_day():
+    tables = sample()
+    tables["stock_daily"].loc[44, "is_st"] = True
+    tables["stock_suspend"].loc[45, "suspend_type"] = "S"
+    mask = pit.project(tables, "2025-01-01", "2025-02-03")["pit.eligible"]
+    assert not mask.iloc[-2].any()
+    assert mask.iloc[-1].all()
